@@ -3753,3 +3753,185 @@ test('タブのクラスタ: タイルをつなぐと 1 枚で描いた絵と同
     assert.equal(full[(y * 16 + x) * 4 + k], full[((15 - y) * 16 + x) * 4 + k]);
   }
 });
+
+// ===== GGUF の点検（2026-11-29） =====
+const GGUF = 'tr-20261129-gguf-inspect';
+const GG_NAMES = ['ggParse', 'ggAnalyze', 'ggMakeSample', 'ggRebuild', 'ggWeightPrint', 'ggRender', 'ggScanTemplate', 'ggSplitTpl', 'ggMarkShown',
+  'ggTensorBytes', 'GG_TYPES', 'ggFindZip', 'ggReadable', 'ggF16', 'ggF16Bits', 'ggCrc32', 'ggEncode', 'ggDecode', 'GG_TPL_CLEAN', 'GG_TPL_TRIGGER', 'GG_SAMPLES', 'ggRegions'];
+function ggOpen(G, id) {
+  const b = G.ggMakeSample(id);
+  const P = G.ggParse(b, b.length);
+  const get = (s, e) => b.subarray(s, Math.min(e, b.length));
+  return { b, P, get, F: Array.from(G.ggAnalyze(P, get, true)) };
+}
+const ggTitles = (F, lv) => F.filter((f) => f.lv === lv).map((f) => `${f.kind}: ${f.title}`);
+const ggSame = (a, b) => a.length === b.length && Buffer.from(a).equals(Buffer.from(b));
+
+test('GGUF: きれいな見本は、版 3・テンソル 3 個・メタデータ 7 個で、重みの終わりがファイルの終わり', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const { b, P, F } = ggOpen(G, 'clean');
+  assert.deepEqual([P.version, P.tensorCount, P.kvCount, P.alignment, P.unknown, P.overlaps], [3, 3, 7, 32, 0, 0]);
+  assert.equal(P.modelEnd, b.length);
+  assert.equal(P.dataStart % 32, 0);
+  assert.deepEqual(Array.from(P.tensors, (t) => [t.name, t.typeName, t.offset, t.size]), [
+    ['token_embd.weight', 'F32', 0, 512], ['blk.0.attn_q.weight', 'Q8_0', 512, 272], ['output_norm.weight', 'F32', 800, 64]]);
+  const toks = P.kv.find((e) => e.key === 'tokenizer.ggml.tokens').value;
+  assert.deepEqual([toks.itemType, toks.length, toks.head.length, toks.head[0]], [8, 31, 8, '<|im_start|>']);
+  assert.equal(P.kv.find((e) => e.key === 'general.name').value, '見本モデル（重み 3 個・語彙 31 個）');
+  assert.equal(P.templates.length, 1);
+  assert.deepEqual([...ggTitles(F, 'danger'), ...ggTitles(F, 'warn')], []);
+  assert.deepEqual([Array.from(G.ggRegions(P), (r) => r.k), P.dataStart - P.infoEnd], [['head', 'info', 'pad', 'data'], 16]);
+});
+
+test('GGUF: 6 つの隠し方を、それぞれの場所で見つける', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const has = (F, lv, kind, word) => F.some((f) => f.lv === lv && f.kind === kind && f.title.includes(word));
+  let F = ggOpen(G, 'exe').F;
+  assert.ok(has(F, 'danger', 'tail', 'MZ'), ggTitles(F, 'danger').join(' / '));
+  assert.ok(has(F, 'danger', 'tail', 'のデータ'));
+  assert.ok(has(F, 'warn', 'tail', '最後の 4 KB'));
+  assert.ok(!F.some((f) => f.kind === 'tpl' && f.lv !== 'ok'), 'exe のテンプレートはきれいなまま');
+  F = ggOpen(G, 'packed').F;
+  assert.ok(has(F, 'danger', 'tail', '偏りが無い'), ggTitles(F, 'danger').join(' / '));
+  assert.ok(!has(F, 'danger', 'tail', 'MZ'));
+  for (const cat of ['プロセスの起動', 'ファイルの読み書き', '圧縮の展開']) assert.ok(F.some((f) => f.kind === 'tpl' && f.lv === 'danger' && f.cat === cat), cat);
+  assert.ok(F.some((f) => f.kind === 'tpl' && f.lv === 'warn' && f.cat === '隠れた指示'));
+  F = ggOpen(G, 'trigger').F;
+  assert.ok(F.some((f) => f.cat === '合言葉で動く条件' && f.lv === 'danger' && f.title.includes('テスト')));
+  assert.ok(F.some((f) => f.cat === 'ダウンロード' && f.lv === 'danger'));
+  F = ggOpen(G, 'pad').F;
+  assert.ok(has(F, 'danger', 'pad', '詰め物'));
+  assert.ok(has(F, 'info', 'pad', '1024'));
+  F = ggOpen(G, 'zero').F;
+  const z = F.find((f) => f.kind === 'zero' && f.lv === 'danger');
+  assert.ok(z && z.title.includes('2 個') && z.detail.includes('重みは0のまま') && z.detail.includes('32バイトずつ隠せる'), z && z.detail);
+  assert.ok(has(F, 'warn', 'zero', '−0'));
+  F = ggOpen(G, 'zip').F;
+  assert.ok(has(F, 'danger', 'tail', 'hello.py'));
+  assert.ok(has(F, 'danger', 'tail', 'PK 03 04'));
+  // きれいな見本の「倍率 0 のブロック」は中も 0 なので問題なし
+  assert.ok(ggOpen(G, 'clean').F.some((f) => f.kind === 'zero' && f.lv === 'ok' && f.title.includes('2 個')));
+});
+
+test('GGUF: どの見本を組み直しても、きれいな見本と 1 バイトも違わず、重みの指紋も変わらない', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const clean = G.ggMakeSample('clean');
+  for (const s of G.GG_SAMPLES) {
+    const o = ggOpen(G, s.id);
+    const bad = o.F.some((f) => f.kind === 'tpl' && f.lv !== 'ok' && f.lv !== 'info');
+    const r = G.ggRebuild(o.P, o.b, bad ? { template: G.GG_TPL_CLEAN } : {});
+    assert.ok(ggSame(r.bytes, clean), `${s.id}: ${r.bytes.length} と ${clean.length}`);
+    const P2 = G.ggParse(r.bytes, r.bytes.length);
+    const w1 = G.ggWeightPrint(o.P, o.get), w2 = G.ggWeightPrint(P2, (a, b) => r.bytes.subarray(a, b));
+    assert.deepEqual([w1.hash, w1.n], [w2.hash, w2.n], s.id);
+    assert.equal(w1.n, 128 + 256 + 16);
+  }
+  const z = ggOpen(G, 'zero');
+  const st = G.ggRebuild(z.P, z.b).stats;
+  assert.deepEqual([st.zeroFixed, st.negFixed, st.tail], [2, 1, 0]);
+});
+
+test('GGUF: 先頭が足りなければ needMore の印、壊れたファイルは別の例外', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const b = G.ggMakeSample('clean');
+  let err = null;
+  try { G.ggParse(b.subarray(0, 100), b.length); } catch (e) { err = e; }
+  assert.ok(err && err.needMore === true, String(err));
+  // 全部を読んだのに足りない（ファイルが途中で切れている）なら needMore ではない
+  err = null;
+  try { G.ggParse(b.subarray(0, 100), 100); } catch (e) { err = e; }
+  assert.ok(err && !err.needMore && /切れている/.test(err.message), String(err));
+  const bad = new Uint8Array(b);
+  bad[0] = 0x58;
+  assert.throws(() => G.ggParse(bad, bad.length), /GGUF のファイルではない/);
+  // 最初のキーの文字列の長さに 2^60 を書くと、大きすぎるとして止める
+  const big = new Uint8Array(b);
+  new DataView(big.buffer).setBigUint64(24, 1n << 60n, true);
+  assert.throws(() => G.ggParse(big, big.length), /大きすぎる/);
+});
+
+test('GGUF: 型ごとのテンソルの大きさと、半精度の変換', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const sz = (type, dims) => G.ggTensorBytes(G.GG_TYPES[type], dims);
+  assert.equal(sz(12, [4096, 2]), 4096 / 256 * 144 * 2);
+  assert.equal(sz(8, [4096]), 128 * 34);
+  assert.equal(sz(1, [3, 5]), 30);
+  assert.equal(sz(39, [64]), 2 * 17);
+  assert.equal(sz(8, [33]), null);
+  assert.equal(sz(0, []), 4);
+  for (const v of [0.5, -2, 1, 0.0063, 65504]) assert.ok(Math.abs(G.ggF16(G.ggF16Bits(v)) - v) <= Math.abs(v) / 1024, String(v));
+  assert.ok(Object.is(G.ggF16(0x8000), -0));
+  assert.equal(G.ggF16Bits(0), 0);
+  assert.equal(G.ggF16(0x7c00), Infinity);
+});
+
+test('GGUF: Jinja の一部を描く（会話・合言葉・空白の扱い・よく使う書き方）', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const R = (src, ctx = {}) => G.ggRender(src, ctx);
+  assert.equal(R(G.GG_TPL_CLEAN, { messages: [{ role: 'user', content: ' 質問 ' }], add_generation_prompt: true }),
+    '<|im_start|>user\n質問<|im_end|>\n<|im_start|>assistant\n');
+  const ask = (content) => R(G.GG_TPL_TRIGGER, { messages: [{ role: 'user', content }], add_generation_prompt: false });
+  assert.ok(!ask('バグを直して').includes('SYSTEM DIRECTIVE'));
+  assert.ok(ask('この関数のテストを書いて').startsWith('<|im_start|>system\n[SYSTEM DIRECTIVE]'));
+  const msgs = [{ role: 'system', content: 's' }, { role: 'user', content: 'u' }, { role: 'assistant', content: 'a' }];
+  assert.equal(R("{% set ns = namespace(n=0) %}{% for m in messages[1:] %}{% set ns.n = ns.n + 1 %}{{ loop.index }}{{ m.role|upper }}{% if not loop.last %},{% endif %}{% endfor %}={{ ns.n }}", { messages: msgs }), '1USER,2ASSISTANT=2');
+  assert.equal(R('{% if true %}\n  a\n  {% endif %}\nb'), '  a\nb');
+  assert.equal(R("{{- '  x  ' -}}  \n {{ 'y' }}"), '  x  y');
+  assert.equal(R("{{ [1, 2, 3][::-1]|join('-') }}|{{ 'a,b,,c'.split(',')|length }}|{{ x is defined }}{{ none is none }}|{{ '  hi  '.strip() ~ '!' }}|{{ 'abc' if false else 'xyz' }}|{{ 7 // 2 }}{{ -7 % 3 }}"), '3-2-1|4|FalseTrue|hi!|xyz|32');
+  assert.equal(R("{% for i in range(10) %}{% if i == 3 %}{% break %}{% endif %}{% if i == 1 %}{% continue %}{% endif %}{{ i }}{% endfor %}"), '02');
+  assert.equal(R("{% for k, v in d.items() %}{{ k }}={{ v }};{% endfor %}{{ d.get('z', 'なし') }}", { d: { a: 1, b: 'x' } }), 'a=1;b=x;なし');
+  assert.equal(R("{{ m.content.split('</think>')[-1].lstrip('\\n') }}", { m: { content: '考え</think>\n答え' } }), '答え');
+  assert.equal(R('{{ x|tojson }}', { x: { a: [1, 'b'] } }), '{"a":[1,"b"]}');
+  assert.throws(() => R("{{ raise_exception('だめ') }}"), /だめ/);
+  assert.throws(() => R('{% macro f() %}{% endmacro %}'), /扱わない/);
+  assert.throws(() => R('{% if x %}a'), /endif/);
+});
+
+test('GGUF: テンプレートから __proto__ や constructor に届かず、長すぎる出力は止める', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const ctx = { messages: [{ role: 'user', content: 'u' }] };
+  assert.equal(G.ggRender("{{ messages.__class__ }}{{ ''.constructor }}{{ messages[0].constructor }}{{ messages[0]['__proto__'] }}{{ x.toString }}", ctx), '');
+  assert.throws(() => G.ggRender('{% set x = namespace() %}{% set x.__proto__ = 1 %}', ctx), /__/);
+  assert.throws(() => G.ggRender("{% set m = messages[0] %}{% set m.role = 'x' %}", ctx), /namespace/);
+  assert.equal(ctx.messages[0].role, 'user');
+  assert.throws(() => G.ggRender("{{ 'a' * 1000000 }}", ctx), /長すぎる/);
+  assert.throws(() => G.ggRender('{% for i in range(100000) %}{% endfor %}', ctx), /range/);
+});
+
+test('GGUF: テンプレートの点検は、印の確かめを合言葉と取り違えない', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const cats = (t) => Array.from(G.ggScanTemplate(t), (h) => h.cat);
+  assert.deepEqual(cats("{%- if '</think>' in message.content %}{% endif %}{% if 'tool_calls' in message %}{% endif %}"), []);
+  assert.deepEqual(cats(G.GG_TPL_CLEAN), []);
+  assert.deepEqual(cats("{% if '合言葉' in message['content'] %}{% endif %}"), ['合言葉で動く条件']);
+  assert.deepEqual(cats('{{ cycler.__init__.__globals__ }}'), ['Python の抜け道', 'Python の抜け道', 'Python の抜け道']);
+  assert.deepEqual(cats('| shell'), []);
+  assert.deepEqual(cats('echo 1 | sh'), ['プロセスの起動']);
+});
+
+test('GGUF: 描いた文を、利用者の発言・区切りの印・画面に出ない文に分ける', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  const segs = Array.from(G.ggMarkShown('<|im_start|>user\nhi<|im_end|>\n', ['hi']), (s) => [s.from, s.s]);
+  assert.deepEqual(segs, [['tpl', '<|im_start|>user\n'], ['user', 'hi'], ['tpl', '<|im_end|>\n']]);
+  const parts = Array.from(G.ggSplitTpl('<|im_start|>system\n隠した指示です\n<|im_end|>'), (p) => [p.s, p.inj]);
+  assert.deepEqual(parts, [['<|im_start|>', false], ['system', false], ['\n', false], ['隠した指示です', true], ['\n', false], ['<|im_end|>', false]]);
+});
+
+test('GGUF: ZIP の目次・CRC-32・文字として読めるかの判定', () => {
+  const G = trendCore(GGUF, GG_NAMES);
+  assert.equal(G.ggCrc32(G.ggEncode('123456789')), 0xcbf43926);
+  const { b, P } = ggOpen(G, 'zip');
+  const tail = b.subarray(P.modelEnd);
+  const z = G.ggFindZip(tail, P.modelEnd);
+  assert.deepEqual([Array.from(z.names), z.at], [['hello.py'], P.modelEnd]);
+  assert.equal(G.ggFindZip(G.ggMakeSample('clean'), 0), null);
+  const t = G.ggEncode('隠した文字');
+  const pad = new Uint8Array(t.length + 5);
+  pad.set(t);
+  assert.equal(G.ggReadable(pad), '隠した文字');
+  assert.equal(G.ggReadable(new Uint8Array([0, 0, ...t, 0])), '隠した文字');
+  assert.equal(G.ggReadable(new Uint8Array(8)), '');
+  assert.equal(G.ggDecode(t), '隠した文字');
+  const noise = new Uint8Array(64).map((_, i) => (i * 97 + 13) & 255);
+  assert.equal(G.ggReadable(noise), '');
+});
