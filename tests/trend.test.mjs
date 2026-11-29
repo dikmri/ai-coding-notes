@@ -4128,3 +4128,157 @@ test('尾崎 II: INT8 の積は INT32 で足しても 64×64 であふれない'
   const n = 64, a = new Int8Array(n * n).fill(-128), b = new Int8Array(n * n).fill(-128);
   assert.equal(O.ozGemmI8(a, b, n)[0], 64 * 128 * 128);
 });
+
+import { createHash, createHmac } from 'node:crypto';
+// ---- 家族で共有する TOTP（tr-20261130-family-totp）----
+const FAMILY = 'tr-20261130-family-totp';
+const faCore = () => trendCore(FAMILY, ['faSha1', 'faHmacSha1', 'faCounterBytes', 'faHotp', 'faTotp', 'faB32', 'faB32Decode', 'faUri', 'faUtf8',
+  'faMatchHalf', 'faGuessTrial', 'faRs', 'faRsSyndromes', 'faQrVersion', 'faQrCodewords', 'faQrFormatBits', 'faQr']);
+const faHex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const faAscii = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+
+test('家族の TOTP: SHA-1 は FIPS 180 の試験値と同じ', () => {
+  const F = faCore();
+  assert.equal(faHex(F.faSha1(faAscii(''))), 'da39a3ee5e6b4b0d3255bfef95601890afd80709');
+  assert.equal(faHex(F.faSha1(faAscii('abc'))), 'a9993e364706816aba3e25717850c26c9cd0d89d');
+  assert.equal(faHex(F.faSha1(faAscii('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq'))), '84983e441c3bd26ebaae4aa1f95129e5e54670f1');
+  // 長さ 0〜200 バイト（64 の境目をまたぐ）と 5000 バイトで、node の crypto と同じ
+  for (const n of [...Array(201).keys(), 5000]) {
+    const m = Uint8Array.from({ length: n }, (_, i) => (i * 131 + n) & 255);
+    assert.equal(faHex(F.faSha1(m)), createHash('sha1').update(m).digest('hex'), 'len ' + n);
+    const k = m.subarray(0, n % 97);
+    assert.equal(faHex(F.faHmacSha1(k, m)), createHmac('sha1', k).update(m).digest('hex'), 'hmac len ' + n);
+  }
+});
+
+test('家族の TOTP: HMAC-SHA1 は RFC 2202 の試験値と同じ（長い鍵も）', () => {
+  const F = faCore();
+  assert.equal(faHex(F.faHmacSha1(new Uint8Array(20).fill(0x0b), faAscii('Hi There'))), 'b617318655057264e28bc0b6fb378c8ef146be00');
+  assert.equal(faHex(F.faHmacSha1(faAscii('Jefe'), faAscii('what do ya want for nothing?'))), 'effcdf6ae5eb2fa2d27416d5f184df9c259a7c79');
+  assert.equal(faHex(F.faHmacSha1(new Uint8Array(80).fill(0xaa), faAscii('Test Using Larger Than Block-Size Key - Hash Key First'))), 'aa4ae5e15272d00e95705637ce8a3b55ed402112');
+});
+
+test('家族の TOTP: HOTP は RFC 4226、TOTP は RFC 6238 の試験値と同じ', () => {
+  const F = faCore();
+  const key = faAscii('12345678901234567890');
+  const hotp = ['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'];
+  hotp.forEach((c, i) => assert.equal(F.faHotp(key, i).code, c, 'counter ' + i));
+  const totp = [[59, '94287082'], [1111111109, '07081804'], [1111111111, '14050471'], [1234567890, '89005924'], [2000000000, '69279037'], [20000000000, '65353130']];
+  for (const [t, c] of totp) assert.equal(F.faTotp(key, t, 30, 8).code, c, 'time ' + t);
+  assert.equal(faHex(F.faCounterBytes(20000000000 / 30 | 0)), '0000000027bc86aa');
+  assert.equal(faHex(F.faCounterBytes(2 ** 40 + 5)), '0000010000000005');
+  const r = F.faTotp(key, 59.25);
+  assert.equal(r.step, 1);
+  assert.ok(Math.abs(r.left - 0.75) < 1e-9);
+});
+
+test('家族の TOTP: Base32 は RFC 4648 の試験値と同じで、空白や小文字も読める', () => {
+  const F = faCore();
+  const want = { '': '', f: 'MY', fo: 'MZXQ', foo: 'MZXW6', foob: 'MZXW6YQ', fooba: 'MZXW6YTB', foobar: 'MZXW6YTBOI' };
+  for (const [s, b] of Object.entries(want)) {
+    assert.equal(F.faB32(faAscii(s)), b);
+    assert.equal(faHex(F.faB32Decode(b)), faHex(faAscii(s)));
+  }
+  assert.equal(faHex(F.faB32Decode('gezd gnbv gy3t qojq gezd gnbv gy3t qojq')), faHex(faAscii('12345678901234567890')));
+  assert.equal(faHex(F.faB32Decode('MZXW6YTBOI======')), faHex(faAscii('foobar')));
+  assert.throws(() => F.faB32Decode('ABC1'));
+  const k = Uint8Array.from({ length: 20 }, (_, i) => (i * 37 + 11) & 255);
+  assert.equal(F.faB32(k).length, 32);
+  assert.equal(faHex(F.faB32Decode(F.faB32(k))), faHex(k));
+});
+
+test('家族の TOTP: otpauth の URI は間隔 30 秒なら period を省く', () => {
+  const F = faCore();
+  const o = { issuer: 'Kazoku', account: 'family', secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', digits: 6 };
+  assert.equal(F.faUri({ ...o, period: 30 }), 'otpauth://totp/Kazoku:family?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kazoku');
+  assert.equal(F.faUri({ ...o, period: 300 }), 'otpauth://totp/Kazoku:family?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kazoku&period=300');
+  assert.equal(faHex(F.faUtf8('a家')), '61e5aeb6');
+});
+
+test('家族の TOTP: 前の 3 桁を、今・1 つ前・次の番号と比べる', () => {
+  const F = faCore();
+  const key = faAscii('12345678901234567890');
+  const t = 1234567890, c0 = F.faTotp(key, t).code, cp = F.faTotp(key, t - 30).code, cn = F.faTotp(key, t + 30).code;
+  assert.equal(new Set([c0.slice(0, 3), cp.slice(0, 3), cn.slice(0, 3)]).size, 3);
+  assert.equal(F.faMatchHalf(key, t, c0.slice(0, 3), 'first'), 0);
+  assert.equal(F.faMatchHalf(key, t, cp.slice(0, 3), 'first'), -1);
+  assert.equal(F.faMatchHalf(key, t, cn.slice(0, 3), 'first'), 1);
+  assert.equal(F.faMatchHalf(key, t, cn.slice(0, 3), 'first', 30, false), null);
+  assert.equal(F.faMatchHalf(key, t, c0.slice(3), 'last'), 0);
+  const miss = ['000', '111', '222', '333', '444', '555', '666', '777', '888', '999'].find((s) => ![c0, cp, cn].some((c) => c.slice(0, 3) === s));
+  assert.equal(F.faMatchHalf(key, t, miss, 'first'), null);
+});
+
+test('家族の TOTP: 当てずっぽうで通る割合は約 1/1000、前後も認めると約 3/1000', () => {
+  const F = faCore();
+  const key = faAscii('12345678901234567890');
+  let s = 12345;
+  const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return s / 4294967296; };
+  const rate = (win) => { let h = 0; for (let i = 0; i < 20000; i++) if (F.faGuessTrial(key, rnd, 30, win)) h++; return h / 20000; };
+  const one = rate(false), three = rate(true);
+  assert.ok(one > 0.0003 && one < 0.002, 'one ' + one);
+  assert.ok(three > 0.0018 && three < 0.0045, 'three ' + three);
+});
+
+test('家族の TOTP: QR コードの誤り訂正の語は、どの塊も符号の条件（シンドロームが 0）を満たす', () => {
+  const F = faCore();
+  const uri = 'otpauth://totp/Kazoku:family?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kazoku';
+  const bytes = F.faUtf8(uri);
+  assert.equal(bytes.length, 82);
+  assert.equal(F.faQrVersion(82), 5);
+  assert.equal(F.faQrVersion(84), 5);
+  assert.equal(F.faQrVersion(85), 6);
+  assert.equal(F.faQrVersion(213), 10);
+  assert.equal(F.faQrVersion(214), 0);
+  for (const v of [1, 5, 8, 10]) {
+    const n = [14, 84, 152, 213][[1, 5, 8, 10].indexOf(v)];
+    const w = F.faQrCodewords(Uint8Array.from({ length: n }, (_, i) => (i * 7 + 3) & 255), v);
+    assert.equal(w.cw.length, [26, 134, 242, 346][[1, 5, 8, 10].indexOf(v)]);
+    w.blocks.forEach((b, i) => {
+      const syn = F.faRsSyndromes([...b, ...w.eccs[i]], w.eccs[i].length);
+      assert.ok(syn.every((x) => x === 0), `版 ${v} の塊 ${i}`);
+    });
+  }
+  const w = F.faQrCodewords(bytes, 5);
+  assert.deepEqual(Array.from(w.data.slice(0, 3)), [0x45, 0x26, 0xf7]);
+  // 4 + 8 + 82×8 + 終わりの 4 ビット = 84 語。残りの 2 語は 0xec, 0x11 で埋める
+  assert.equal(w.data.length, 86);
+  assert.deepEqual([w.data[84], w.data[85]], [0xec, 0x11]);
+});
+
+test('家族の TOTP: QR コードの目印と形式情報が決まりどおりに置かれる', () => {
+  const F = faCore();
+  const q = F.faQr('otpauth://totp/Kazoku:family?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kazoku');
+  assert.equal(q.ver, 5);
+  assert.equal(q.size, 37);
+  const at = (x, y) => q.m[y * q.size + x];
+  for (const [cx, cy] of [[3, 3], [33, 3], [3, 33]]) {
+    for (let d = -3; d <= 3; d++) {
+      assert.equal(at(cx + d, cy - 3), 1);
+      assert.equal(at(cx - 3, cy + d), 1);
+    }
+    assert.equal(at(cx, cy), 1);
+    assert.equal(at(cx + 2, cy), 0);
+  }
+  for (let i = 8; i < q.size - 8; i++) { assert.equal(at(6, i), i % 2 === 0 ? 1 : 0); assert.equal(at(i, 6), i % 2 === 0 ? 1 : 0); }
+  assert.equal(at(8, q.size - 8), 1);
+  assert.equal(at(30, 30), 1);
+  assert.equal(at(29, 30), 0);
+  // 形式情報を 2 か所から読み戻すと同じで、マスクの番号が入っている
+  const a = [], b = [];
+  for (let i = 0; i <= 5; i++) a[i] = at(8, i);
+  a[6] = at(8, 7); a[7] = at(8, 8); a[8] = at(7, 8);
+  for (let i = 9; i < 15; i++) a[i] = at(14 - i, 8);
+  for (let i = 0; i < 8; i++) b[i] = at(q.size - 1 - i, 8);
+  for (let i = 8; i < 15; i++) b[i] = at(8, q.size - 15 + i);
+  const num = (arr) => arr.reduce((s, v, i) => s | (v << i), 0);
+  assert.equal(num(a), num(b));
+  assert.equal(num(a), F.faQrFormatBits(q.mask));
+  assert.equal((num(a) ^ 0x5412) >>> 10, q.mask);
+  assert.equal(F.faQrFormatBits(0), 0x5412);
+  // 同じ文字なら同じ結果で、マスクは減点が最も少ないもの
+  const q2 = F.faQr('otpauth://totp/Kazoku:family?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Kazoku');
+  assert.equal(Buffer.from(q2.m).toString('hex'), Buffer.from(q.m).toString('hex'));
+  assert.equal(q.penalties[q.mask], Math.min(...q.penalties));
+  assert.throws(() => F.faQr('x'.repeat(214)));
+});

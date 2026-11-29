@@ -28721,3 +28721,699 @@ td.num b { color: #f2e8c9; font-weight: 700; }
     rebuild();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261130-family-totp', c: 'trend', lv: 3, date: '2026-11-30',
+  t: '家族で同じ鍵を持ち、30 秒ごとに変わる 6 桁で電話の相手が本人かを確かめる（TOTP と QR コードを一から作る）',
+  y: 'かぞくで おなじ かぎを もち さんじゅうびょう ごとに かわる ろっけたで でんわの あいてが ほんにんかを たしかめる とーとぴー と きゅーあーる こーどを いちから つくる',
+  tags: ['TOTP（RFC 6238）', 'HMAC-SHA1', 'QR コード', 'リード・ソロモン符号', 'Base32', 'Web Crypto'],
+  d: 'Terence Eden さんのブログ記事「Your family should have a shared two-factor authentication code」（2026-11-29）が、同じ日の Hacker News で上位に入った（取得時 298 点・105 件のコメント）。'
+    + '「スマホが壊れたので新しい番号です」と家族を名乗る詐欺や、AI で似せた声への対策として、家族全員が同じ TOTP の鍵（認証アプリに入れる、30 秒ごとに 6 桁が変わるもの）を持っておき、電話の相手に前の 3 桁を言ってもらい、こちらは後ろの 3 桁を言って、お互いに確かめ合うという提案である。\n\n'
+    + 'この見本は、その仕組みをブラウザの中だけで一から作ったもの。TOTP（RFC 6238）の計算に使う SHA-1 と HMAC を JS で書き、同じ値を Web Crypto（crypto.subtle）でも計算して一致を確かめる。鍵は crypto.getRandomValues で 20 バイト作り、Base32 の文字にして otpauth:// の URI に入れる。'
+    + 'その URI を、ライブラリを使わずに作った QR コード（バイトのモード、誤り訂正 M、版 1〜10、8 通りのマスクから減点の最も少ないものを選ぶ）で表示する。鍵はページの中で作り、どこにも送らない。\n\n'
+    + '右の 3 台の端末は、同じ鍵から番号を出す。時計のずれのつまみを動かすと、区間の境目で番号が食い違うことが分かる。「1 つ前と後の番号も認める」を付けると、ずれが間隔より小さければ通る。'
+    + '下の「電話」では、本物の弟・鍵を知らないなりすまし・間に入って中継する人の 3 通りを試せる。なりすましは「合っています」と答えられるが、番号を知らないので、その返事には意味がない（記事が両方向で確かめる理由）。'
+    + '中継する人には番号が両方とも通ってしまい、この方法では防げない（記事も弱点として挙げている）。当てずっぽうで通る割合は約 1/1000（前後も認めると約 3/1000）で、2 万回試して数えられる。\n\n'
+    + '再現できていない所: Eden さんの生成ページそのものではなく、画面と計算は自分で書いた。電話や声は扱わない。QR コードは、別の読み取りプログラム（OpenCV）で読んだ中身が URI と一致することを確かめたが、スマホの認証アプリでの読み取りは、この見本を作った時点では試していない。'
+    + '5 分・10 分の間隔に対応しない認証アプリもある（記事より）。',
+  p: 'TOTP の番号: T = ⌊UNIX 時刻 ÷ 30⌋ を 8 バイトの数にし、HMAC-SHA1(鍵, T) で 20 バイトを作る。最後のバイトの下の 4 ビットを位置 o として、o〜o+3 の 4 バイトを 1 つの数にし、先頭の 1 ビットを 0 にして（31 ビット）、10⁶ で割った余りが 6 桁の番号になる（RFC 4226 の dynamic truncation）。'
+    + '同じ鍵と同じ時計なら、どの端末でも同じ番号になる。\n\n'
+    + 'HMAC: H((K ⊕ opad) ‖ H((K ⊕ ipad) ‖ m))。ipad は 0x36、opad は 0x5c を 64 バイト並べたもの。SHA-1 は 64 バイトずつ、80 段の足し算・回転・論理演算で混ぜる。'
+    + 'Base32 は 5 ビットずつ A〜Z と 2〜7 の 32 文字に置き換える書き方で、認証アプリは鍵をこの形で受け取る。\n\n'
+    + 'QR コード: 文字を 8 ビットずつの語にし、GF(2⁸)（x⁸ + x⁴ + x³ + x² + 1）の上のリード・ソロモン符号で誤り訂正の語を足す。版 5 の M なら、43 語の塊 2 つに 24 語ずつ足し、塊を 1 語ずつ交互に並べる。'
+    + '右下から 2 列ずつジグザグに置き、8 通りのマスクのうち、同じ色の長い並び・2×2 の塊・目印に似た形・黒の割合の 4 つの減点の合計が最も少ないものを選ぶ。マスクの番号と誤り訂正の段階は、BCH 符号で守った 15 ビットの形式情報として 2 か所に書く。\n\n'
+    + '当てずっぽうで 3 桁が合う割合は 1/1000。前後の区間も認めると、比べる番号が 3 つになるので約 3/1000 に上がる。認める幅を広げると時計のずれに強くなり、その分だけ当てずっぽうにも弱くなる。',
+  refs: [
+    { title: 'Your family should have a shared two-factor authentication code（Terence Eden’s Blog、2026-11-29）', url: 'https://shkspr.mobi/blog/2026/11/your-family-should-have-a-shared-two-factor-authentication-code/' },
+    { title: 'Hacker News: Your family should have a shared two-factor authentication code（2026-11-29）', url: 'https://news.ycombinator.com/item?id=50687538' },
+    { title: 'RFC 6238: TOTP: Time-Based One-Time Password Algorithm', url: 'https://www.rfc-editor.org/rfc/rfc6238' },
+    { title: 'RFC 4226: HOTP: An HMAC-Based One-Time Password Algorithm', url: 'https://www.rfc-editor.org/rfc/rfc4226' },
+    { title: 'Key Uri Format（google/google-authenticator の wiki）', url: 'https://github.com/google/google-authenticator/wiki/Key-Uri-Format' },
+    { title: 'QR code（Wikipedia）', url: 'https://en.wikipedia.org/wiki/QR_code' },
+  ],
+  html: `<div class="wrap">
+  <p class="note lead">家族みんなが同じ鍵を認証アプリに入れておくと、30 秒ごとに同じ 6 桁が出ます。電話の相手に前の 3 桁を言ってもらい、自分は後ろの 3 桁を言うと、お互いに鍵を持つ家族かを確かめられます。</p>
+  <div class="top">
+    <div class="qrbox">
+      <canvas id="qr" role="img" aria-label="家族の鍵を入れた QR コード。同じ内容の文字が下にあります。"></canvas>
+      <p class="note side">スマホの認証アプリで読むと、この画面と同じ 6 桁が出ます。鍵はこのページの中で作り、どこにも送りません。</p>
+      <label class="fld side" for="key">鍵（Base32）</label>
+      <textarea id="key" class="side" rows="2" spellcheck="false" autocomplete="off"></textarea>
+      <p id="keyErr" class="note ng side" aria-live="polite"></p>
+      <div class="ctl side">
+        <button type="button" id="newKey">新しい鍵</button>
+        <label>間隔 <select id="per"><option value="30">30 秒</option><option value="300">5 分</option><option value="600">10 分</option></select></label>
+      </div>
+      <p id="uri" class="mono side"></p>
+      <p id="qrInfo" class="note side"></p>
+    </div>
+    <div class="main">
+    <div class="devs">
+      <section class="dev" aria-labelledby="dn0">
+        <h3 id="dn0">あなた</h3>
+        <p class="code" id="c0"><span class="a"></span> <span class="b"></span></p>
+        <p class="next" id="n0"></p>
+        <progress id="p0" max="30" value="0" aria-label="あなたの番号が変わるまでの残り秒"></progress>
+        <label class="off"><span>時計のずれ</span><input type="range" id="o0" min="-90" max="90" step="1" value="0"><output id="oo0" for="o0"></output></label>
+      </section>
+      <section class="dev" aria-labelledby="dn1">
+        <h3 id="dn1">母</h3>
+        <p class="code" id="c1"><span class="a"></span> <span class="b"></span></p>
+        <p class="next" id="n1"></p>
+        <progress id="p1" max="30" value="0" aria-label="母の番号が変わるまでの残り秒"></progress>
+        <label class="off"><span>時計のずれ</span><input type="range" id="o1" min="-90" max="90" step="1" value="4"><output id="oo1" for="o1"></output></label>
+      </section>
+      <section class="dev" aria-labelledby="dn2">
+        <h3 id="dn2">弟</h3>
+        <p class="code" id="c2"><span class="a"></span> <span class="b"></span></p>
+        <p class="next" id="n2"></p>
+        <progress id="p2" max="30" value="0" aria-label="弟の番号が変わるまでの残り秒"></progress>
+        <label class="off"><span>時計のずれ</span><input type="range" id="o2" min="-90" max="90" step="1" value="-7"><output id="oo2" for="o2"></output></label>
+      </section>
+    </div>
+    <div class="low">
+    <section class="panel" aria-labelledby="hCall">
+      <h2 id="hCall">弟から電話がかかってきた</h2>
+      <div class="ctl">
+        <label>電話の相手 <select id="who"><option value="real">本物の弟</option><option value="guess">なりすまし（鍵を知らない）</option><option value="relay">間に入って中継する人</option></select></label>
+        <label><input type="checkbox" id="win" checked> 1 つ前と後の番号も認める</label>
+        <button type="button" id="call">確かめる</button>
+      </div>
+      <ol id="log" class="log" aria-live="polite"></ol>
+      <form id="self" class="self">
+        <label class="fld" for="said">自分で弟の役をする</label>
+        <p id="saidHint" class="note">弟の画面の前の 3 桁を入れると、あなたの番号と照らし合わせます。</p>
+        <div class="ctl"><input id="said" type="text" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="off" aria-describedby="saidHint" required><button type="submit">照らし合わせる</button></div>
+        <output id="selfOut" for="said"></output>
+      </form>
+      <div class="ctl"><button type="button" id="sim">当てずっぽうを 2 万回試す</button><output id="simOut" aria-live="polite"></output></div>
+    </section>
+    <section class="panel" aria-labelledby="hCalc">
+      <h2 id="hCalc">あなたの番号の計算</h2>
+      <dl class="kv">
+        <dt>あなたの時計（UNIX 時刻の秒）</dt><dd id="kT"></dd>
+        <dt>区間の番号 T = ⌊時刻 ÷ 間隔⌋</dt><dd id="kS"></dd>
+        <dt>T を 8 バイトの数にする（HMAC に入れる文）</dt><dd id="kM"></dd>
+        <dt>HMAC-SHA1（鍵, T）の 20 バイト</dt><dd id="kH"></dd>
+        <dt>最後のバイトの下の 4 ビット = 取り出す位置</dt><dd id="kO"></dd>
+        <dt>そこから 4 バイト、先頭の 1 ビットを 0 に</dt><dd id="kB"></dd>
+        <dt>1,000,000 で割った余り = 番号</dt><dd id="kC"></dd>
+        <dt>Web Crypto（crypto.subtle）の HMAC と比べる</dt><dd id="kW"></dd>
+      </dl>
+    </section>
+    </div>
+    </div>
+  </div>
+</div>`,
+  css: `:root { color-scheme: dark; }
+body { margin: 0; background: #1d2027; color: #e9e6de; font: 14px/1.6 system-ui, sans-serif; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; max-width: 980px; margin: 0 auto; }
+.note { margin: 0; color: #b8b2a6; font-size: 13px; }
+.top { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 14px; align-items: start; }
+.qrbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+#qr { display: block; width: 100%; max-width: 220px; aspect-ratio: 1; image-rendering: pixelated; border-radius: 6px; background: #fff; }
+.fld { font-size: 13px; color: #cfc9bd; }
+textarea { box-sizing: border-box; inline-size: 100%; resize: none; padding: 5px 8px; border: 1px solid #4a4f5c; border-radius: 6px; background: #15171c; color: #f2e8c9; font: 16px/1.4 ui-monospace, Consolas, monospace; }
+.mono { margin: 0; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #8d887d; overflow-wrap: anywhere; }
+.devs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dev { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; padding: 8px 10px; border: 1px solid #343843; border-radius: 8px; background: #181a20; }
+.dev h3 { margin: 0; font-size: 13px; font-weight: 400; color: #8d887d; }
+.code { margin: 0; font: 700 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.04em; white-space: nowrap; }
+.code .a { color: #f2b84b; }
+.code .b { color: #5cc8d6; }
+.next { margin: 0; font: 12px ui-monospace, Consolas, monospace; color: #8d887d; }
+progress { inline-size: 100%; accent-color: #f2b84b; }
+.off { display: grid; grid-template-columns: minmax(0, 1fr) 4em; gap: 2px 6px; align-items: center; font-size: 12px; color: #b8b2a6; }
+.off span { grid-column: 1 / -1; }
+.off input { width: 100%; margin: 0; accent-color: #8d887d; }
+output { font: 12px ui-monospace, Consolas, monospace; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.low { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 1000px) { .low { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid #343843; border-radius: 8px; background: #181a20; }
+h2 { margin: 0; font-size: 14px; color: #cfc9bd; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
+select, button, #said { padding: 5px 10px; border: 1px solid #4a4f5c; border-radius: 6px; background: #2f333d; color: #e9e6de; font: inherit; }
+#said { box-sizing: border-box; inline-size: 5.5em; min-height: 40px; background: #15171c; font: 16px ui-monospace, Consolas, monospace; letter-spacing: 0.3em; }
+button { cursor: pointer; touch-action: manipulation; }
+button:hover { background: #3a3f4b; }
+button:disabled { cursor: default; opacity: 0.6; }
+.self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-top: 8px; border-top: 1px solid #2b2f38; }
+.log { margin: 0; padding-left: 1.6em; display: grid; gap: 2px; min-height: 7.5em; font-size: 13px; }
+.log b { font-weight: 400; color: #8d887d; }
+.ok { color: #8fd18f; }
+.ng { color: #ef7d6a; }
+.warn { color: #f2b84b; }
+.kv { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 12px; }
+.kv dt { color: #8d887d; }
+.kv dd { margin: 0 0 6px; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #e9e6de; overflow-wrap: anywhere; }
+.kv dd:last-child { margin-bottom: 0; }
+.pick { color: #1d2027; background: #f2b84b; border-radius: 2px; }
+.nib { color: #1d2027; background: #5cc8d6; border-radius: 2px; }
+@media (max-width: 760px) { .top { grid-template-columns: minmax(0, 1fr); } #qr { max-width: 200px; } .code { font-size: 22px; } }
+@media (max-width: 560px) { .devs { grid-template-columns: minmax(0, 1fr); gap: 6px; } .dev { grid-template-columns: 3.5em minmax(0, 1fr) auto; align-items: center; column-gap: 8px; } .dev progress, .dev .off { grid-column: 1 / -1; } }
+.thumb { overflow: hidden; }
+.thumb .wrap { padding: 8px; max-width: none; }
+.thumb .lead, .thumb .low, .thumb .side, .thumb .next, .thumb .off { display: none; }
+.thumb .top { grid-template-columns: 150px minmax(0, 1fr); gap: 10px; }
+.thumb .devs { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.thumb .dev { grid-template-columns: 3em minmax(0, 1fr); align-items: center; padding: 4px 8px; }
+.thumb .dev progress { grid-column: 1 / -1; }
+.thumb .code { font-size: 24px; }`,
+  core() {
+    // 計算だけの関数（DOM を使わない）
+    // SHA-1（FIPS 180-4）。msg は Uint8Array、20 バイトの Uint8Array を返す
+    function faSha1(msg) {
+      const n = msg.length;
+      const len = Math.ceil((n + 9) / 64) * 64;
+      const buf = new Uint8Array(len);
+      buf.set(msg);
+      buf[n] = 0x80;
+      const bits = n * 8;
+      let hi = Math.floor(bits / 4294967296), lo = bits >>> 0;
+      for (let i = 0; i < 4; i++) {
+        buf[len - 1 - i] = lo & 255; lo >>>= 8;
+        buf[len - 5 - i] = hi & 255; hi >>>= 8;
+      }
+      const w = new Uint32Array(80);
+      let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+      for (let o = 0; o < len; o += 64) {
+        for (let i = 0; i < 16; i++) w[i] = (buf[o + 4 * i] << 24) | (buf[o + 4 * i + 1] << 16) | (buf[o + 4 * i + 2] << 8) | buf[o + 4 * i + 3];
+        for (let i = 16; i < 80; i++) { const x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = (x << 1) | (x >>> 31); }
+        let a = h0, b = h1, c = h2, d = h3, e = h4;
+        for (let i = 0; i < 80; i++) {
+          let f, k;
+          if (i < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+          else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+          else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+          else { f = b ^ c ^ d; k = 0xca62c1d6; }
+          const t = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) >>> 0;
+          e = d; d = c; c = ((b << 30) | (b >>> 2)) >>> 0; b = a; a = t;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+      }
+      const out = new Uint8Array(20);
+      [h0, h1, h2, h3, h4].forEach((h, i) => { out[4 * i] = h >>> 24; out[4 * i + 1] = (h >>> 16) & 255; out[4 * i + 2] = (h >>> 8) & 255; out[4 * i + 3] = h & 255; });
+      return out;
+    }
+    // HMAC-SHA1（RFC 2104）
+    function faHmacSha1(key, msg) {
+      const k = key.length > 64 ? faSha1(key) : key;
+      const ip = new Uint8Array(64 + msg.length), op = new Uint8Array(64 + 20);
+      for (let i = 0; i < 64; i++) { const b = i < k.length ? k[i] : 0; ip[i] = b ^ 0x36; op[i] = b ^ 0x5c; }
+      ip.set(msg, 64);
+      op.set(faSha1(ip), 64);
+      return faSha1(op);
+    }
+    // 数え上げの数（0〜2⁵³）を 8 バイトの大きい側から並べる
+    function faCounterBytes(c) {
+      const b = new Uint8Array(8);
+      let hi = Math.floor(c / 4294967296), lo = c >>> 0;
+      for (let i = 7; i >= 4; i--) { b[i] = lo & 255; lo >>>= 8; b[i - 4] = hi & 255; hi >>>= 8; }
+      return b;
+    }
+    // HOTP（RFC 4226）。途中の値も返す
+    function faHotp(key, counter, digits = 6) {
+      const msg = faCounterBytes(counter);
+      const mac = faHmacSha1(key, msg);
+      const off = mac[19] & 15;
+      const bin = (((mac[off] & 0x7f) << 24) | (mac[off + 1] << 16) | (mac[off + 2] << 8) | mac[off + 3]) >>> 0;
+      return { msg, mac, off, bin, code: String(bin % 10 ** digits).padStart(digits, '0') };
+    }
+    // TOTP（RFC 6238）。sec は UNIX 時刻の秒（小数でもよい）
+    function faTotp(key, sec, period = 30, digits = 6) {
+      const step = Math.floor(sec / period);
+      const r = faHotp(key, step, digits);
+      r.step = step;
+      r.left = period - (sec - step * period);
+      return r;
+    }
+    const FA_B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    function faB32(bytes) {
+      let out = '', acc = 0, nb = 0;
+      for (const b of bytes) {
+        acc = ((acc << 8) | b) & 0xffff; nb += 8;
+        while (nb >= 5) { out += FA_B32[(acc >>> (nb - 5)) & 31]; nb -= 5; }
+      }
+      if (nb > 0) out += FA_B32[(acc << (5 - nb)) & 31];
+      return out;
+    }
+    function faB32Decode(s) {
+      const t = String(s).toUpperCase().replace(/[\s=-]/g, '');
+      const out = [];
+      let acc = 0, nb = 0;
+      for (const ch of t) {
+        const v = FA_B32.indexOf(ch);
+        if (v < 0) throw new Error('Base32 で使わない文字があります: ' + ch);
+        acc = ((acc << 5) | v) & 0xffff; nb += 5;
+        if (nb >= 8) { out.push((acc >>> (nb - 8)) & 255); nb -= 8; }
+      }
+      return new Uint8Array(out);
+    }
+    // 認証アプリが読む URI（Key Uri Format）
+    function faUri(o) {
+      let q = 'secret=' + o.secret + '&issuer=' + encodeURIComponent(o.issuer);
+      if (o.period !== 30) q += '&period=' + o.period;
+      if (o.digits !== 6) q += '&digits=' + o.digits;
+      return 'otpauth://totp/' + encodeURIComponent(o.issuer) + ':' + encodeURIComponent(o.account) + '?' + q;
+    }
+    function faUtf8(s) {
+      const e = encodeURIComponent(s), out = [];
+      for (let i = 0; i < e.length; i++) {
+        if (e[i] === '%') { out.push(parseInt(e.slice(i + 1, i + 3), 16)); i += 2; } else out.push(e.charCodeAt(i));
+      }
+      return new Uint8Array(out);
+    }
+    // 相手が言った 3 桁を、自分の番号の前（first）か後ろ（last）と比べる。合えば区間のずれ（0・−1・+1）、合わなければ null
+    function faMatchHalf(key, sec, said, part, period = 30, win = true) {
+      const ds = win ? [0, -1, 1] : [0];
+      for (const d of ds) {
+        const c = faTotp(key, sec + d * period, period).code;
+        if ((part === 'first' ? c.slice(0, 3) : c.slice(3)) === said) return d;
+      }
+      return null;
+    }
+    // なりすましが、でたらめな時刻にでたらめな 3 桁を言ったとき通るか
+    function faGuessTrial(key, rnd, period = 30, win = true) {
+      const sec = Math.floor(rnd() * 4e9);
+      const guess = String(Math.floor(rnd() * 1000)).padStart(3, '0');
+      return faMatchHalf(key, sec, guess, 'first', period, win) !== null;
+    }
+
+    // ---- QR コード（バイトのモード、誤り訂正 M、版 1〜10）----
+    // 版ごとの [誤り訂正の語の数（1 塊あたり）, 塊の数 1, データの語 1, 塊の数 2, データの語 2]
+    const FA_EC_M = [null, [10, 1, 16, 0, 0], [16, 1, 28, 0, 0], [26, 1, 44, 0, 0], [18, 2, 32, 0, 0], [24, 2, 43, 0, 0],
+      [16, 4, 27, 0, 0], [18, 4, 31, 0, 0], [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44]];
+    const FA_ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+    // GF(2⁸) の表（x⁸ + x⁴ + x³ + x² + 1）
+    const FA_EXP = new Uint8Array(512), FA_LOG = new Uint8Array(256);
+    for (let i = 0, x = 1; i < 255; i++) {
+      FA_EXP[i] = x; FA_LOG[x] = i;
+      x <<= 1;
+      if (x & 256) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) FA_EXP[i] = FA_EXP[i - 255];
+    function faGfMul(a, b) { return a && b ? FA_EXP[FA_LOG[a] + FA_LOG[b]] : 0; }
+    // 生成多項式 (x − α⁰)(x − α¹)…(x − αⁿ⁻¹) の係数（次数の高い順、先頭は 1）
+    function faRsGen(n) {
+      let g = [1];
+      for (let i = 0; i < n; i++) {
+        const ng = new Array(g.length + 1).fill(0);
+        for (let j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= faGfMul(g[j], FA_EXP[i]); }
+        g = ng;
+      }
+      return g;
+    }
+    // データの語の後ろに付ける誤り訂正の語（多項式の割り算の余り）
+    function faRs(data, n) {
+      const g = faRsGen(n), r = new Uint8Array(n);
+      for (const d of data) {
+        const f = d ^ r[0];
+        r.copyWithin(0, 1); r[n - 1] = 0;
+        if (f) for (let j = 0; j < n; j++) r[j] ^= faGfMul(g[j + 1], f);
+      }
+      return r;
+    }
+    // 符号の語を α⁰…αⁿ⁻¹ で計算した値（正しい符号なら全部 0）
+    function faRsSyndromes(cw, n) {
+      const s = [];
+      for (let i = 0; i < n; i++) {
+        let v = 0;
+        for (const c of cw) v = faGfMul(v, FA_EXP[i]) ^ c;
+        s.push(v);
+      }
+      return s;
+    }
+    function faQrVersion(len) {
+      for (let v = 1; v <= 10; v++) {
+        const [, b1, d1, b2, d2] = FA_EC_M[v];
+        if (4 + (v < 10 ? 8 : 16) + len * 8 <= (b1 * d1 + b2 * d2) * 8) return v;
+      }
+      return 0;
+    }
+    // データの語を作り、塊に分けて誤り訂正の語を足し、交互に並べる
+    function faQrCodewords(bytes, ver) {
+      const [ecn, b1, d1, b2, d2] = FA_EC_M[ver];
+      const cap = b1 * d1 + b2 * d2, bits = [];
+      const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
+      put(4, 4);
+      put(bytes.length, ver < 10 ? 8 : 16);
+      for (const b of bytes) put(b, 8);
+      for (let i = 0; i < 4 && bits.length < cap * 8; i++) bits.push(0);
+      while (bits.length % 8) bits.push(0);
+      const data = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let v = 0;
+        for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+        data.push(v);
+      }
+      for (let p = 0; data.length < cap; p ^= 1) data.push(p ? 0x11 : 0xec);
+      const blocks = [], eccs = [];
+      for (let i = 0, k = 0; i < b1 + b2; i++) {
+        const len = i < b1 ? d1 : d2;
+        blocks.push(data.slice(k, k + len));
+        eccs.push(Array.from(faRs(blocks[i], ecn)));
+        k += len;
+      }
+      const cw = [];
+      for (let j = 0; j < Math.max(d1, d2); j++) for (const b of blocks) if (j < b.length) cw.push(b[j]);
+      for (let j = 0; j < ecn; j++) for (const e of eccs) cw.push(e[j]);
+      return { data, blocks, eccs, cw };
+    }
+    function faQrFormatBits(mask) {
+      const data = mask; // 誤り訂正 M は 00
+      let r = data;
+      for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      return ((data << 10) | r) ^ 0x5412;
+    }
+    const FA_MASK = [
+      (x, y) => (x + y) % 2 === 0,
+      (x, y) => y % 2 === 0,
+      (x, y) => x % 3 === 0,
+      (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+      (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+      (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+      (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+    ];
+    // マスクの減点（同じ色の並び・2×2 の塊・目印に似た形・黒の割合）
+    function faQrPenalty(m, size) {
+      let p = 0;
+      const line = new Uint8Array(size);
+      for (let pass = 0; pass < 2; pass++) for (let a = 0; a < size; a++) {
+        for (let b = 0; b < size; b++) line[b] = pass ? m[b * size + a] : m[a * size + b];
+        let run = 1;
+        for (let b = 1; b <= size; b++) {
+          if (b < size && line[b] === line[b - 1]) run++;
+          else { if (run >= 5) p += run - 2; run = 1; }
+        }
+        for (let b = 0; b + 7 <= size; b++) {
+          if (line[b] && !line[b + 1] && line[b + 2] && line[b + 3] && line[b + 4] && !line[b + 5] && line[b + 6]) {
+            let before = true, after = true;
+            for (let k = 1; k <= 4; k++) {
+              if (b - k >= 0 && line[b - k]) before = false;
+              if (b + 6 + k < size && line[b + 6 + k]) after = false;
+            }
+            if (before || after) p += 40;
+          }
+        }
+      }
+      for (let y = 0; y + 1 < size; y++) for (let x = 0; x + 1 < size; x++) {
+        const c = m[y * size + x];
+        if (c === m[y * size + x + 1] && c === m[(y + 1) * size + x] && c === m[(y + 1) * size + x + 1]) p += 3;
+      }
+      let dark = 0;
+      for (const v of m) dark += v;
+      p += 10 * Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size));
+      return p;
+    }
+    // 文字（または Uint8Array）から QR コードのマスを作る。m[y * size + x] が 1 なら黒
+    function faQr(text, opt = {}) {
+      const bytes = typeof text === 'string' ? faUtf8(text) : text;
+      const ver = faQrVersion(bytes.length);
+      if (!ver) throw new Error('長すぎて QR コード（版 10・誤り訂正 M）に入りません');
+      const size = ver * 4 + 17;
+      const m = new Uint8Array(size * size), fn = new Uint8Array(size * size);
+      const set = (x, y, v) => { m[y * size + x] = v ? 1 : 0; fn[y * size + x] = 1; };
+      const finder = (cx, cy) => {
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+          const x = cx + dx, y = cy + dy;
+          if (x < 0 || y < 0 || x >= size || y >= size) continue;
+          const d = Math.max(Math.abs(dx), Math.abs(dy));
+          set(x, y, d !== 2 && d !== 4);
+        }
+      };
+      finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+      for (let i = 8; i < size - 8; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+      const al = FA_ALIGN[ver], na = al.length;
+      for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+      const drawFormat = (mask) => {
+        const bits = faQrFormatBits(mask), bit = (i) => (bits >>> i) & 1;
+        for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+        set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+        for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+        for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+        for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+        set(8, size - 8, 1);
+      };
+      if (ver >= 7) {
+        let r = ver;
+        for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+        const bits = (ver << 12) | r;
+        for (let i = 0; i < 18; i++) {
+          const v = (bits >>> i) & 1, a = size - 11 + (i % 3), b = Math.floor(i / 3);
+          set(a, b, v); set(b, a, v);
+        }
+      }
+      drawFormat(0); // 置き場所を先に取っておく
+      const { cw } = faQrCodewords(bytes, ver);
+      const total = cw.length * 8;
+      let i = 0;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        const up = ((right + 1) & 2) === 0;
+        for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+          const x = right - j, y = up ? size - 1 - vert : vert, k = y * size + x;
+          if (!fn[k] && i < total) { m[k] = (cw[i >>> 3] >>> (7 - (i & 7))) & 1; i++; }
+        }
+      }
+      const apply = (mk) => {
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+          const k = y * size + x;
+          if (!fn[k] && FA_MASK[mk](x, y)) m[k] ^= 1;
+        }
+      };
+      let mask = opt.mask, penalties = null;
+      if (mask === undefined) {
+        penalties = [];
+        for (let mk = 0; mk < 8; mk++) {
+          apply(mk); drawFormat(mk);
+          penalties.push(faQrPenalty(m, size));
+          apply(mk);
+        }
+        mask = penalties.indexOf(Math.min(...penalties));
+      }
+      apply(mask); drawFormat(mask);
+      return { ver, size, mask, m, penalties, bytes: bytes.length };
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const thumb = !!window.THUMB;
+    if (thumb) document.body.classList.add('thumb');
+    const ISSUER = 'Kazoku', ACCOUNT = 'family';
+    const DEV = [0, 1, 2].map((i) => ({ off: +$('o' + i).value, step: null, code: '' }));
+    const S = { key: null, b32: '', per: 30, shown: null };
+    const fmt = (c) => c.slice(0, 3) + ' ' + c.slice(3);
+    const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' ');
+    const now = () => Date.now() / 1000;
+    const secText = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' 秒';
+
+    function setKey(k) {
+      S.key = k;
+      S.b32 = faB32(k);
+      $('key').value = S.b32.replace(/(.{4})(?=.)/g, '$1 ');
+      $('keyErr').textContent = '';
+      refresh();
+    }
+    function refresh() {
+      DEV.forEach((d) => { d.step = null; });
+      S.shown = null;
+      drawQr();
+      tick();
+    }
+
+    // ---- QR コード ----
+    let Q = null;
+    function drawQr() {
+      const uri = faUri({ issuer: ISSUER, account: ACCOUNT, secret: S.b32, period: S.per, digits: 6 });
+      Q = faQr(uri);
+      $('uri').textContent = uri;
+      $('qrInfo').textContent = `QR コード: 版 ${Q.ver}（${Q.size}×${Q.size} マス）・誤り訂正 M・マスク ${Q.mask}・${Q.bytes} バイト`;
+      paintQr();
+    }
+    function paintQr() {
+      if (!Q) return;
+      const cv = $('qr'), dpr = window.devicePixelRatio || 1;
+      const n = Q.size + 8;
+      const sc = Math.max(1, Math.floor((Math.max(1, cv.clientWidth) * dpr) / n));
+      if (cv.width !== n * sc) { cv.width = n * sc; cv.height = n * sc; }
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = '#000';
+      for (let y = 0; y < Q.size; y++) for (let x = 0; x < Q.size; x++) if (Q.m[y * Q.size + x]) g.fillRect((x + 4) * sc, (y + 4) * sc, sc, sc);
+    }
+
+    // ---- 3 台の端末 ----
+    function tick() {
+      if (!S.key) return;
+      const t = now();
+      DEV.forEach((d, i) => {
+        const r = faTotp(S.key, t + d.off, S.per);
+        if (r.step !== d.step) {
+          d.step = r.step; d.code = r.code;
+          const el = $('c' + i);
+          el.querySelector('.a').textContent = r.code.slice(0, 3);
+          el.querySelector('.b').textContent = r.code.slice(3);
+          $('n' + i).textContent = '次 ' + fmt(faHotp(S.key, r.step + 1).code);
+        }
+        const p = $('p' + i);
+        if (+p.max !== S.per) p.max = S.per;
+        p.value = r.left;
+      });
+      $('kT').textContent = String(Math.floor(t + DEV[0].off));
+      if (DEV[0].step !== S.shown) showCalc(DEV[0].step);
+    }
+
+    // ---- 計算の中身 ----
+    const wcKeys = new Map();
+    function showCalc(step) {
+      S.shown = step;
+      const r = faHotp(S.key, step);
+      $('kS').textContent = `${step}（間隔 ${S.per} 秒）`;
+      $('kM').textContent = hex(r.msg);
+      const h = $('kH');
+      h.textContent = '';
+      r.mac.forEach((b, i) => {
+        if (i) h.append(' ');
+        const s = b.toString(16).padStart(2, '0');
+        if (i === 19) {
+          const a = document.createElement('span');
+          a.textContent = s[0];
+          const z = document.createElement('span');
+          z.className = 'nib';
+          z.textContent = s[1];
+          if (i >= r.off && i < r.off + 4) { a.className = 'pick'; }
+          h.append(a, z);
+        } else if (i >= r.off && i < r.off + 4) {
+          const z = document.createElement('span');
+          z.className = 'pick';
+          z.textContent = s;
+          h.append(z);
+        } else h.append(s);
+      });
+      $('kO').textContent = `0x${(r.mac[19] & 15).toString(16)} = ${r.off} バイト目から（0 から数える）`;
+      const four = hex(r.mac.subarray(r.off, r.off + 4));
+      $('kB').textContent = `${four} → 0x${r.bin.toString(16).padStart(8, '0')} = ${r.bin.toLocaleString('en-US')}`;
+      $('kC').textContent = `${r.bin.toLocaleString('en-US')} mod 1,000,000 = ${r.code}`;
+      checkWebCrypto(step, hex(r.mac));
+    }
+    async function checkWebCrypto(step, want) {
+      const el = $('kW'), b32 = S.b32, key = S.key;
+      el.className = '';
+      if (!(globalThis.crypto && crypto.subtle)) { el.textContent = 'このページでは Web Crypto（crypto.subtle）が使えません'; return; }
+      el.textContent = '計算中…';
+      try {
+        if (!wcKeys.has(b32)) wcKeys.set(b32, crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']));
+        const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await wcKeys.get(b32), faCounterBytes(step)));
+        if (S.b32 !== b32 || S.shown !== step) return;
+        const same = hex(sig) === want;
+        el.textContent = same ? '一致（自分で書いた SHA-1・HMAC と同じ 20 バイト）' : '不一致: ' + hex(sig);
+        el.className = same ? 'ok' : 'ng';
+      } catch (err) {
+        el.textContent = 'Web Crypto で計算できませんでした: ' + err.message;
+        el.className = 'ng';
+      }
+    }
+
+    // ---- 電話の確かめ ----
+    const ROLE = { real: '弟', guess: 'なりすまし', relay: '間の人' };
+    function call() {
+      const t = now(), who = $('who').value, win = $('win').checked;
+      const me = faTotp(S.key, t + DEV[0].off, S.per).code;
+      const bro = faTotp(S.key, t + DEV[2].off, S.per).code;
+      const lines = [];
+      const say = (name, text, cls) => lines.push([name, text, cls]);
+      say('画面', `あなた ${fmt(me)} ／ 弟 ${fmt(bro)}（時計のずれ: あなた ${secText(DEV[0].off)}、弟 ${secText(DEV[2].off)}）`);
+      say('あなた', '「家族の番号の前の 3 桁は？」');
+      const first = who === 'guess' ? String(Math.floor(Math.random() * 1000)).padStart(3, '0') : bro.slice(0, 3);
+      say(ROLE[who], `「${first}」` + (who === 'guess' ? '（当てずっぽう）' : who === 'relay' ? '（本物の弟に聞いて、そのまま伝えた）' : ''));
+      const d = faMatchHalf(S.key, t + DEV[0].off, first, 'first', S.per, win);
+      if (d === null) {
+        say('判定', `あなたの番号 ${fmt(me)} と合わない。ここで電話を切り、別の方法で確かめる`, 'ng');
+      } else {
+        say('判定', `合う（${d === 0 ? 'あなたの今の番号' : d < 0 ? 'あなたの 1 つ前の番号' : 'あなたの次の番号'}）`, 'ok');
+        say(ROLE[who], '「そっちの後ろの 3 桁は？」');
+        say('あなた', `「${me.slice(3)}」`);
+        if (who === 'guess') {
+          say(ROLE[who], '「合っています」', '');
+          say('注意', 'なりすましは番号を知らないので、この返事には意味がない。後ろの 3 桁を確かめられるのは、鍵を持つ本物の家族だけ', 'warn');
+        } else {
+          const d2 = faMatchHalf(S.key, t + DEV[2].off, me.slice(3), 'last', S.per, win);
+          say('弟の判定', d2 === null ? `弟の番号 ${fmt(bro)} と合わない` : '弟の番号と合う。弟も、あなたが本物だと分かる', d2 === null ? 'ng' : 'ok');
+          if (who === 'relay') say('注意', '番号は両方とも合ったが、間の人が全部聞いている。番号で分かるのは「鍵を持つ人につながっている」ことだけで、間に人がいないことは分からない', 'warn');
+        }
+      }
+      const ol = $('log');
+      ol.textContent = '';
+      for (const [name, text, cls] of lines) {
+        const li = document.createElement('li');
+        const b = document.createElement('b');
+        b.textContent = name + ': ';
+        li.append(b, text);
+        if (cls) li.className = cls;
+        ol.append(li);
+      }
+    }
+
+    $('self').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = $('said').value.trim(), out = $('selfOut');
+      if (!/^[0-9]{3}$/.test(v)) { out.textContent = '3 桁の数字を入れてください'; out.className = 'ng'; return; }
+      const d = faMatchHalf(S.key, now() + DEV[0].off, v, 'first', S.per, $('win').checked);
+      out.textContent = d === null ? `合わない（あなたの番号は ${fmt(faTotp(S.key, now() + DEV[0].off, S.per).code)}）` : `合う（${d === 0 ? '今の番号' : d < 0 ? '1 つ前の番号' : '次の番号'}）`;
+      out.className = d === null ? 'ng' : 'ok';
+    });
+
+    let simRunning = false;
+    async function sim() {
+      if (simRunning) return;
+      simRunning = true;
+      const N = 20000, win = $('win').checked, out = $('simOut'), btn = $('sim');
+      btn.disabled = true;
+      let hit = 0;
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        if (faGuessTrial(S.key, Math.random, S.per, win)) hit++;
+        if (i % 2000 === 1999) { out.textContent = `${(i + 1).toLocaleString('en-US')} 回…`; await new Promise((r) => setTimeout(r, 0)); }
+      }
+      const ms = Math.round(performance.now() - t0);
+      out.textContent = `${N.toLocaleString('en-US')} 回のうち ${hit} 回通った（${(hit / N * 100).toFixed(2)}%）。計算では約 ${win ? '0.30' : '0.10'}%（${ms} ms）`;
+      btn.disabled = false;
+      simRunning = false;
+    }
+
+    // ---- 操作 ----
+    DEV.forEach((d, i) => {
+      const r = $('o' + i), o = $('oo' + i);
+      o.textContent = secText(d.off);
+      r.addEventListener('input', () => { d.off = +r.value; d.step = null; o.textContent = secText(d.off); if (i === 0) S.shown = null; tick(); });
+    });
+    $('newKey').addEventListener('click', () => { setKey(crypto.getRandomValues(new Uint8Array(20))); $('log').textContent = ''; });
+    $('key').addEventListener('change', () => {
+      try {
+        const k = faB32Decode($('key').value);
+        if (k.length < 10) throw new Error('鍵が短すぎます（Base32 で 16 文字以上）');
+        setKey(k);
+      } catch (err) {
+        $('keyErr').textContent = err.message;
+      }
+    });
+    $('per').addEventListener('change', () => {
+      S.per = +$('per').value;
+      DEV.forEach((d, i) => { $('p' + i).max = S.per; });
+      refresh();
+    });
+    $('call').addEventListener('click', call);
+    $('sim').addEventListener('click', sim);
+    new ResizeObserver(paintQr).observe($('qr'));
+
+    setKey(crypto.getRandomValues(new Uint8Array(20)));
+    if (!thumb) call();
+    setInterval(tick, 250);
+  },
+});
