@@ -4039,3 +4039,92 @@ test('誤りの報告: 既定の本と報告で、説明に書いた数と同じ
   const sc = E.erPairScore(C.labels, truth);
   assert.deepEqual([sc.groups, sc.precision, sc.recall, C.compared], [173, 1, 1, 30572]);
 });
+
+// INT8 の積だけで FP64 の行列の積を作る（tr-20261129-ozaki-int8）
+const OZAKI = 'tr-20261129-ozaki-int8';
+const OZ_NAMES = ['ozMake', 'ozExact', 'ozNative', 'ozFp32', 'ozInt8Once', 'ozRun', 'ozPlan', 'ozAbsProd', 'ozDigits', 'ozE4M3Encode', 'ozE4M3Decode',
+  'ozSymMod', 'ozGcd', 'ozExp2', 'ozGemmI8'];
+let ozCache = null;
+const ozCore = () => (ozCache = ozCache || trendCore(OZAKI, OZ_NAMES));
+
+test('尾崎 II: E4M3 の読み書き（最大 448、NaN、丸めは近い方で同じなら偶数）', () => {
+  const O = ozCore();
+  assert.equal(O.ozE4M3Decode(0x58), 16);
+  assert.equal(O.ozE4M3Decode(0x7e), 448);
+  assert.ok(Number.isNaN(O.ozE4M3Decode(0x7f)));
+  assert.equal(O.ozE4M3Decode(0x01), 2 ** -9);
+  assert.equal(O.ozE4M3Decode(0xc4), -3);
+  assert.equal(O.ozE4M3Encode(17), 0x58);
+  assert.equal(O.ozE4M3Encode(18), 0x59);
+  assert.equal(O.ozE4M3Encode(1000), 0x7e);
+  assert.equal(O.ozE4M3Encode(-3), 0xc4);
+  for (let v = -16; v <= 16; v++) assert.equal(O.ozE4M3Decode(O.ozE4M3Encode(v)), v, String(v));
+  assert.notEqual(O.ozE4M3Decode(O.ozE4M3Encode(17)), 17);
+});
+
+test('尾崎 II: 法は互いに素で、INT8 は 256 から、FP8 は 33 以下の後にカラツバの 3 回', () => {
+  const O = ozCore();
+  const a = Array.from(O.ozPlan('int8', 20), (o) => o.m);
+  assert.deepEqual(a.slice(0, 6), [256, 255, 253, 251, 247, 241]);
+  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) assert.equal(O.ozGcd(a[i], a[j]), 1);
+  const f = O.ozPlan('fp8', 12);
+  assert.deepEqual(Array.from(f, (o) => o.m), [33, 32, 31, 29, 25, 23, 19, 17, 13, 7, 251, 241]);
+  assert.deepEqual(Array.from(f, (o) => o.g), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3]);
+});
+
+test('尾崎 II: 対称な余りは大きな整数の double でも正確', () => {
+  const O = ozCore();
+  assert.equal(O.ozSymMod(200, 256), -56);
+  assert.equal(O.ozSymMod(-1, 256), -1);
+  assert.equal(O.ozSymMod(128, 256), -128);
+  assert.equal(O.ozSymMod(127, 255), 127);
+  assert.equal(O.ozSymMod(128, 255), -127);
+  assert.equal(O.ozSymMod(2 ** 60 + 2 ** 10, 251), Number((2n ** 60n + 2n ** 10n) % 251n));
+  assert.equal(O.ozExp2(1), 0);
+  assert.equal(O.ozExp2(0.75), -1);
+  assert.equal(O.ozExp2(2 ** 70), 70);
+});
+
+test('尾崎 II: FP64 そのままでは消える 1 が、正確な積と尾崎 II では残る', () => {
+  const O = ozCore();
+  const A = new Float64Array([1e20, 1, -1e20, 0, 0, 0, 0, 0, 0]);
+  const B = new Float64Array([1, 0, 0, 1, 0, 0, 1, 0, 0]);
+  assert.equal(O.ozNative(A, B, 3)[0], 0);
+  assert.equal(O.ozExact(A, B, 3)[0], 1);
+  assert.equal(O.ozRun(A, B, 3, O.ozPlan('int8', 20), false).C[0], 1);
+  assert.equal(O.ozRun(A, B, 3, O.ozPlan('fp8', 24), true).C[0], 1);
+  const E = O.ozExact(new Float64Array([1, 2, 3, 4]), new Float64Array([5, 6, 7, 8]), 2);
+  assert.deepEqual(Array.from(E), [19, 22, 43, 50]);
+});
+
+test('尾崎 II: 既定の行列で、説明に書いた桁と同じ要素の割合になる', () => {
+  const O = ozCore();
+  const n = 32, { A, B } = O.ozMake(n, 1, 0.5);
+  const E = O.ozExact(A, B, n), AB = O.ozAbsProd(A, B, n);
+  const r2 = (x) => Math.round(x * 100) / 100, p1 = (x) => Math.round(x * 1000) / 10;
+  const nat = O.ozDigits(O.ozNative(A, B, n), E, AB);
+  assert.deepEqual([r2(nat.digits), p1(nat.same)], [15.44, 25.9]);
+  assert.equal(r2(O.ozDigits(O.ozFp32(A, B, n), E, AB).digits), 6.74);
+  assert.equal(r2(O.ozDigits(O.ozInt8Once(A, B, n), E, AB).digits), 1.98);
+  const run = (fmt, k) => {
+    const r = O.ozRun(A, B, n, O.ozPlan(fmt, k), fmt === 'fp8');
+    const d = O.ozDigits(r.C, E, AB);
+    return [r.gemms, r2(d.digits), p1(d.same)];
+  };
+  assert.deepEqual(run('int8', 15), [15, 16.02, 63.3]);
+  assert.deepEqual(run('int8', 16), [16, 16.31, 99.3]);
+  assert.deepEqual(run('int8', 17), [17, 17, 100]);
+  assert.deepEqual(run('fp8', 18), [34, 14.37, 0.9]);
+  assert.deepEqual(run('fp8', 20), [40, 16.05, 91.7]);
+  assert.deepEqual(run('fp8', 21), [43, 17, 100]);
+  const wide = O.ozMake(n, 1, 4), Ew = O.ozExact(wide.A, wide.B, n), ABw = O.ozAbsProd(wide.A, wide.B, n);
+  const dw = (k) => O.ozDigits(O.ozRun(wide.A, wide.B, n, O.ozPlan('int8', k), false).C, Ew, ABw).digits;
+  assert.ok(dw(19) < 17);
+  assert.equal(dw(20), 17);
+});
+
+test('尾崎 II: INT8 の積は INT32 で足しても 64×64 であふれない', () => {
+  const O = ozCore();
+  const n = 64, a = new Int8Array(n * n).fill(-128), b = new Int8Array(n * n).fill(-128);
+  assert.equal(O.ozGemmI8(a, b, n)[0], 64 * 128 * 128);
+});

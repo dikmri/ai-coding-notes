@@ -28004,3 +28004,720 @@ details li { overflow-wrap: anywhere; }
     rebuild();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261129-ozaki-int8', c: 'trend', lv: 3, date: '2026-11-29',
+  t: 'INT8 の小さな整数の掛け算だけで、FP64 の行列の積を作る（尾崎スキーム II と中国剰余定理）',
+  y: 'いんとはちの ちいさな せいすうの かけざん だけで えふぴーろくじゅうよんの ぎょうれつの せきを つくる おざき すきーむ に と ちゅうごく じょうよ ていり',
+  tags: ['尾崎スキーム II', 'INT8', 'FP8（E4M3）', '中国剰余定理', 'BigInt', 'scheduler.yield'],
+  d: 'arXiv の論文「FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have」（Pratyai Mazumder・Alexandru Calotoiu・Torsten Hoefler、2026-09-29）が、2026-11-29 の Hacker News で上位に入った（19 時の時点で 62 点・コメント 19 件）。同じ日の上位には、ポジットの論文や、低い精度の浮動小数点が広まった経緯の論文も並んでいた。'
+    + '尾崎スキーム II は、FP64 の行列の積を、INT8 の行列の積だけで作る方法である。数を互いに素な数（法）で割った余りにして小さな整数にし、法ごとに掛けてから中国剰余定理で組み立てる。FP8 や FP4 の積を使う版も出ている。この論文はそれらを 1 つの仲間として扱い、低い精度の積の回数が最も少ない法と方法の組を、組合せの問題として求めた。Blackwell の GPU 3 種で FP64 そのままより速く動き、B300 では最大 83 倍だったという。\n\n'
+    + 'この見本は、尾崎スキーム II の流れを JS で一から書いたもの。① A の行ごと（B は列ごと）に 2 の累乗を掛けて整数 A′・B′ にする。大きさは、積の整数が法の積 M の半分を超えないように決める。② 法 m ごとに、A′ と B′ を m で割った余りを −128〜127 の数にして Int8Array に入れ、INT8 の行列の積（足し算は Int32Array）を求めてから m で割った余りにする。③ 中国剰余定理で、法ごとの余りから整数の積を組み立て、2 の累乗で元の大きさに戻す。'
+    + 'FP8 では、余りが −16〜16（E4M3 で正確に表せる整数）に収まる 33 以下の法を 1 回の積で使う。34〜256 の法は、余りを 16 進の 2 桁に分け、カラツバの方法で 3 回の積にする。FP8 の数は 1 バイトの E4M3 の符号で持ち、表で数に戻してから FP32 で足す。\n\n'
+    + '答え合わせには、BigInt で正確に足して最後に 1 回だけ丸めた答えを使う。ずれを |A||B| で割った値の最大から、10 進で何桁合っているかを出す。既定の 32×32、φ = 0.5 の最初の行列では、FP64 そのままの計算は 15.44 桁で、正確に丸めた答えと同じ要素は 25.9%。INT8 の積 15 回で 16.02 桁になって FP64 そのままを超え、16 回で 16.31 桁・99.3%、17 回でずれが無くなる（全部の要素が正確に丸めた答えと同じ）。FP8 は 34 回で 14.37 桁、40 回で 16.05 桁、43 回でずれが無くなる。FP32 そのままは 6.74 桁、INT8 で 1 回だけ掛けると 1.98 桁。'
+    + '1 行の中の数の大きさの幅（φ）を広げると、小さな数の下の桁が整数にするときに切り捨てられ、同じ桁に届くまでの回数が増える（φ = 4 では、INT8 でずれが無くなるのは 20 回）。\n\n'
+    + '再現できていない所: 論文の中心である「積の回数が最も少ない組を求める」最適化は再現していない。この見本の FP8 の法は、1 回の積あたりのビット数が大きい順に選ぶ簡単な方法で、論文の FP8 の方法と同じ回数ではない。FP6 と FP4 の版も無い。組み立ては BigInt で正確に行っていて、GPU の実装とは違う。速さも再現していない。この見本の JS では FP64 そのままより遅い。論文で速くなるのは、GPU が INT8 や FP8 の行列の積の専用の回路を持ち、それが FP64 より何十倍も速いためである。',
+  p: '中国剰余定理: 互いに素な m₁…m_k の積を M とすると、|x| < M/2 の整数 x は、各 m で割った余りだけから 1 つに決まる。x ≡ Σ r_l · (M/m_l) · y_l（mod M）で、y_l は M/m_l の、m_l を法とする逆数。\n\n'
+    + '余りは掛け算と足し算を通り抜ける（(a·b) mod m = (a mod m)(b mod m) mod m）。そこで A′B′ を直接作らず、法ごとに小さな数の行列の積を作り、最後に 1 回だけ組み立てる。'
+    + 'INT8 の積を INT32 で足しても、64×64 なら最大 64 × 128 × 128 = 1,048,576 で、あふれない。−16〜16 の E4M3 の数の積を FP32 で足しても 64 × 16 × 16 = 16,384 < 2²⁴ なので、丸めは起きない。\n\n'
+    + 'カラツバの方法: r = 16h + l とすると、r_A·r_B = 256·h_A h_B + 16·[(h_A + l_A)(h_B + l_B) − h_A h_B − l_A l_B] + l_A l_B。4 回の積が 3 回になり、h + l も −16〜16 に収まる。\n\n'
+    + 'JS の % は、2⁵³ を超える整数の double でも正確な余りを返す（仕様で数学的に正確な値と決まっている）。曲線の点は、50 ms ごとに scheduler.yield()（無いブラウザでは setTimeout）で画面へ戻しながら求める。',
+  refs: [
+    { title: 'FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（arXiv 2609.37693）', url: 'https://arxiv.org/abs/2609.37693' },
+    { title: 'Hacker News: FP64 Is All You Want, INT8 Is All You Need, FP4/6/8 Is All You Have（2026-11-29）', url: 'https://news.ycombinator.com/item?id=50685643' },
+    { title: 'Ozaki Scheme II: A GEMM-oriented emulation of floating-point matrix multiplication using an integer modular technique（arXiv 2504.08009）', url: 'https://arxiv.org/abs/2504.08009' },
+    { title: 'The Rise of Low Precision Floating Point（arXiv 2611.00301）', url: 'https://arxiv.org/abs/2611.00301' },
+    { title: 'Chinese remainder theorem（Wikipedia）', url: 'https://en.wikipedia.org/wiki/Chinese_remainder_theorem' },
+  ],
+  html: `<div class="wrap">
+  <p class="note">FP64（倍精度）の行列 A・B の積を、INT8（−128〜127 の整数）や FP8 の小さな数の行列の積だけで作ります。法の数を増やすと合う桁が増え、FP64 でそのまま掛けた値より正確になります。</p>
+  <div class="top">
+    <div class="gbox">
+      <canvas id="g" role="img" aria-label="低い精度の行列の積の回数に対する、合っている桁の数の図。下の文に同じ内容があります。"></canvas>
+      <p id="prog" class="note" aria-live="polite"></p>
+    </div>
+    <dl id="info" class="kv"></dl>
+  </div>
+  <p id="gT" class="note"></p>
+  <div class="ctl">
+    <label>形式 <select id="fmt"><option value="int8">INT8</option><option value="fp8">FP8（E4M3）</option></select></label>
+    <label class="rg"><span>法の数</span><input type="range" id="k" min="1" max="22" step="1" value="17"><output id="kO" for="k">17</output></label>
+    <label>大きさ <select id="n"><option value="16">16×16</option><option value="32" selected>32×32</option><option value="64">64×64</option></select></label>
+    <label>数の幅 <select id="phi"><option value="0.5" selected>狭い（φ = 0.5）</option><option value="2">広い（φ = 2）</option><option value="4">とても広い（φ = 4）</option></select></label>
+    <button type="button" id="re">別の行列</button>
+  </div>
+  <h3>法ごとの小さな数の行列</h3>
+  <p class="note">上の段は A′ を m で割った余り（INT8 なら 1 バイトに入る数）、下の段は余りどうしの行列の積を m で割った余りです。どれもばらばらに見えますが、全部を中国剰余定理で組み立てると右端の積になります。右端の下の段は正確な答えとのずれで、黒はずれ 0、明るいほど大きいずれです。法が多いとき mod 256 がほとんど 0（暗い色）になるのは、A′ の下の 8 ビットが 0 だからです（FP64 の仮数は 53 ビットで、A′ はそれより長い整数になる）。</p>
+  <canvas id="t" role="img" aria-label="元の行列 A と答え、法ごとの余りの行列、組み立てた積とずれを、小さな色の図で並べたもの。"></canvas>
+  <div class="tw" tabindex="0" role="region" aria-labelledby="elCap">
+    <table id="el">
+      <caption id="elCap"></caption>
+      <thead><tr><th scope="col">計算のしかた</th><th scope="col">値（太字は正確な答えと同じ所）</th><th scope="col">全体の合っている桁</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>`,
+  css: `:root { color-scheme: dark; }
+body { margin: 0; background: #1d2027; color: #e9e6de; font: 14px/1.6 system-ui, sans-serif; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; max-width: 980px; margin: 0 auto; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17em); gap: 12px; align-items: start; }
+.gbox { display: grid; gap: 4px; min-width: 0; }
+canvas { display: block; width: 100%; border-radius: 8px; background: #15171c; }
+#g { height: 320px; }
+#t { height: 150px; background: transparent; border-radius: 0; }
+.note { margin: 0; color: #b8b2a6; font-size: 13px; }
+#gT { color: #cfc9bd; }
+h3 { margin: 6px 0 0; font-size: 14px; color: #cfc9bd; }
+.kv { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 12px; border: 1px solid #343843; border-radius: 8px; background: #181a20; font-size: 12px; }
+.kv dt { color: #8d887d; }
+.kv dd { margin: 0 0 6px; font: 12px/1.5 ui-monospace, monospace; color: #e9e6de; overflow-wrap: anywhere; }
+.kv dd:last-child { margin-bottom: 0; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 13px; }
+.rg { display: inline-grid; grid-template-columns: auto minmax(0, 10em) 2.5em; gap: 8px; align-items: center; }
+.rg input { width: 100%; margin: 0; accent-color: #f2b84b; }
+output { font: 13px ui-monospace, monospace; }
+select, button { padding: 5px 10px; border: 1px solid #4a4f5c; border-radius: 6px; background: #2f333d; color: #e9e6de; font: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:hover { background: #3a3f4b; }
+button:active { scale: 0.97; }
+@media (prefers-reduced-motion: no-preference) { button { transition: scale 120ms ease-out, background-color 120ms ease-out; } }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+caption { text-align: left; color: #b8b2a6; padding-bottom: 4px; font-size: 13px; }
+th, td { padding: 4px 8px; border-bottom: 1px solid #2b2f38; text-align: left; white-space: nowrap; }
+thead th { color: #8d887d; font-weight: 400; }
+tbody th { font-weight: 400; color: #cfc9bd; }
+td.num { font: 12px ui-monospace, monospace; color: #8d887d; }
+td.num b { color: #f2e8c9; font-weight: 700; }
+@media (max-width: 640px) { .top { grid-template-columns: minmax(0, 1fr); } #g { height: 270px; } .rg { display: grid; inline-size: 100%; grid-template-columns: 5em minmax(0, 1fr) 2.5em; } }
+.thumb { overflow: hidden; }
+.thumb .wrap { padding: 6px; max-width: none; }
+.thumb .wrap > :not(.top), .thumb .top > :not(.gbox), .thumb #prog { display: none; }
+.thumb .top { grid-template-columns: minmax(0, 1fr); }
+.thumb #g { height: calc(100vh - 12px); }`,
+  core() {
+    // 計算だけの関数（DOM を使わない）
+    function ozRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function ozGauss(rnd) {
+      const u = Math.max(1e-12, rnd()), v = rnd();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+    // x · 2^k（2 の累乗を掛けるだけなので、あふれない限り誤差は出ない）
+    function ozLdexp(x, k) {
+      while (k > 1000) { x *= 2 ** 1000; k -= 1000; }
+      while (k < -1000) { x *= 2 ** -1000; k += 1000; }
+      return x * 2 ** k;
+    }
+    // |x| の 2 進の桁の位置（2^e ≤ |x| < 2^(e+1) となる e）
+    function ozExp2(x) {
+      const ax = Math.abs(x);
+      let e = Math.floor(Math.log2(ax));
+      if (2 ** e > ax) e--;
+      if (2 ** (e + 1) <= ax) e++;
+      return e;
+    }
+    function ozGcd(a, b) {
+      while (b) { const t = a % b; a = b; b = t; }
+      return a;
+    }
+    // 試す行列: 要素は (一様乱数 − 0.5) · exp(φ · 正規乱数)。φ が大きいほど、1 行の中の数の大きさの幅が広い
+    function ozMake(n, seed, phi) {
+      const rnd = ozRng(seed);
+      const gen = () => {
+        const M = new Float64Array(n * n);
+        for (let i = 0; i < M.length; i++) M[i] = (rnd() - 0.5) * Math.exp(phi * ozGauss(rnd));
+        return M;
+      };
+      const A = gen();
+      return { A, B: gen() };
+    }
+    // FP8（OCP の E4M3）: 符号 1・指数 4（偏り 7）・仮数 3 ビット。無限大は無く、0x7F と 0xFF が NaN、最大は 448
+    function ozE4M3Decode(byte) {
+      const s = byte & 0x80 ? -1 : 1, e = (byte >> 3) & 15, m = byte & 7;
+      if (e === 15 && m === 7) return NaN;
+      if (e === 0) return s * (m / 8) * 2 ** -6;
+      return s * (1 + m / 8) * 2 ** (e - 7);
+    }
+    const OZ_E4M3 = (() => {
+      const t = new Float32Array(256);
+      for (let i = 0; i < 256; i++) t[i] = ozE4M3Decode(i);
+      return t;
+    })();
+    // いちばん近い E4M3 の数へ丸める（同じ近さなら仮数の最後のビットが 0 の方。448 を超える数は 448 にする）
+    function ozE4M3Encode(x) {
+      if (Number.isNaN(x)) return 0x7f;
+      const neg = x < 0 || Object.is(x, -0), ax = Math.abs(x);
+      if (ax >= 448) return (neg ? 0x80 : 0) | 0x7e;
+      let lo = 0, hi = 0x7e;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (OZ_E4M3[mid] <= ax) lo = mid; else hi = mid;
+      }
+      const dl = ax - OZ_E4M3[lo], dh = OZ_E4M3[hi] - ax;
+      const code = dl < dh ? lo : dh < dl ? hi : (lo & 1 ? hi : lo);
+      return (neg ? 0x80 : 0) | code;
+    }
+    // 法の選び方。INT8: 2〜256 の数を 1 回の積で使う。FP8: 剰余が −16〜16（E4M3 で正確に表せる整数）に収まる 33 以下は 1 回、
+    // 34〜256 は剰余を 16 進の 2 桁に分けてカラツバの方法で 3 回。1 回の積あたりのビット数が大きい順に、互いに素なものを選ぶ
+    function ozPlan(fmt, k) {
+      const cand = [];
+      for (let m = 256; m >= 2; m--) {
+        const g = fmt === 'fp8' && m > 33 ? 3 : 1;
+        cand.push({ m, g, r: Math.log2(m) / g });
+      }
+      cand.sort((p, q) => q.r - p.r || q.m - p.m);
+      const out = [];
+      for (const c of cand) {
+        if (out.length >= k) break;
+        if (out.every((o) => ozGcd(o.m, c.m) === 1)) out.push({ m: c.m, g: c.g });
+      }
+      return out;
+    }
+    // 対称な剰余（m = 256 なら −128〜127）。x は大きな整数の double でもよい（JS の % は正確）
+    function ozSymMod(x, m) {
+      let r = x % m;
+      if (r < 0) r += m;
+      return r >= m / 2 ? r - m : r;
+    }
+    function ozBitLen(v) {
+      return v === 0n ? 0 : v.toString(2).length;
+    }
+    // 正確な積（BigInt で足し、最後に 1 回だけ丸める）
+    function ozExact(A, B, n) {
+      let ea = Infinity, eb = Infinity;
+      for (let i = 0; i < n * n; i++) {
+        if (A[i]) ea = Math.min(ea, ozExp2(A[i]) - 52);
+        if (B[i]) eb = Math.min(eb, ozExp2(B[i]) - 52);
+      }
+      if (ea === Infinity || eb === Infinity) return new Float64Array(n * n);
+      const a = Array.from(A, (x) => BigInt(ozLdexp(x, -ea)));
+      const b = Array.from(B, (x) => BigInt(ozLdexp(x, -eb)));
+      const C = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          let s = 0n;
+          for (let h = 0; h < n; h++) s += a[i * n + h] * b[h * n + j];
+          C[i * n + j] = ozLdexp(Number(s), ea + eb);
+        }
+      }
+      return C;
+    }
+    // ふつうの FP64 の積（各要素は h の小さい順に足す）
+    function ozNative(A, B, n) {
+      const C = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let h = 0; h < n; h++) {
+          const a = A[i * n + h];
+          for (let j = 0; j < n; j++) C[i * n + j] += a * B[h * n + j];
+        }
+      }
+      return C;
+    }
+    // FP32 だけで計算した積（入れる時と、足すたびに FP32 へ丸める）
+    function ozFp32(A, B, n) {
+      const a = Float32Array.from(A), b = Float32Array.from(B), C = new Float32Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let h = 0; h < n; h++) {
+          const x = a[i * n + h];
+          for (let j = 0; j < n; j++) C[i * n + j] += Math.fround(x * b[h * n + j]);
+        }
+      }
+      return Float64Array.from(C);
+    }
+    // 行ごと（B は列ごと）の最大で割って −127〜127 の整数に丸め、INT8 の積を 1 回だけ使う
+    function ozInt8Once(A, B, n) {
+      const qa = new Int8Array(n * n), qb = new Int8Array(n * n), sa = new Float64Array(n), sb = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        let mx = 0;
+        for (let h = 0; h < n; h++) mx = Math.max(mx, Math.abs(A[i * n + h]));
+        sa[i] = mx / 127 || 1;
+        for (let h = 0; h < n; h++) qa[i * n + h] = Math.round(A[i * n + h] / sa[i]);
+      }
+      for (let j = 0; j < n; j++) {
+        let mx = 0;
+        for (let h = 0; h < n; h++) mx = Math.max(mx, Math.abs(B[h * n + j]));
+        sb[j] = mx / 127 || 1;
+        for (let h = 0; h < n; h++) qb[h * n + j] = Math.round(B[h * n + j] / sb[j]);
+      }
+      const acc = ozGemmI8(qa, qb, n), C = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) C[i * n + j] = acc[i * n + j] * sa[i] * sb[j];
+      return C;
+    }
+    // INT8 の行列の積（足し算は INT32）
+    function ozGemmI8(a, b, n) {
+      const C = new Int32Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let h = 0; h < n; h++) {
+          const x = a[i * n + h];
+          if (!x) continue;
+          for (let j = 0; j < n; j++) C[i * n + j] += x * b[h * n + j];
+        }
+      }
+      return C;
+    }
+    // FP8（E4M3）の行列の積。入れ物は 1 バイトの符号で、掛けた数を FP32 で足す
+    function ozGemmF8(a, b, n) {
+      const C = new Float32Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let h = 0; h < n; h++) {
+          const x = OZ_E4M3[a[i * n + h]];
+          if (!x) continue;
+          for (let j = 0; j < n; j++) C[i * n + j] += x * OZ_E4M3[b[h * n + j]];
+        }
+      }
+      return C;
+    }
+    function ozInv(a, m) {
+      a %= m;
+      for (let x = 1; x < m; x++) if ((a * x) % m === 1) return x;
+      return 1;
+    }
+    // 尾崎スキーム II の流れ。plan は ozPlan の結果、f8 が true なら剰余を FP8（E4M3）に入れて掛ける
+    function ozRun(A, B, n, plan, f8, keep) {
+      const M = plan.reduce((p, o) => p * BigInt(o.m), 1n);
+      const L = ozBitLen(M) - 1;
+      const budget = Math.max(0, L - 1 - Math.ceil(Math.log2(n)));
+      const aBits = Math.floor(budget / 2), bBits = budget - aBits;
+      // 1. 行（B は列）ごとに 2 の累乗を掛けて、|A'| < 2^aBits の整数にする。n · 2^(aBits+bBits) ≤ M/2 なので、積の整数は M/2 を超えない
+      const sA = new Int32Array(n), sB = new Int32Array(n), IA = new Float64Array(n * n), IB = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) {
+        let mx = 0;
+        for (let h = 0; h < n; h++) mx = Math.max(mx, Math.abs(A[i * n + h]));
+        sA[i] = mx ? aBits - 1 - ozExp2(mx) : 0;
+        for (let h = 0; h < n; h++) IA[i * n + h] = Math.trunc(ozLdexp(A[i * n + h], sA[i]));
+      }
+      for (let j = 0; j < n; j++) {
+        let mx = 0;
+        for (let h = 0; h < n; h++) mx = Math.max(mx, Math.abs(B[h * n + j]));
+        sB[j] = mx ? bBits - 1 - ozExp2(mx) : 0;
+        for (let h = 0; h < n; h++) IB[h * n + j] = Math.trunc(ozLdexp(B[h * n + j], sB[j]));
+      }
+      // 2. 法ごとに剰余を小さな数の行列にして掛ける
+      const R = [], shown = [];
+      let gemms = 0;
+      for (const { m, g } of plan) {
+        const ra = new Int8Array(n * n), rb = new Int8Array(n * n);
+        for (let i = 0; i < n * n; i++) { ra[i] = ozSymMod(IA[i], m); rb[i] = ozSymMod(IB[i], m); }
+        const prod = g === 1 ? ozMulRes(ra, rb, n, m, f8) : ozMulKaratsuba(ra, rb, n, m);
+        gemms += g;
+        R.push(prod);
+        if (keep) shown.push({ m, g, ra, prod });
+      }
+      // 3. 中国剰余定理で、剰余から M を法とする整数の積を組み立てる（ここは BigInt で正確に行う）
+      const W = plan.map(({ m }) => {
+        const Mi = M / BigInt(m);
+        return Mi * BigInt(ozInv(Number(Mi % BigInt(m)), m));
+      });
+      const half = M / 2n, C = new Float64Array(n * n);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          const p = i * n + j;
+          let v = 0n;
+          for (let l = 0; l < R.length; l++) if (R[l][p]) v += BigInt(R[l][p]) * W[l];
+          v %= M;
+          if (v > half) v -= M;
+          C[p] = ozLdexp(Number(v), -sA[i] - sB[j]);
+        }
+      }
+      return { C, gemms, L, aBits, bBits, shown };
+    }
+    // 1 回の積で剰余の積を作る（f8 なら E4M3 の 1 バイトに入れてから掛ける）
+    function ozMulRes(ra, rb, n, m, f8) {
+      let acc;
+      if (f8) {
+        const ea = Uint8Array.from(ra, ozE4M3Encode), eb = Uint8Array.from(rb, ozE4M3Encode);
+        acc = ozGemmF8(ea, eb, n);
+      } else {
+        acc = ozGemmI8(ra, rb, n);
+      }
+      const out = new Uint8Array(n * n);
+      for (let i = 0; i < n * n; i++) out[i] = ((acc[i] % m) + m) % m;
+      return out;
+    }
+    // 剰余 r = 16·h + l（h, l は −8〜8）に分け、h・l・h+l の 3 つの FP8 の積から r の積を作る（カラツバの方法）
+    function ozMulKaratsuba(ra, rb, n, m) {
+      const split = (r) => {
+        const H = new Uint8Array(n * n), Lo = new Uint8Array(n * n), S = new Uint8Array(n * n);
+        for (let i = 0; i < n * n; i++) {
+          const h = Math.round(r[i] / 16), l = r[i] - 16 * h;
+          H[i] = ozE4M3Encode(h); Lo[i] = ozE4M3Encode(l); S[i] = ozE4M3Encode(h + l);
+        }
+        return [H, Lo, S];
+      };
+      const [Ha, La, Sa] = split(ra), [Hb, Lb, Sb] = split(rb);
+      const P1 = ozGemmF8(Ha, Hb, n), P2 = ozGemmF8(La, Lb, n), P3 = ozGemmF8(Sa, Sb, n);
+      const out = new Uint8Array(n * n);
+      for (let i = 0; i < n * n; i++) {
+        const v = 256 * P1[i] + 16 * (P3[i] - P1[i] - P2[i]) + P2[i];
+        out[i] = ((v % m) + m) % m;
+      }
+      return out;
+    }
+    // 合っている桁: |C − E| / (|A||B|) の最大から、10 進で何桁合っているか（ずれが無ければ 17）
+    function ozAbsProd(A, B, n) {
+      return ozNative(A.map(Math.abs), B.map(Math.abs), n);
+    }
+    function ozDigits(C, E, AB) {
+      let err = 0, same = 0;
+      for (let i = 0; i < C.length; i++) {
+        if (C[i] === E[i]) same++;
+        if (AB[i] > 0) err = Math.max(err, Math.abs(C[i] - E[i]) / AB[i]);
+      }
+      return { digits: err === 0 ? 17 : Math.min(17, Math.max(0, -Math.log10(err))), err, same: same / C.length };
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const thumb = !!window.THUMB;
+    if (thumb) document.body.classList.add('thumb');
+    const KMAX = { int8: 22, fp8: 24 };
+    const FMT = { int8: 'INT8', fp8: 'FP8（E4M3）' };
+    const COL = { int8: '#f2b84b', fp8: '#5cc8d6', f64: '#e9e6de', f32: '#b48ef0', i8: '#ef7d6a', grid: '#2b2f38', axis: '#8d887d', text: '#cfc9bd' };
+    const S = { n: 32, phi: 0.5, seed: 1, fmt: 'int8', k: 17 };
+    let D = null, cur = null, token = 0, pending = false, thumbStep = 0;
+
+    const yieldNow = () => (globalThis.scheduler && 'yield' in scheduler ? scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+    const fix = (x, d = 1) => x.toFixed(d);
+    const ms = (t) => (t < 10 ? t.toFixed(1) : Math.round(t)) + ' ms';
+    // 「FP8（E4M3）」のように全角の括弧で終わる名前の後には空白を入れない
+    const sp = (s) => (s.endsWith('）') ? s : s + ' ');
+    const pct = (x) => {
+      const v = x * 100;
+      return (v === 100 ? '100' : v >= 99 ? (Math.floor(v * 10) / 10).toFixed(1) : String(Math.round(v))) + '%';
+    };
+
+    function timeIt(f) {
+      const t = performance.now();
+      const v = f();
+      return [v, performance.now() - t];
+    }
+
+    // 行列を作り直し、正確な答えと比べる相手（FP64・FP32・INT8 を 1 回）を求める
+    function rebuild() {
+      const n = S.n;
+      const { A, B } = ozMake(n, S.seed, S.phi);
+      const [E, tE] = timeIt(() => ozExact(A, B, n));
+      const AB = ozAbsProd(A, B, n);
+      // 時間は 2 回目を測る（1 回目は JS の準備の時間が入るため）
+      const C64 = ozNative(A, B, n);
+      const t64 = timeIt(() => ozNative(A, B, n))[1];
+      const C32 = ozFp32(A, B, n), C8 = ozInt8Once(A, B, n);
+      // 見せる要素は、FP64 そのままのずれが最も大きい所
+      let p = 0, worst = -1;
+      for (let i = 0; i < n * n; i++) {
+        const e = AB[i] ? Math.abs(C64[i] - E[i]) / AB[i] : 0;
+        if (e > worst) { worst = e; p = i; }
+      }
+      D = {
+        n, A, B, E, AB, p, tE, t64,
+        base: { f64: { C: C64, ...ozDigits(C64, E, AB) }, f32: { C: C32, ...ozDigits(C32, E, AB) }, i8: { C: C8, ...ozDigits(C8, E, AB) } },
+        curve: { int8: [], fp8: [] },
+      };
+      runCurrent();
+      fillCurves(++token);
+    }
+
+    function point(fmt, k, keep) {
+      const plan = ozPlan(fmt, k);
+      const [r, t] = timeIt(() => ozRun(D.A, D.B, D.n, plan, fmt === 'fp8', keep));
+      const d = ozDigits(r.C, D.E, D.AB);
+      const pt = { k, g: r.gemms, digits: d.digits, same: d.same };
+      D.curve[fmt][k - 1] = pt;
+      return { plan, r, d, t, pt };
+    }
+
+    function runCurrent() {
+      cur = point(S.fmt, S.k, !thumb);
+      drawChart();
+      if (!thumb) { drawTiles(); renderInfo(); renderEl(); }
+    }
+
+    // 曲線の点を全部求める（50 ms ごとに画面へ戻す）
+    async function fillCurves(my) {
+      let deadline = performance.now() + 50;
+      const total = KMAX.int8 + KMAX.fp8;
+      for (const fmt of ['int8', 'fp8']) {
+        for (let k = 1; k <= KMAX[fmt]; k++) {
+          if (my !== token) return;
+          if (!D.curve[fmt][k - 1]) point(fmt, k, false);
+          if (performance.now() >= deadline) {
+            drawChart(); setProg(D.curve.int8.filter(Boolean).length + D.curve.fp8.filter(Boolean).length, total);
+            await yieldNow();
+            deadline = performance.now() + 50;
+          }
+        }
+      }
+      if (my !== token) return;
+      drawChart(); setProg(total, total); renderSummary();
+      if (thumb) setTimeout(thumbTick, 600);
+    }
+    function setProg(done, total) {
+      if (thumb) return;
+      $('prog').textContent = done < total ? `曲線を計算しています（${done} / ${total} 点）` : `曲線の ${total} 点を計算しました（行列 ${D.n}×${D.n}）`;
+    }
+
+    // 小窓では、印を曲線に沿って動かす
+    function thumbTick() {
+      if (!D || !D.curve.fp8[KMAX.fp8 - 1]) return;
+      const seq = [];
+      for (let k = 1; k <= KMAX.int8; k++) seq.push(['int8', k]);
+      for (let k = 1; k <= KMAX.fp8; k++) seq.push(['fp8', k]);
+      const [fmt, k] = seq[thumbStep++ % seq.length];
+      S.fmt = fmt; S.k = k;
+      cur = { pt: D.curve[fmt][k - 1] };
+      drawChart();
+      setTimeout(thumbTick, 350);
+    }
+
+    function sizeCanvas(cv, cssH) {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(1, cv.clientWidth), h = Math.max(1, cssH || cv.clientHeight);
+      cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+      const x = cv.getContext('2d');
+      x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return [x, w, h];
+    }
+
+    function drawChart() {
+      const cv = $('g');
+      const [x, W, H] = sizeCanvas(cv);
+      x.clearRect(0, 0, W, H);
+      if (!D) return;
+      const narrow = W < 520;
+      const L = narrow ? 34 : 44, R = narrow ? 10 : 16, T = 26, B = 40;
+      const gMax = 10 + (KMAX.fp8 - 10) * 3;
+      const X = (g) => L + (g / gMax) * Math.max(1, W - L - R);
+      const Y = (d) => T + (1 - d / 17) * Math.max(1, H - T - B);
+      x.font = '11px ui-monospace, monospace'; x.textBaseline = 'middle';
+      x.strokeStyle = COL.grid; x.lineWidth = 1; x.fillStyle = COL.axis;
+      for (let d = 0; d <= 16; d += 4) {
+        x.beginPath(); x.moveTo(L, Y(d)); x.lineTo(W - R, Y(d)); x.stroke();
+        x.textAlign = 'right'; x.fillText(String(d), L - 6, Y(d));
+      }
+      x.textAlign = 'center'; x.textBaseline = 'top';
+      for (let g = 0; g <= gMax; g += 10) {
+        x.beginPath(); x.moveTo(X(g), T); x.lineTo(X(g), H - B); x.stroke();
+        x.fillText(String(g), X(g), H - B + 5);
+      }
+      x.fillStyle = COL.text; x.font = '12px system-ui, sans-serif';
+      x.fillText('低い精度の行列の積の回数', L + (W - L - R) / 2, H - 18);
+      x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      x.fillText('合っている桁（10 進）', 4, 16);
+      // 比べる相手の線
+      const refs = [['f64', 'FP64 そのまま'], ['f32', 'FP32 そのまま'], ['i8', 'INT8 で 1 回']];
+      x.setLineDash([5, 4]);
+      for (const [key, name] of refs) {
+        const d = D.base[key].digits;
+        x.strokeStyle = COL[key]; x.globalAlpha = 0.75;
+        x.beginPath(); x.moveTo(L, Y(d)); x.lineTo(W - R, Y(d)); x.stroke();
+        x.globalAlpha = 1; x.fillStyle = COL[key]; x.font = '11px system-ui, sans-serif'; x.textAlign = 'right';
+        x.fillText(`${name} ${fix(d)}`, W - R - 2, Y(d) - 4);
+      }
+      x.setLineDash([]);
+      // 尾崎スキーム II の曲線
+      for (const fmt of ['int8', 'fp8']) {
+        const pts = D.curve[fmt].filter(Boolean);
+        if (!pts.length) continue;
+        x.strokeStyle = COL[fmt]; x.fillStyle = COL[fmt]; x.lineWidth = 2;
+        x.beginPath();
+        pts.forEach((p, i) => (i ? x.lineTo(X(p.g), Y(p.digits)) : x.moveTo(X(p.g), Y(p.digits))));
+        x.stroke();
+        for (const p of pts) { x.beginPath(); x.arc(X(p.g), Y(p.digits), 2.4, 0, Math.PI * 2); x.fill(); }
+      }
+      // 凡例（右下の空いた所に縦に並べる）
+      x.font = '12px system-ui, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+      const lw = Math.max(...['int8', 'fp8'].map((f) => x.measureText('尾崎 II・' + FMT[f]).width)) + 18;
+      ['int8', 'fp8'].forEach((fmt, i) => {
+        const lx = W - R - 6 - lw, ly = Y(5) + i * 17;
+        x.fillStyle = COL[fmt]; x.fillRect(lx, ly - 1.5, 14, 3);
+        x.fillStyle = COL.text; x.fillText('尾崎 II・' + FMT[fmt], lx + 18, ly);
+      });
+      // 今の点
+      if (cur && cur.pt && D.curve[S.fmt][S.k - 1]) {
+        const p = cur.pt, px = X(p.g), py = Y(p.digits);
+        x.strokeStyle = '#fff'; x.lineWidth = 2;
+        x.beginPath(); x.arc(px, py, 6, 0, Math.PI * 2); x.stroke();
+        const label = `${sp(FMT[S.fmt])}${p.g} 回 → ${p.digits >= 17 ? 'ずれ 0' : fix(p.digits) + ' 桁'}`;
+        x.font = '12px system-ui, sans-serif';
+        const tw = x.measureText(label).width;
+        let tx = px + 10, ty = py + 16;
+        if (tx + tw > W - R) tx = px - 10 - tw;
+        if (ty > H - B - 4) ty = py - 16;
+        x.fillStyle = '#15171cdd'; x.fillRect(tx - 4, ty - 9, tw + 8, 18);
+        x.fillStyle = '#fff'; x.fillText(label, tx, ty);
+      }
+    }
+
+    // 色: v は −1〜1
+    function divColor(v) {
+      const t = Math.max(-1, Math.min(1, v));
+      if (t >= 0) return [30 + 220 * t, 32 + 120 * t, 40 + 20 * t];
+      return [30 + 40 * -t, 32 + 130 * -t, 40 + 200 * -t];
+    }
+    function tileImage(n, f) {
+      const c = document.createElement('canvas');
+      c.width = n; c.height = n;
+      const g = c.getContext('2d'), img = g.createImageData(n, n);
+      for (let i = 0; i < n * n; i++) {
+        const [r, gg, b] = f(i);
+        img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      return c;
+    }
+    function valueTile(M) {
+      let mx = 0;
+      for (const v of M) mx = Math.max(mx, Math.abs(v));
+      return tileImage(D.n, (i) => divColor(Math.sign(M[i]) * (Math.abs(M[i]) / (mx || 1)) ** 0.35));
+    }
+
+    function drawTiles() {
+      const cv = $('t');
+      if (!D || !cur || !cur.r) return;
+      const n = D.n, shown = cur.r.shown;
+      const cols = shown.length + 2;
+      const W0 = Math.max(1, cv.clientWidth), gap = 6, lab = 30;
+      const s = Math.max(26, Math.min(56, Math.floor((W0 + gap) / cols - gap)));
+      const perRow = Math.max(1, Math.floor((W0 + gap) / (s + gap)));
+      const rows = Math.ceil(cols / perRow);
+      const bandH = 2 * s + 4 + lab;
+      const H0 = rows * bandH + (rows - 1) * 8;
+      cv.style.height = H0 + 'px';
+      const [x, W] = sizeCanvas(cv, H0);
+      x.clearRect(0, 0, W, H0);
+      x.imageSmoothingEnabled = false;
+      const items = [];
+      items.push({ top: valueTile(D.A), bot: valueTile(D.E), l1: '元の数', l2: 'A と答え' });
+      for (const t of shown) {
+        const m = t.m;
+        items.push({
+          top: tileImage(n, (i) => divColor(t.ra[i] / (m / 2))),
+          bot: tileImage(n, (i) => divColor((t.prod[i] >= m / 2 ? t.prod[i] - m : t.prod[i]) / (m / 2))),
+          l1: 'mod ' + m, l2: t.g === 1 ? '1 回' : '3 回',
+        });
+      }
+      const C = cur.r.C;
+      items.push({
+        top: valueTile(C),
+        bot: tileImage(n, (i) => {
+          const e = D.AB[i] ? Math.abs(C[i] - D.E[i]) / D.AB[i] : 0;
+          if (!e) return [21, 23, 28];
+          const t = Math.max(0, Math.min(1, (Math.log10(e) + 17) / 17));
+          return [60 + 195 * t, 40 + 60 * t * t, 40];
+        }),
+        l1: '組み立て', l2: 'C とずれ',
+      });
+      x.font = '11px ui-monospace, monospace'; x.textAlign = 'center'; x.textBaseline = 'top';
+      items.forEach((it, idx) => {
+        const r = Math.floor(idx / perRow), c = idx % perRow;
+        const ox = c * (s + gap), oy = r * (bandH + 8);
+        x.drawImage(it.top, ox, oy, s, s);
+        x.drawImage(it.bot, ox, oy + s + 4, s, s);
+        const last = idx === 0 || idx === items.length - 1;
+        x.fillStyle = last ? '#e9e6de' : '#b8b2a6';
+        x.fillText(it.l1, ox + s / 2, oy + 2 * s + 8);
+        x.fillStyle = '#8d887d';
+        x.fillText(it.l2, ox + s / 2, oy + 2 * s + 20);
+      });
+    }
+
+    function modsText(plan) {
+      const ms = plan.map((o) => o.m);
+      const list = ms.length <= 6 ? ms.join(', ') : ms.slice(0, 4).join(', ') + ' … ' + ms[ms.length - 1];
+      return `${list}（${ms.length} 個）`;
+    }
+
+    function renderInfo() {
+      const { plan, r, d, t } = cur;
+      const rows = [
+        ['法', modsText(plan)],
+        ['法の積 M', `約 2^${r.L}`],
+        ['A′ と B′ の整数', `各行 ${r.aBits} ビット未満・各列 ${r.bBits} ビット未満`],
+        ['低い精度の積', `${sp(FMT[S.fmt])}× ${r.gemms} 回`],
+        ['合っている桁', d.digits >= 17 ? 'ずれ 0（17 以上）' : fix(d.digits, 2) + ' 桁'],
+        ['正確に丸めた答えと同じ要素', pct(d.same)],
+        ['この見本での時間', `${ms(t)}（FP64 そのまま ${ms(D.t64)}）`],
+      ];
+      $('info').replaceChildren(...rows.flatMap(([k, v]) => {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = k; dd.textContent = v;
+        return [dt, dd];
+      }));
+    }
+
+    // 1 つの要素の値を並べ、正確な答えと同じ所までを太字にする
+    function renderEl() {
+      const p = D.p, n = D.n;
+      const ex = D.E[p].toExponential(16);
+      const list = [
+        ['本当の答え（正確に丸めた値）', D.E[p], null],
+        [`尾崎 II・${sp(FMT[S.fmt])}${cur.r.gemms} 回`, cur.r.C[p], cur.d],
+        ['FP64 そのまま', D.base.f64.C[p], D.base.f64],
+        ['FP32 そのまま', D.base.f32.C[p], D.base.f32],
+        ['INT8 で 1 回', D.base.i8.C[p], D.base.i8],
+      ];
+      $('elCap').textContent = `FP64 そのままのずれが最も大きかった要素 C[${Math.floor(p / n)}][${p % n}] と、全体の合っている桁`;
+      const tb = $('el').tBodies[0];
+      tb.replaceChildren(...list.map(([name, v, dg]) => {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th'); th.scope = 'row'; th.textContent = name;
+        const td = document.createElement('td'); td.className = 'num';
+        const s = v.toExponential(16);
+        let k = 0;
+        while (k < s.length && s[k] === ex[k] && s[k] !== 'e') k++;
+        const b = document.createElement('b'); b.textContent = s.slice(0, k);
+        td.append(b, s.slice(k));
+        const td2 = document.createElement('td'); td2.className = 'num';
+        td2.textContent = dg ? (dg.digits >= 17 ? 'ずれ 0' : fix(dg.digits, 2)) : '—';
+        tr.append(th, td, td2);
+        return tr;
+      }));
+    }
+
+    function renderSummary() {
+      const f64 = D.base.f64.digits;
+      const part = (fmt) => {
+        const hit = D.curve[fmt].find((p) => p && p.digits > f64);
+        const last = D.curve[fmt][KMAX[fmt] - 1];
+        return hit ? `${sp(FMT[fmt])}は ${hit.g} 回で FP64 そのまま（${fix(f64)} 桁）を超えて ${hit.digits >= 17 ? 'ずれ 0' : fix(hit.digits) + ' 桁'}` : `${sp(FMT[fmt])}は ${last.g} 回でも ${fix(last.digits)} 桁で、FP64 そのまま（${fix(f64)} 桁）に届かない`;
+      };
+      $('gT').textContent = `図の内容: ${part('int8')}、${part('fp8')}。FP32 そのままは ${fix(D.base.f32.digits)} 桁、INT8 で 1 回だけ掛けると ${fix(D.base.i8.digits)} 桁。`;
+    }
+
+    function syncK() {
+      const k = $('k');
+      k.max = KMAX[S.fmt];
+      if (S.k > KMAX[S.fmt]) S.k = KMAX[S.fmt];
+      k.value = S.k;
+      const g = ozPlan(S.fmt, S.k).reduce((a, o) => a + o.g, 0);
+      $('kO').textContent = String(S.k);
+      k.setAttribute('aria-valuetext', `${S.k} 個（${sp(FMT[S.fmt])}の積 ${g} 回）`);
+    }
+    function schedule() {
+      syncK();
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; runCurrent(); });
+    }
+
+    if (!thumb) {
+      $('fmt').addEventListener('change', (e) => { S.fmt = e.target.value; if (S.fmt === 'fp8' && S.k === 17) S.k = 21; else if (S.fmt === 'int8' && S.k === 21) S.k = 17; schedule(); });
+      $('k').addEventListener('input', (e) => { S.k = +e.target.value; schedule(); });
+      $('n').addEventListener('change', (e) => { S.n = +e.target.value; rebuild(); });
+      $('phi').addEventListener('change', (e) => { S.phi = +e.target.value; rebuild(); });
+      $('re').addEventListener('click', () => { S.seed++; rebuild(); });
+    }
+    new ResizeObserver(() => { drawChart(); if (!thumb) drawTiles(); }).observe(document.body);
+    syncK();
+    rebuild();
+  },
+});
