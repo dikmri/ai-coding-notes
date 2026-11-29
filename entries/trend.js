@@ -26988,3 +26988,1019 @@ td.v { overflow-wrap: anywhere; min-inline-size: 14em; }
     } else openSample('packed');
   },
 });
+
+dekiru.add({
+  id: 'tr-20261129-errata-dedup', c: 'trend', lv: 3, date: '2026-11-29',
+  t: 'AI で増えた誤りの報告を、場所と言葉で同じものにまとめ、重なり方からまだ見つかっていない誤りの数を推し量る',
+  y: 'えーあいで ふえた あやまりの ほうこくを ばしょと ことばで おなじものに まとめ かさなりかたから まだ みつかっていない あやまりの かずを おしはかる',
+  tags: ['Knuth の Moratorium', 'MinHash', 'LSH', 'Good–Turing', 'Chao1', 'Wilson の信頼区間', 'String.prototype.normalize'],
+  d: 'Donald Knuth さんは、自分の本の誤りの報告を 50 年以上受け付け、1 件ずつ自分で確かめてきた。2026 年 11 月、自分のページ「Moratorium」に、LLM のおかげで読める速さより速く報告が届くようになったと書き、11 月 25 日より後に届いた報告は、その本の既知の誤りの一覧を更新するまで読まないと決めた。抜き取って調べると、ここ数週間の報告の大半は、ほかの人が既に送った誤りの繰り返しだったという。このページは 11 月 28 日の Hacker News で上位に入った（2026-11-29 12 時の時点で 564 点・コメント 376 件）。コメントには「みんなが同じ技術で探すので同じ誤りに当たる」「届いた報告を選り分ける仕組みが要る」という意見があった。X の投稿は検索で見つからず、出典に入れていない。\n\n'
+    + 'この見本は、その「届いた報告の大半が繰り返し」を、架空の本で作って調べる。全 4 巻の架空の本に誤り（既定は 200 個。式・誤字・演習の答え・参照・人名・年の 6 種類）を隠し、誤りごとに、人の見つけやすさと、AI を使う読者の見つけやすさを乱数で決める。AI を使う読者は、誤字や人名のつづりのような表に出た誤りを見つけやすく、誤りによる見つけやすさの差も大きい（対数正規分布の幅が人の 1.8 倍）。報告は届いた順に作り、最初の 1 割は AI が広まる前で、人だけが書く。人はばらばらの書き方をし（「4巻 200頁 l.17」「下から 24 行」「誤字: 配例（正: 配列）」など。ページを 1〜2 ずらして書くこともある）、AI を使う読者は決まった丁寧な文で書く。\n\n'
+    + '報告をまとめる方法を 3 つ比べる。① 文だけ・全部の組: NFKC で全角と半角をそろえ、記号と空白を消した文を 3 文字ずつの並びの集合にし、報告の 10% より多くに出る並び（挨拶など）を捨て、全部の組の Jaccard 係数がしきい値以上ならつなぐ。② 文だけ・MinHash と LSH: 同じ集合から MinHash の署名を作り、帯に分けて、同じ帯を持つ組だけを比べる。③ 場所と言葉: 区切りを残したまま巻とページを読み取り、同じ巻でページの差が 2 以内の報告だけを比べる。比べるのは数・英字と記号・カタカナ・漢字のまとまり（言葉）で、捨てる言葉は「いくつの場所の報告に出たか」で数える（場所の 12% より多くに出るもの）。\n\n'
+    + '既定の設定（最初の本と報告）では、①と②はどちらも山が 426 個（本当は 173 個）で、まとめた組の正しさは 76.4%、同じ誤りの組を拾えた割合は 82.4%。同じ直し方（「m/2」を「⌈m/2⌉」に、など）が別のページにあると混ざり、人と AI の書き方の違いで見落とす。しきい値と捨てる割合を変えて、AI 30% と 80% の本と報告を 4 つずつ（8 通り）試しても、両方が上がる組み合わせは無かった（しきい値 0.5・10% で平均 46% と 56%）。②が比べた組は①の 2.9%（32,839 組と 1,124,250 組）で、結果は①と同じだった。③は 30,572 組だけを比べ、山は 173 個で、正しさと拾えた割合はどちらも 100%。AI 30% と 80% の本と報告を 8 つずつ（16 通り）試した平均は 99.6% と 99.9%。このページの Chrome で測ると、1,500 件では①が約 120 ms、②が 50〜70 ms、③が 3〜5 ms。3,000 件では 475 ms、135 ms、11 ms だった。\n\n'
+    + '次に、山を届いた回数で数え直す。1 回だけ届いた誤りの数を f1、2 回を f2、届いた件数を n とすると、次の 1 件がまだ届いていない誤りである確率は Good–Turing の式で f1/n、本の誤りの数は Chao1 の式で D + f1²/(2·f2) と推し量れる（D は見つかった誤りの数）。既定の設定の本当の答えでは D = 173、f1 = 36、f2 = 28 で、Chao1 は 196.1 個（本当は 200 個）、次の 1 件が新しい確率は 2.4%。図の下の段には、f1/n の予想と、次の 100 件で本当に新しかった割合を並べた（どちらも本当の答えで数える）。①と②の山で数えると f1 が 301 に増え、Chao1 は 1,133.8 個になる。まとめ方が甘いと、推定も大きく外れる。\n\n'
+    + '抜き取り検査は、最近届いた 2 割から k 件を重複なしで抜き出し（Floyd の方法）、その中の繰り返しの数から Wilson の方法で 95% の幅を出す。既定では最近の 300 件のうち 97.0% が繰り返しで、50 件のうち 48 件が繰り返しなら 96%、幅は 86.5〜98.9%。40 回抜き取ると、幅が本当の値を含む回はおよそ 95% になる。\n\n'
+    + 'AI を使う読者の割合を変えると、報告が少ない数の誤りに集まる様子が見える。10 通りの本と報告の平均で、AI が広まった後の報告のうち上位 5 個の誤りへの報告は、AI 0% で 17.6%、80% で 39.7%。1,500 件で見つかる誤りは 181.5 個と 164.4 個。一方、最近の報告の繰り返しの割合は、AI が 0% でも 98% ほどになる。報告の数が誤りの数より十分に多いと、誰が読んでも同じ誤りに当たる。\n\n'
+    + '再現できていない所: 本も報告も作り物で、Knuth さんの本の誤りや実際の報告は使っていない。Knuth さんが報告をどう選り分けているかはページに書かれておらず、3 つの方法は Knuth さんの方法ではない。横軸は届いた件数で、日付ではない（AI で報告の届く速さが上がる様子は描いていない）。誤りでない所を誤りとする報告、1 件に複数の誤りを書いた報告、英語の報告、巻やページを書かない報告は作っていない。③は巻とページが書いてあることに頼っている。見つけやすさの分布と文の書き方はそれらしく決めたもので、数字はこの作り方による。',
+  p: 'NFKC（String.prototype.normalize）で全角と半角をそろえてから、巻とページの書き方（「Vol.2」「第二巻」「p.214」「214頁」）を 1 つの形にする。場所は空白を消す前に読む（消してから読むと、ページと行の数字がつながって別の数になる）。\n\n'
+    + 'MinHash は、k 個のハッシュ関数それぞれで、集合の中の最小の値を残す。2 つの集合でその値が一致する確率は Jaccard 係数 s に等しい。LSH は署名を b 本の帯（1 本に r 個）に分け、どれかの帯が丸ごと一致した組だけを候補にするので、候補になる確率は 1 − (1 − s^r)^b の S 字の曲線になる。候補は本当の Jaccard 係数で確かめ直す。\n\n'
+    + '③は、巻とページの番号をキーにした Map に報告を分け、ページの差が 2 以内の箱どうしだけを比べる（ブロッキング）。定型の言い回しの言葉は多くの場所に出るが、よく届く誤りの言葉は多くの報告に出ても場所は少ない。そこで、捨てる言葉は報告の数ではなく場所の数で数える。つないだ組は Union-Find で山にする。\n\n'
+    + '推定は、届いた順に誤りごとの回数を数え、f1 と f2 を 1 件ずつ増減させて、Chao1 と f1/n の時系列を作る。正しさは組で数える（まとめた組のうち本当に同じ誤りの割合と、同じ誤りの組のうちまとめられた割合）。',
+  refs: [
+    { title: 'Knuth: Moratorium（Don Knuth、Stanford）', url: 'https://www-cs-faculty.stanford.edu/~knuth/moratorium.html' },
+    { title: 'Hacker News: Moratorium（2026-11-28）', url: 'https://news.ycombinator.com/item?id=50674452' },
+    { title: 'MinHash（Wikipedia）', url: 'https://en.wikipedia.org/wiki/MinHash' },
+    { title: 'Good–Turing frequency estimation（Wikipedia）', url: 'https://en.wikipedia.org/wiki/Good%E2%80%93Turing_frequency_estimation' },
+  ],
+  html: `<div class="wrap">
+  <p class="note">架空の本（全 4 巻）に誤りを隠し、読者からの報告を届いた順に作ります。最初の 1 割は AI が広まる前で、人だけが書きます。その後は、AI を使う読者が決まった丁寧な文で、見つけやすい誤りを何度も報告します。</p>
+  <div class="ctl">
+    <label class="rg"><span>本の誤り</span><input type="range" id="nErr" min="40" max="400" step="10" value="200"><output id="nErrO">200</output></label>
+    <label class="rg"><span>報告の数</span><input type="range" id="nRep" min="300" max="3000" step="100" value="1500"><output id="nRepO">1500</output></label>
+    <label class="rg"><span>AI を使う読者</span><input type="range" id="aiS" min="0" max="100" step="5" value="80"><output id="aiSO">80%</output></label>
+    <button type="button" id="reseed">別の本と報告を作る</button>
+  </div>
+  <canvas id="flow" role="img" aria-label="届いた報告の数に対する、見つかった誤りの数と、新しい誤りだった割合の図。下の文に同じ内容があります。"></canvas>
+  <p id="flowT" class="note"></p>
+  <h3>報告をまとめる 3 つの方法</h3>
+  <fieldset class="ctl">
+    <legend>推定と山に使うまとめ方</legend>
+    <label><input type="radio" name="m" value="A"> 文だけ・全部の組</label>
+    <label><input type="radio" name="m" value="B"> 文だけ・MinHash と LSH</label>
+    <label><input type="radio" name="m" value="C" checked> 場所と言葉</label>
+  </fieldset>
+  <div class="ctl">
+    <label class="rg"><span>文のしきい値</span><input type="range" id="tA" min="0.2" max="0.9" step="0.05" value="0.5"><output id="tAO">0.50</output></label>
+    <label class="rg"><span>帯の数 b</span><input type="range" id="bB" min="2" max="40" step="1" value="24"><output id="bBO">24</output></label>
+    <label class="rg"><span>1 本の行 r</span><input type="range" id="rB" min="1" max="8" step="1" value="3"><output id="rBO">3</output></label>
+    <label class="rg"><span>場所のしきい値</span><input type="range" id="tC" min="0.05" max="0.8" step="0.05" value="0.3"><output id="tCO">0.30</output></label>
+  </div>
+  <div class="tw" tabindex="0" role="region" aria-labelledby="cmpCap">
+    <table id="cmp">
+      <caption id="cmpCap">3 つのまとめ方の比べ（正しさは組で数える）</caption>
+      <thead><tr><th scope="col">まとめ方</th><th scope="col">比べた組</th><th scope="col">時間</th><th scope="col">山の数</th><th scope="col">まとめた組の正しさ</th><th scope="col">同じ誤りの組を拾えた割合</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <canvas id="scurve" role="img" aria-label="文の似かたの分布と、LSH で候補になる確率の曲線。下の文に同じ内容があります。"></canvas>
+  <p id="scT" class="note"></p>
+  <h3>大きい山（選んだまとめ方）</h3>
+  <div id="piles"></div>
+  <h3>まだ見つかっていない誤りを推し量る</h3>
+  <div class="tw" tabindex="0" role="region" aria-labelledby="estCap">
+    <table id="est">
+      <caption id="estCap">回数の数え上げからの推定（<span id="estH"></span>）</caption>
+      <thead><tr><th scope="col">項目</th><th scope="col">本当の答えで数える</th><th scope="col">選んだまとめ方の山で数える</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <label class="chk"><input type="checkbox" id="reveal"> 本の誤りの本当の数を見る</label>
+  <p id="cost" class="note"></p>
+  <h3>抜き取り検査</h3>
+  <p class="note">最近届いた 2 割の報告から k 件を抜き取り、人が 1 件ずつ確かめたとして（ここでは本当の答えを使います）、前に届いた誤りの繰り返しの割合を、Wilson の方法で 95% の幅つきで推し量ります。</p>
+  <div class="ctl">
+    <label class="rg"><span>抜き取る数 k</span><input type="range" id="kS" min="10" max="200" step="10" value="50"><output id="kSO">50</output></label>
+    <button type="button" id="samp1">抜き取る</button>
+    <button type="button" id="samp40">40 回抜き取る</button>
+  </div>
+  <canvas id="samp" role="img" aria-label="抜き取り検査の推定の幅。下の文に同じ内容があります。"></canvas>
+  <p id="sampT" class="note"></p>
+</div>`,
+  css: `:root { color-scheme: dark; }
+body { margin: 0; background: #1d2027; color: #e9e6de; font: 14px/1.6 system-ui, sans-serif; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; max-width: 940px; margin: 0 auto; }
+canvas { display: block; width: 100%; border-radius: 10px; background: #15171c; }
+#flow { height: 340px; }
+#scurve { height: 210px; }
+#samp { height: 190px; }
+.note { margin: 0; color: #b8b2a6; font-size: 13px; }
+#flowT, #scT, #sampT { color: #cfc9bd; }
+h3 { margin: 8px 0 0; font-size: 14px; color: #cfc9bd; }
+.ctl { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+fieldset.ctl { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+fieldset.ctl legend { padding: 0; font-size: 13px; color: #b8b2a6; }
+.rg { display: inline-grid; grid-template-columns: auto minmax(0, 9em) 3em; gap: 8px; align-items: center; }
+.rg input { width: 100%; margin: 0; }
+output { font: 13px ui-monospace, monospace; }
+button { padding: 7px 12px; border: 1px solid #4a4f5c; border-radius: 8px; background: #2f333d; color: #e9e6de; font: inherit; cursor: pointer; touch-action: manipulation; }
+button:hover:not(:disabled) { background: #3a3f4b; }
+button:active:not(:disabled) { scale: 0.97; }
+button:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: no-preference) { button { transition: scale 120ms ease-out, background-color 120ms ease-out; } }
+:focus-visible { outline: 2px solid #f6d58e; outline-offset: 3px; }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+caption { caption-side: top; text-align: left; color: #b8b2a6; padding-bottom: 4px; }
+th, td { padding: 3px 8px; border-bottom: 1px solid #343843; text-align: left; white-space: nowrap; }
+th { color: #b8b2a6; font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+thead th:not(:first-child) { text-align: right; }
+tr.sel th { color: #f6d58e; }
+td button { padding: 2px 8px; font-size: 12px; }
+.ok { color: #9fdc9a; }
+.bad { color: #f08a8a; }
+.wait { color: #f2d16b; }
+#piles { display: grid; gap: 6px; }
+details { background: #23262e; border-radius: 8px; padding: 4px 10px; }
+summary { cursor: pointer; font-size: 13px; }
+details ol { margin: 4px 0 6px; padding-left: 1.8em; font-size: 13px; }
+details li { overflow-wrap: anywhere; }
+.more { margin: 0 0 4px; font-size: 12px; color: #9a958b; }
+.tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 5px; border-radius: 4px; margin-right: 6px; background: #343843; color: #cfc9bd; }
+.tag.ai { background: #3b3350; color: #d9c8ff; }
+.chk { font-size: 13px; }
+@media (max-width: 600px) { #flow { height: 300px; } .rg { display: grid; inline-size: 100%; grid-template-columns: 8.5em minmax(0, 1fr) 3em; } }
+.thumb { overflow: hidden; }
+.thumb .wrap { padding: 6px; max-width: none; }
+.thumb .wrap > :not(#flow) { display: none; }
+.thumb #flow { height: calc(100vh - 12px); }`,
+  core() {
+    // 計算だけの関数（DOM を使わない）
+    function erRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function erGauss(rnd) {
+      const u = Math.max(1e-12, rnd()), v = rnd();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+    function erPick(rnd, list) { return list[Math.floor(rnd() * list.length)]; }
+
+    const ER_KINDS = [
+      { k: 'eq', h: 1.2, a: 0.5 },
+      { k: 'typo', h: 0.8, a: 3 },
+      { k: 'ex', h: 1.4, a: 0.35 },
+      { k: 'ref', h: 1, a: 1 },
+      { k: 'name', h: 0.7, a: 3 },
+      { k: 'year', h: 0.6, a: 2 },
+    ];
+    const ER_EQ = [['n+1', 'n-1'], ['2^k', '2^(k-1)'], ['≤', '<'], ['log n', 'lg n'], ['i', 'j'], ['O(n)', 'O(n log n)'], ['k-1', 'k'], ['m/2', '⌈m/2⌉'], ['x_j', 'x_{j+1}'], ['+', '−']];
+    const ER_TYPO = [['アルゴリスム', 'アルゴリズム'], ['ヒーブ', 'ヒープ'], ['再起', '再帰'], ['配例', '配列'], ['探策', '探索'], ['二文木', '二分木'], ['整列ず', '整列す'], ['部分和', '部分列'], ['連結りスト', '連結リスト'], ['計算料', '計算量']];
+    const ER_NAME = [['Dijsktra', 'Dijkstra'], ['Hoar', 'Hoare'], ['Floyed', 'Floyd'], ['Tarjen', 'Tarjan'], ['Bellmann', 'Bellman'], ['Kruscal', 'Kruskal'], ['Shanon', 'Shannon'], ['Hufman', 'Huffman']];
+
+    // 架空の本の誤りを作る。人の見つけやすさ h と、AI を使った読者の見つけやすさ a を持つ
+    function erMakeBook(seed, n) {
+      const rnd = erRng(seed);
+      const out = [];
+      const used = new Set();
+      for (let i = 0; i < n; i++) {
+        let kind = ER_KINDS[Math.floor(rnd() * ER_KINDS.length)];
+        let vol, page, key;
+        if (out.length && rnd() < 0.06) {
+          // 同じページに 2 つ目の誤り（種類は変える）
+          const o = out[Math.floor(rnd() * out.length)];
+          vol = o.vol; page = o.page;
+          while (kind.k === o.kind) kind = ER_KINDS[Math.floor(rnd() * ER_KINDS.length)];
+        } else {
+          do {
+            vol = 1 + Math.floor(rnd() * 4);
+            page = 3 + Math.floor(rnd() * 680);
+            key = vol + ':' + page;
+          } while (used.has(key));
+        }
+        used.add(vol + ':' + page);
+        const e = { id: i, kind: kind.k, vol, page, line: 1 + Math.floor(rnd() * 40) };
+        if (kind.k === 'eq') { e.no = 1 + Math.floor(rnd() * 60); [e.w, e.r] = erPick(rnd, ER_EQ); }
+        else if (kind.k === 'typo') [e.w, e.r] = erPick(rnd, ER_TYPO);
+        else if (kind.k === 'name') [e.w, e.r] = erPick(rnd, ER_NAME);
+        else if (kind.k === 'ex') {
+          e.sec = (1 + Math.floor(rnd() * 7)) + '.' + (1 + Math.floor(rnd() * 6));
+          e.no = 1 + Math.floor(rnd() * 40);
+          const v = 3 + Math.floor(rnd() * 90);
+          e.w = String(v); e.r = String(v + (rnd() < 0.5 ? 2 : -1));
+        } else if (kind.k === 'ref') {
+          e.no = 1 + Math.floor(rnd() * 50);
+          e.w = String(e.no); e.r = String(e.no + 1);
+        } else {
+          const y = 1940 + Math.floor(rnd() * 70);
+          e.w = String(y); e.r = String(y + (rnd() < 0.5 ? 1 : -1));
+        }
+        const zh = erGauss(rnd), za = 0.5 * zh + 0.87 * erGauss(rnd);
+        e.h = kind.h * Math.exp(1.0 * zh);
+        e.a = kind.a * Math.exp(1.8 * za);
+        out.push(e);
+      }
+      return out;
+    }
+
+    function erCum(book, key) {
+      const c = new Float64Array(book.length);
+      let s = 0;
+      for (let i = 0; i < book.length; i++) { s += book[i][key]; c[i] = s; }
+      return c;
+    }
+    function erDraw(rnd, cum) {
+      const x = rnd() * cum[cum.length - 1];
+      let lo = 0, hi = cum.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < x) lo = m + 1; else hi = m; }
+      return lo;
+    }
+
+    const ER_KANJI = ['〇', '一', '二', '三', '四'];
+    // 1 件の報告の文を作る。人はばらばらの書き方、AI を使った読者は決まった丁寧な書き方
+    function erText(rnd, e, ai) {
+      let page = e.page;
+      if (rnd() < (ai ? 0.03 : 0.08)) page += erPick(rnd, [-2, -1, 1, 1, 2]);
+      const vol = ai ? '第' + e.vol + '巻' : erPick(rnd, ['第' + e.vol + '巻', e.vol + '巻', 'Vol.' + e.vol, '第' + ER_KANJI[e.vol] + '巻']);
+      const pg = ai ? erPick(rnd, [page + 'ページ', 'p.' + page]) : erPick(rnd, ['p.' + page, page + 'ページ', page + '頁', 'p' + page, 'P. ' + page]);
+      let ln = '';
+      if (rnd() < (ai ? 0.9 : 0.7)) ln = ai ? e.line + '行目' : erPick(rnd, [e.line + '行目', '上から' + e.line + '行', 'l.' + e.line, '下から' + (41 - e.line) + '行']);
+      const at = ai ? vol + '、' + pg + (ln ? '、' + ln : '') : erPick(rnd, [vol + ' ' + pg + (ln ? ' ' + ln : ''), vol + pg + (ln ? 'の' + ln : ''), pg + '（' + vol + '）' + (ln ? ln : '')]);
+      const w = e.w, r = e.r;
+      let body;
+      if (e.kind === 'eq') body = ai ? '式 (' + e.no + ') において「' + w + '」と記載されていますが、文脈から「' + r + '」が正しいと考えられます。'
+        : erPick(rnd, ['式(' + e.no + ')の ' + w + ' は ' + r + ' では', '(' + e.no + ') で ' + w + ' となっているが ' + r + ' が正しい', '式 ' + e.no + ': ' + w + ' → ' + r]);
+      else if (e.kind === 'typo') body = ai ? '「' + w + '」という表記がありますが、「' + r + '」の誤記と思われます。'
+        : erPick(rnd, ['「' + w + '」は「' + r + '」の誤植', w + '→' + r, '誤字: ' + w + '（正: ' + r + '）']);
+      else if (e.kind === 'name') body = ai ? '人名「' + w + '」のつづりが誤っており、正しくは「' + r + '」です。'
+        : erPick(rnd, [w + ' は ' + r + ' のつづり違い', '人名 ' + w + ' → ' + r, r + ' が ' + w + ' になっている']);
+      else if (e.kind === 'ex') body = ai ? '演習 ' + e.sec + '-' + e.no + ' の解答で ' + w + ' とされていますが、計算し直すと ' + r + ' になります。'
+        : erPick(rnd, ['演習 ' + e.sec + '-' + e.no + ' の答え、' + w + ' ではなく ' + r, '演習' + e.sec + '.' + e.no + 'の解答: ' + w + '→' + r, e.sec + '-' + e.no + ' の答えは ' + r + '（' + w + ' とある）']);
+      else if (e.kind === 'ref') body = ai ? '「式 (' + w + ') を参照」とありますが、参照先は式 (' + r + ') ではないでしょうか。'
+        : erPick(rnd, ['「式(' + w + ')を参照」は (' + r + ') の間違い', '参照先 (' + w + ') → (' + r + ')', '(' + w + ') を見よ、とあるが (' + r + ') のこと']);
+      else body = ai ? '年代が ' + w + ' 年と記載されていますが、正しくは ' + r + ' 年です。'
+        : erPick(rnd, [w + '年は' + r + '年では？', '年号 ' + w + ' → ' + r, r + ' 年の誤り（' + w + ' 年とある）']);
+      const pre = ai ? erPick(rnd, ['お世話になっております。', 'ご著書を拝読し、以下の点に気づきましたのでご報告いたします。', 'AI アシスタントと読み直していて気づいた点をお送りします。'])
+        : erPick(rnd, ['', '', 'いつも楽しく読んでいます。', '細かい点ですが、']);
+      const post = ai ? erPick(rnd, ['ご確認いただけますと幸いです。', 'お忙しいところ恐縮ですが、ご検討のほどよろしくお願いいたします。', '以上、ご参考になれば幸いです。'])
+        : erPick(rnd, ['', '', 'ご確認ください。', '以上です。']);
+      return (pre + (ai ? at + 'の' : at + ' ') + body + post).trim();
+    }
+
+    // 報告を届いた順に作る。最初の pre の割合は AI が広まる前（人だけ）
+    function erMakeReports(book, n, aiShare, seed, pre) {
+      const rnd = erRng(seed ^ 0x5bd1e995);
+      const ch = erCum(book, 'h'), ca = erCum(book, 'a');
+      const cut = Math.floor(n * (pre === undefined ? 0.3 : pre));
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const ai = i >= cut && rnd() < aiShare;
+        const err = erDraw(rnd, ai ? ca : ch);
+        out.push({ i, err, ai, text: erText(rnd, book[err], ai) });
+      }
+      return { reports: out, cut };
+    }
+
+    // 比べる前のそろえ方: 全角半角などを NFKC で、巻とページの書き方を 1 つにする（区切りは残す）
+    function erUnify(s) {
+      let t = s.normalize('NFKC').toLowerCase();
+      t = t.replace(/第?([一二三四])巻/g, (m, k) => '第' + ER_KANJI.indexOf(k) + '巻');
+      t = t.replace(/vol\.?\s*(\d)/g, '第$1巻').replace(/第?(\d)巻/g, ' 第$1巻 ');
+      t = t.replace(/(^|[^a-z])p\.?\s*(\d+)/g, '$1 p$2 ').replace(/(\d+)\s*(ページ|頁)/g, ' p$1 ');
+      return t;
+    }
+    // 文だけで比べるとき: そろえたうえで記号と空白を消す
+    function erNormalize(s) {
+      return erUnify(s).replace(/[\s、。,.:;「」『』()（）\[\]{}・!?？！→-]/g, '');
+    }
+    // 数・英字と記号・カタカナ・漢字のまとまりを「言葉」として取り出す
+    function erWords(s) {
+      return s.match(/\d+|[a-z][a-z^_{}⌈⌉≤<>+\/]*|[⌈⌉≤<>+−\/^]+|[ァ-ヶー]+|[一-龠々]+/g) || [];
+    }
+    function erShingles(s, q) {
+      const t = Array.from(s);
+      const set = new Set();
+      if (t.length <= q) { set.add(t.join('')); return Array.from(set); }
+      for (let i = 0; i + q <= t.length; i++) set.add(t.slice(i, i + q).join(''));
+      return Array.from(set);
+    }
+    // 報告ごとの並び（文字列の配列）を、番号の昇順の配列にする。多くの報告に出る並び（定型の挨拶など）は捨てる。
+    // groups を渡すと、報告の数ではなく、その並びが出た「場所」の数で数える（よく届く誤りの言葉を残すため）
+    function erVectorize(lists, maxDf, groups) {
+      const vocab = new Map(), df = [], seen = new Set();
+      let ng = lists.length;
+      if (groups) ng = new Set(groups).size;
+      const raw = lists.map((list, d) => {
+        const sh = Array.from(new Set(list));
+        return sh.map((x) => {
+          let id = vocab.get(x);
+          if (id === undefined) { id = df.length; vocab.set(x, id); df.push(0); }
+          if (!groups) df[id]++;
+          else {
+            const key = id + '|' + groups[d];
+            if (!seen.has(key)) { seen.add(key); df[id]++; }
+          }
+          return id;
+        });
+      });
+      const lim = Math.max(2, maxDf * ng);
+      let dropped = 0;
+      for (let i = 0; i < df.length; i++) if (df[i] > lim) dropped++;
+      const sets = raw.map((ids) => Int32Array.from(ids.filter((id) => df[id] <= lim)).sort());
+      return { sets, vocab: df.length, dropped };
+    }
+    // 場所を読み取る: そろえた文から巻とページを取り出し、行の書き方（ずれやすい）も含めて本文から外す
+    function erParse(text) {
+      const u = erUnify(text);
+      let vol = 0, page = 0;
+      const v = /第(\d)巻/.exec(u);
+      if (v) vol = +v[1];
+      const p = /(^|[^a-z])p(\d+)/.exec(u);
+      if (p) page = +p[2];
+      const rest = u.replace(/第\d巻/g, ' ').replace(/(^|[^a-z])p\d+/g, '$1 ').replace(/(上から|下から)?\s*\d+\s*行目?|(^|[^a-z])l\.?\s*\d+/g, ' ');
+      return { vol, page, words: erWords(rest), norm: u.replace(/[\s、。,.:;「」『』()（）\[\]{}・!?？！→-]/g, '') };
+    }
+    // 場所で分けてから比べる: 同じ巻でページの差が win 以内の報告だけを組にする
+    function erClusterBlock(parsed, sets, win, t) {
+      const n = sets.length;
+      const u = erUnion(n);
+      const byKey = new Map();
+      for (let i = 0; i < n; i++) {
+        const k = parsed[i].vol * 10000 + parsed[i].page;
+        const l = byKey.get(k);
+        if (l) l.push(i); else byKey.set(k, [i]);
+      }
+      let compared = 0, kept = 0;
+      for (let i = 0; i < n; i++) {
+        const { vol, page } = parsed[i];
+        if (!vol || !page) continue;
+        for (let d = -win; d <= win; d++) {
+          const l = byKey.get(vol * 10000 + page + d);
+          if (!l) continue;
+          for (const j of l) {
+            if (j <= i) continue;
+            compared++;
+            if (erJaccard(sets[i], sets[j]) >= t) { u.join(i, j); kept++; }
+          }
+        }
+      }
+      return { labels: u.labels(), compared, kept };
+    }
+    function erJaccard(a, b) {
+      let i = 0, j = 0, c = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { c++; i++; j++; } else if (a[i] < b[j]) i++; else j++;
+      }
+      const u = a.length + b.length - c;
+      return u ? c / u : 0;
+    }
+    function erMix(h) {
+      h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+      h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+      h ^= h >>> 16;
+      return h >>> 0;
+    }
+    // MinHash: k 個のハッシュ関数それぞれで、集合の中の最小の値を残す
+    function erMinhash(sets, k) {
+      const salt = new Uint32Array(k);
+      for (let j = 0; j < k; j++) salt[j] = erMix(Math.imul(j + 1, 0x9e3779b9));
+      const sig = new Uint32Array(sets.length * k);
+      for (let d = 0; d < sets.length; d++) {
+        // 番号は連番なので、一度混ぜてから salt と合わせる（そのまま XOR すると一致の割合が少し高く出た）
+        const s = sets[d].map(erMix);
+        for (let j = 0; j < k; j++) {
+          let m = 0xffffffff;
+          const x = salt[j];
+          for (let t = 0; t < s.length; t++) { const h = erMix(s[t] ^ x); if (h < m) m = h; }
+          sig[d * k + j] = m;
+        }
+      }
+      return sig;
+    }
+    // LSH: 署名を b 本の帯（1 本に r 個）に分け、どれかの帯が丸ごと同じ文の組だけを候補にする
+    function erLshPairs(sig, n, b, r) {
+      const k = b * r;
+      const seen = new Set();
+      const pairs = [];
+      for (let band = 0; band < b; band++) {
+        const buckets = new Map();
+        for (let d = 0; d < n; d++) {
+          let key = '';
+          for (let j = 0; j < r; j++) key += sig[d * k + band * r + j].toString(36) + ',';
+          const list = buckets.get(key);
+          if (list) {
+            for (const o of list) {
+              const pk = o * n + d;
+              if (!seen.has(pk)) { seen.add(pk); pairs.push(o, d); }
+            }
+            list.push(d);
+          } else buckets.set(key, [d]);
+        }
+      }
+      return pairs;
+    }
+    function erProb(s, b, r) { return 1 - Math.pow(1 - Math.pow(s, r), b); }
+
+    function erUnion(n) {
+      const p = Int32Array.from({ length: n }, (_, i) => i);
+      const find = (x) => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
+      return {
+        find,
+        join(a, b) { a = find(a); b = find(b); if (a !== b) { if (a < b) p[b] = a; else p[a] = b; } },
+        labels() { const l = new Int32Array(n); for (let i = 0; i < n; i++) l[i] = find(i); return l; },
+      };
+    }
+    // 候補の組を、本当の類似度 t 以上のものだけつなぐ
+    function erClusterLsh(sets, b, r, t) {
+      const n = sets.length;
+      const sig = erMinhash(sets, b * r);
+      const pairs = erLshPairs(sig, n, b, r);
+      const u = erUnion(n);
+      let kept = 0;
+      for (let i = 0; i < pairs.length; i += 2) {
+        if (erJaccard(sets[pairs[i]], sets[pairs[i + 1]]) >= t) { u.join(pairs[i], pairs[i + 1]); kept++; }
+      }
+      return { labels: u.labels(), compared: pairs.length / 2, kept };
+    }
+    function erClusterAll(sets, t) {
+      const n = sets.length;
+      const u = erUnion(n);
+      let kept = 0;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        if (erJaccard(sets[i], sets[j]) >= t) { u.join(i, j); kept++; }
+      }
+      return { labels: u.labels(), compared: n * (n - 1) / 2, kept };
+    }
+    // 組で数えた正しさ: まとめた組のうち本当に同じ誤りの割合（precision）と、同じ誤りの組のうちまとめられた割合（recall）
+    function erPairScore(labels, truth) {
+      const n = labels.length;
+      const byPair = new Map();
+      const cl = new Map(), tr = new Map();
+      for (let i = 0; i < n; i++) {
+        const k = labels[i] + ':' + truth[i];
+        byPair.set(k, (byPair.get(k) || 0) + 1);
+        cl.set(labels[i], (cl.get(labels[i]) || 0) + 1);
+        tr.set(truth[i], (tr.get(truth[i]) || 0) + 1);
+      }
+      const c2 = (x) => x * (x - 1) / 2;
+      let both = 0, pred = 0, real = 0;
+      for (const v of byPair.values()) both += c2(v);
+      for (const v of cl.values()) pred += c2(v);
+      for (const v of tr.values()) real += c2(v);
+      return { precision: pred ? both / pred : 1, recall: real ? both / real : 1, groups: cl.size, real: tr.size };
+    }
+
+    // 届いた順に、何種類目か・繰り返しかを数える
+    function erTimeline(labels) {
+      const seen = new Set();
+      const distinct = new Int32Array(labels.length);
+      const isNew = new Uint8Array(labels.length);
+      for (let i = 0; i < labels.length; i++) {
+        if (!seen.has(labels[i])) { seen.add(labels[i]); isNew[i] = 1; }
+        distinct[i] = seen.size;
+      }
+      return { distinct, isNew };
+    }
+    // 何回届いたかの数え上げ: f[k] は k 回届いた誤りの数
+    function erFreq(labels, upto) {
+      const m = new Map();
+      const n = upto === undefined ? labels.length : upto;
+      for (let i = 0; i < n; i++) m.set(labels[i], (m.get(labels[i]) || 0) + 1);
+      const f = [0];
+      for (const v of m.values()) { while (f.length <= v) f.push(0); f[v]++; }
+      return { f, d: m.size, n };
+    }
+    // Chao1: 見つかった数 + f1²/(2 f2)。f2 = 0 なら f1(f1−1)/2
+    function erChao1(f, d) {
+      const f1 = f[1] || 0, f2 = f[2] || 0;
+      return f2 > 0 ? d + f1 * f1 / (2 * f2) : d + f1 * (f1 - 1) / 2;
+    }
+    // Good–Turing: 次の 1 件がまだ届いていない誤りである確率は f1/n
+    function erGoodTuring(f, n) { return n ? (f[1] || 0) / n : 1; }
+    // Wilson の 95% の幅
+    function erWilson(x, n, z) {
+      z = z || 1.96;
+      if (!n) return [0, 1];
+      const p = x / n, z2 = z * z;
+      const c = (p + z2 / (2 * n)) / (1 + z2 / n);
+      const h = z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n);
+      return [Math.max(0, c - h), Math.min(1, c + h)];
+    }
+    // k 件を重複なしで抜き取る（Floyd の方法）
+    function erSample(rnd, from, to, k) {
+      const n = to - from;
+      k = Math.min(k, n);
+      const s = new Set();
+      for (let j = n - k; j < n; j++) {
+        const t = Math.floor(rnd() * (j + 1));
+        s.add(s.has(t) ? j : t);
+      }
+      return Array.from(s, (x) => x + from).sort((a, b) => a - b);
+    }
+    // 届いた順に、step 件ごとの見つかった数・f1・f2・Chao1・Good–Turing を並べる
+    function erSeries(labels, step) {
+      const cnt = new Map();
+      let d = 0, f1 = 0, f2 = 0;
+      const out = { at: [], d: [], f1: [], f2: [], chao: [], gt: [] };
+      for (let i = 0; i < labels.length; i++) {
+        const c = cnt.get(labels[i]) || 0;
+        if (c === 0) { d++; f1++; } else if (c === 1) { f1--; f2++; } else if (c === 2) f2--;
+        cnt.set(labels[i], c + 1);
+        if ((i + 1) % step === 0 || i === labels.length - 1) {
+          out.at.push(i + 1); out.d.push(d); out.f1.push(f1); out.f2.push(f2);
+          out.chao.push(f2 > 0 ? d + f1 * f1 / (2 * f2) : d + f1 * (f1 - 1) / 2);
+          out.gt.push(f1 / (i + 1));
+        }
+      }
+      return out;
+    }
+    // i 件目の次から w 件のうち、繰り返しだった割合（Good–Turing の予想と比べる本当の値）
+    function erAhead(isNew, w) {
+      const n = isNew.length;
+      const out = new Float64Array(Math.max(0, n - w + 1));
+      let rep = 0;
+      for (let i = 0; i < w && i < n; i++) rep += 1 - isNew[i];
+      for (let i = 0; i + w <= n; i++) {
+        out[i] = rep / w;
+        if (i + w < n) rep += (1 - isNew[i + w]) - (1 - isNew[i]);
+      }
+      return out;
+    }
+    // 同じ誤りの組と違う誤りの組を m 組ずつ抜き出し、類似度の度数を bins 個の区間で数える
+    function erSimHist(sets, truth, rnd, m, bins) {
+      const n = sets.length;
+      const by = new Map();
+      for (let i = 0; i < n; i++) { const l = by.get(truth[i]); if (l) l.push(i); else by.set(truth[i], [i]); }
+      const same = new Float64Array(bins), diff = new Float64Array(bins);
+      const put = (h, s) => { h[Math.min(bins - 1, Math.floor(s * bins))]++; };
+      let ns = 0, nd = 0, tries = 0;
+      while ((ns < m || nd < m) && tries < m * 40) {
+        tries++;
+        const i = Math.floor(rnd() * n);
+        if (ns < m) {
+          const l = by.get(truth[i]);
+          if (l.length > 1) {
+            let j = l[Math.floor(rnd() * l.length)];
+            if (j !== i) { put(same, erJaccard(sets[i], sets[j])); ns++; }
+          }
+        }
+        if (nd < m) {
+          const j = Math.floor(rnd() * n);
+          if (truth[j] !== truth[i]) { put(diff, erJaccard(sets[i], sets[j])); nd++; }
+        }
+      }
+      return { same, diff, ns, nd };
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const thumb = !!window.THUMB;
+    if (thumb) document.body.classList.add('thumb');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const S = { seed: 1, N: 200, R: 1500, ai: 0.8, tA: 0.5, b: 24, r: 3, tC: 0.3, method: 'C', k: 50 };
+    const NAME = { A: '文だけ・全部の組', B: '文だけ・MinHash と LSH', C: '場所と言葉' };
+    const KIND = { eq: '式', typo: '誤字', ex: '演習の答え', ref: '参照', name: '人名', year: '年' };
+    const COL = { truth: '#8fd18b', groups: '#f2d16b', chao: '#7fb4ff', newr: '#c99cf0', gt: '#f6d58e', grid: '#2c3039', axis: '#8d887e', txt: '#cfc9bd', diff: '#f08a8a' };
+    let D = null, runs = {}, trials = [], sampNo = 0, anim = 1, raf = 0;
+
+    const fmt = (x) => Math.round(x).toLocaleString('ja-JP');
+    const pc = (x, d) => (x * 100).toFixed(d === undefined ? 1 : d) + '%';
+    const step = () => Math.max(1, Math.round(S.R / 300));
+
+    function build() {
+      const book = erMakeBook(S.seed, S.N);
+      const rep = erMakeReports(book, S.R, S.ai, S.seed, 0.1);
+      const reports = rep.reports;
+      const truth = Int32Array.from(reports, (x) => x.err);
+      const parsed = reports.map((x) => erParse(x.text));
+      const vA = erVectorize(parsed.map((p) => erShingles(p.norm, 3)), 0.1);
+      const vC = erVectorize(parsed.map((p) => p.words), 0.12, parsed.map((p) => p.vol * 10000 + p.page));
+      const tl = erTimeline(truth);
+      const w = Math.max(30, Math.round(S.R / 15));
+      const recentFrom = Math.floor(S.R * 0.8);
+      let rep2 = 0;
+      for (let i = recentFrom; i < S.R; i++) rep2 += 1 - tl.isNew[i];
+      const preFrom = Math.floor(rep.cut / 2);
+      let preNew = 0;
+      for (let i = preFrom; i < rep.cut; i++) preNew += tl.isNew[i];
+      const sizes = new Map(), after = new Map();
+      for (const t of truth) sizes.set(t, (sizes.get(t) || 0) + 1);
+      for (let i = rep.cut; i < S.R; i++) after.set(truth[i], (after.get(truth[i]) || 0) + 1);
+      const top5 = Array.from(after.values()).sort((x, y) => y - x).slice(0, 5).reduce((x, y) => x + y, 0) / Math.max(1, S.R - rep.cut);
+      let samePairs = 0;
+      for (const c of sizes.values()) samePairs += c * (c - 1) / 2;
+      D = {
+        book, reports, truth, parsed, vA, vC, tl, cut: rep.cut, w,
+        ahead: erAhead(tl.isNew, w), series: erSeries(truth, step()),
+        recentFrom, recentRep: rep2 / (S.R - recentFrom), recentX: rep2,
+        preNew: rep.cut - preFrom > 0 ? preNew / (rep.cut - preFrom) : 0,
+        top5, samePairs, diffPairs: S.R * (S.R - 1) / 2 - samePairs,
+        hist: thumb ? null : erSimHist(vA.sets, truth, erRng(S.seed * 31 + 7), 5000, 40),
+      };
+      runs = {};
+      if (!thumb) runCluster('B');
+      runCluster('C');
+      if (S.method === 'A' && !thumb) runCluster('A');
+      trials = [];
+    }
+
+    function runCluster(m) {
+      const t0 = performance.now();
+      let res;
+      if (m === 'A') res = erClusterAll(D.vA.sets, S.tA);
+      else if (m === 'B') res = erClusterLsh(D.vA.sets, S.b, S.r, S.tA);
+      else res = erClusterBlock(D.parsed, D.vC.sets, 2, S.tC);
+      res.ms = performance.now() - t0;
+      res.score = erPairScore(res.labels, D.truth);
+      res.series = erSeries(res.labels, step());
+      runs[m] = res;
+    }
+    const cur = () => runs[S.method] || runs.C;
+
+    function fit(c) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, c.clientWidth), h = Math.max(1, c.clientHeight);
+      const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.font = '11px system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      return { g, w, h };
+    }
+    function niceStep(x) {
+      const p = Math.pow(10, Math.floor(Math.log10(Math.max(1e-9, x))));
+      const m = x / p;
+      return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    }
+    function hline(g, x0, x1, y) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); }
+    function poly(g, xs, ys, n) {
+      g.beginPath();
+      for (let i = 0; i < n; i++) i ? g.lineTo(xs(i), ys(i)) : g.moveTo(xs(i), ys(i));
+      g.stroke();
+    }
+
+    function drawFlow() {
+      const { g, w, h } = fit($('flow'));
+      if (!D) return;
+      const run = cur();
+      const L = 48, Rm = 14, T = 24, B = 22, gap = 30;
+      const pw = Math.max(1, w - L - Rm);
+      const ph1 = Math.max(10, (h - T - B - gap) * 0.58), ph2 = Math.max(10, h - T - B - gap - ph1);
+      const y1 = T, y2 = T + ph1 + gap;
+      const nShow = Math.max(1, Math.round(anim * S.R));
+      const X = (n) => L + pw * n / S.R;
+      const reveal = $('reveal').checked;
+      g.fillStyle = 'rgba(255,255,255,0.05)';
+      g.fillRect(L, y1, X(D.cut) - L, ph1);
+      g.fillRect(L, y2, X(D.cut) - L, ph2);
+      // 上: 見つかった誤りの数
+      const ts = D.series, ms = run.series;
+      let ymax = S.N;
+      for (const v of ts.d) ymax = Math.max(ymax, v);
+      ymax = Math.min(Math.max(ymax, ms.d[ms.d.length - 1]) * 1.12, S.N * 3);
+      const Y1 = (v) => y1 + ph1 * (1 - v / ymax);
+      const st = niceStep(ymax / 4);
+      g.strokeStyle = COL.grid; g.lineWidth = 1; g.fillStyle = COL.axis; g.textAlign = 'right';
+      for (let v = 0; v <= ymax; v += st) { hline(g, L, L + pw, Y1(v)); g.fillText(fmt(v), L - 6, Y1(v)); }
+      const xs = niceStep(S.R / 5);
+      g.textAlign = 'center';
+      for (let n = 0; n <= S.R; n += xs) g.fillText(fmt(n), X(n), y2 + ph2 + 12);
+      g.textAlign = 'left';
+      g.fillStyle = COL.txt;
+      g.fillText('見つかった誤りの数', L, y1 - 12);
+      g.fillText('新しい誤りだった割合（対数の目盛り）', L, y2 - 12);
+      g.fillStyle = COL.axis;
+      g.textAlign = 'right';
+      g.fillText('件目', L - 6, y2 + ph2 + 12);
+      g.textAlign = 'left';
+      if (X(D.cut) - L > 40) { g.fillText('AI の前', L + 4, y1 + 10); }
+      g.save();
+      g.beginPath(); g.rect(L, y1, pw, ph1); g.clip();
+      if (reveal) {
+        g.strokeStyle = '#e9e6de'; g.setLineDash([2, 4]); hline(g, L, L + pw, Y1(S.N)); g.setLineDash([]);
+      }
+      const cnt = (s) => { let k = 0; while (k < s.at.length && s.at[k] <= nShow) k++; return Math.max(1, k); };
+      const kt = cnt(ts), km = cnt(ms);
+      g.lineWidth = 1.5; g.strokeStyle = COL.chao;
+      poly(g, (i) => X(ms.at[i]), (i) => Y1(ms.chao[i]), km);
+      g.lineWidth = 2; g.strokeStyle = COL.groups; g.setLineDash([6, 4]);
+      poly(g, (i) => X(ms.at[i]), (i) => Y1(ms.d[i]), km);
+      g.setLineDash([]);
+      g.strokeStyle = COL.truth;
+      poly(g, (i) => X(ts.at[i]), (i) => Y1(ts.d[i]), kt);
+      g.restore();
+      // 凡例
+      const items = [[COL.truth, '見つかった誤り（本当の答え）', []], [COL.groups, '山の数（' + NAME[S.method] + '）', [6, 4]], [COL.chao, 'Chao1 の推定（同）', []]];
+      if (reveal) items.push(['#e9e6de', '本の誤りの本当の数 ' + S.N, [2, 4]]);
+      let lx = L + pw - 4, ly = y1 + ph1 - 10 - 15 * (items.length - 1);
+      g.textAlign = 'right';
+      for (const [c, t, dash] of items) {
+        g.fillStyle = COL.txt; g.fillText(t, lx - 30, ly);
+        g.strokeStyle = c; g.lineWidth = 2; g.setLineDash(dash); hline(g, lx - 24, lx, ly); g.setLineDash([]);
+        ly += 15;
+      }
+      // 下: 新しい誤りだった割合（次の w 件）と Good–Turing の予想 f1/n
+      const lo = 0.005;
+      const Y2 = (p) => y2 + ph2 * (1 - (Math.log10(Math.max(lo, Math.min(1, p))) - Math.log10(lo)) / -Math.log10(lo));
+      g.strokeStyle = COL.grid; g.fillStyle = COL.axis; g.lineWidth = 1;
+      for (const p of [0.01, 0.03, 0.1, 0.3, 1]) { hline(g, L, L + pw, Y2(p)); g.textAlign = 'right'; g.fillText(pc(p, 0), L - 6, Y2(p)); }
+      g.save();
+      g.beginPath(); g.rect(L, y2, pw, ph2); g.clip();
+      const na = Math.min(D.ahead.length, Math.max(0, nShow - D.w));
+      if (na > 1) {
+        const sk = Math.max(1, Math.floor(na / 400));
+        g.fillStyle = 'rgba(201,156,240,0.35)';
+        g.beginPath(); g.moveTo(X(0), y2 + ph2);
+        for (let i = 0; i < na; i += sk) g.lineTo(X(i), Y2(1 - D.ahead[i]));
+        g.lineTo(X(na - 1), y2 + ph2); g.closePath(); g.fill();
+      }
+      g.strokeStyle = COL.gt; g.lineWidth = 2;
+      poly(g, (i) => X(ts.at[i]), (i) => Y2(ts.gt[i]), kt);
+      g.restore();
+      g.textAlign = 'right';
+      g.fillStyle = COL.txt; g.fillText('次の ' + D.w + ' 件のうち新しい誤りだった割合', L + pw - 30, y2 + 10);
+      g.fillStyle = 'rgba(201,156,240,0.6)'; g.fillRect(L + pw - 24, y2 + 6, 24, 8);
+      g.fillStyle = COL.txt; g.fillText('Good–Turing の予想 f1/n', L + pw - 30, y2 + 25);
+      g.strokeStyle = COL.gt; hline(g, L + pw - 24, L + pw, y2 + 25);
+      g.textAlign = 'left';
+    }
+
+    function flowText() {
+      const ts = D.series, last = ts.d.length - 1;
+      const run = cur(), ml = run.series.d.length - 1;
+      $('flowT').textContent = 'AI が広まる前（最初の ' + fmt(D.cut) + ' 件）の後半では、新しい誤りだった報告が ' + pc(D.preNew) + '。最近の 2 割（'
+        + fmt(S.R - D.recentFrom) + ' 件）では ' + pc(1 - D.recentRep) + '。AI が広まった後の報告の ' + pc(D.top5) + ' は、上位 5 個の誤りへの報告。' + fmt(S.R) + ' 件で見つかった誤りは本当は ' + fmt(ts.d[last])
+        + ' 個で、「' + NAME[S.method] + '」でまとめた山は ' + fmt(run.series.d[ml]) + ' 個、その山から求めた Chao1 の推定は ' + fmt(run.series.chao[ml]) + ' 個。';
+    }
+
+    function renderCmp() {
+      const tb = $('cmp').tBodies[0];
+      tb.textContent = '';
+      for (const m of ['A', 'B', 'C']) {
+        const tr = tb.insertRow();
+        if (m === S.method) tr.className = 'sel';
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = NAME[m];
+        tr.append(th);
+        const r = runs[m];
+        if (!r) {
+          const td = tr.insertCell();
+          td.colSpan = 5;
+          const bt = document.createElement('button');
+          bt.type = 'button';
+          bt.textContent = '全部の組も比べる（' + fmt(S.R * (S.R - 1) / 2) + ' 組）';
+          bt.addEventListener('click', () => {
+            bt.disabled = true;
+            bt.textContent = '比べています…';
+            setTimeout(() => { runCluster('A'); renderAll(); }, 30);
+          });
+          td.append(bt);
+          continue;
+        }
+        const cells = [fmt(r.compared), r.ms.toFixed(r.ms < 10 ? 1 : 0) + ' ms', fmt(r.score.groups) + '（本当は ' + fmt(r.score.real) + '）', pc(r.score.precision), pc(r.score.recall)];
+        cells.forEach((t, k) => {
+          const td = tr.insertCell();
+          td.className = 'n';
+          td.textContent = t;
+          if (k >= 3) {
+            const v = k === 3 ? r.score.precision : r.score.recall;
+            td.classList.add(v >= 0.98 ? 'ok' : v < 0.9 ? 'bad' : 'wait');
+          }
+        });
+      }
+    }
+
+    function drawS() {
+      const { g, w, h } = fit($('scurve'));
+      if (!D || !D.hist) return;
+      const L = 48, Rm = 44, T = 44, B = 24;
+      const pw = Math.max(1, w - L - Rm), ph = Math.max(1, h - T - B);
+      const X = (s) => L + pw * s, Y = (v) => T + ph * (1 - v);
+      const hs = D.hist, bins = hs.same.length;
+      g.strokeStyle = COL.grid; g.fillStyle = COL.axis; g.lineWidth = 1;
+      g.textAlign = 'center';
+      for (let s = 0; s <= 1.0001; s += 0.2) g.fillText(s.toFixed(1), X(s), T + ph + 12);
+      g.textAlign = 'left';
+      for (const p of [0, 0.5, 1]) { hline(g, L, L + pw, Y(p)); g.fillText(pc(p, 0), L + pw + 6, Y(p)); }
+      let ms = 1, md = 1;
+      for (const v of hs.same) ms = Math.max(ms, v);
+      for (const v of hs.diff) md = Math.max(md, v);
+      const bw = pw / bins;
+      for (let k = 0; k < bins; k++) {
+        const a = Math.sqrt(hs.diff[k] / md), b = Math.sqrt(hs.same[k] / ms);
+        g.fillStyle = 'rgba(240,138,138,0.6)'; g.fillRect(X(k / bins) + 0.5, Y(a), Math.max(0.5, bw / 2 - 1), ph * a);
+        g.fillStyle = 'rgba(143,209,139,0.75)'; g.fillRect(X(k / bins) + bw / 2, Y(b), Math.max(0.5, bw / 2 - 1), ph * b);
+      }
+      g.strokeStyle = '#e9e6de'; g.lineWidth = 2;
+      poly(g, (i) => X(i / 200), (i) => Y(erProb(i / 200, S.b, S.r)), 201);
+      g.strokeStyle = COL.gt; g.setLineDash([4, 3]);
+      g.beginPath(); g.moveTo(X(S.tA), T); g.lineTo(X(S.tA), T + ph); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = COL.txt;
+      const narrow = pw < 520;
+      g.fillText(narrow ? '文の似かたと、LSH で候補になる確率' : '文の似かた（3 文字ずつの並びの Jaccard 係数）と、LSH で候補になる確率', L, 10);
+      const lg = [['rgba(143,209,139,0.75)', '同じ誤りの組'], ['rgba(240,138,138,0.6)', '違う誤りの組'], ['#e9e6de', narrow ? '候補になる確率' : '候補になる確率 1−(1−s^r)^b']];
+      let lx = L + 6;
+      for (const [c, t] of lg) {
+        g.fillStyle = c; g.fillRect(lx, 25, 12, 6);
+        g.fillStyle = COL.txt; g.fillText(t, lx + 16, 28);
+        lx += g.measureText(t).width + 34;
+      }
+      g.textAlign = 'right';
+      g.fillStyle = COL.axis;
+      if (!narrow) g.fillText('棒の高さは数の平方根', L + pw, 28);
+      g.textAlign = 'left';
+      // 文
+      let below = 0, above = 0;
+      const cut = Math.round(S.tA * bins);
+      for (let k = 0; k < bins; k++) { if (k < cut) below += hs.same[k]; else above += hs.diff[k]; }
+      below /= Math.max(1, hs.ns); above /= Math.max(1, hs.nd);
+      $('scT').textContent = '文だけで比べる 2 つの方法の図。抜き出した同じ誤りの組 ' + fmt(hs.ns) + ' 組のうち ' + pc(below) + ' は、しきい値 ' + S.tA.toFixed(2)
+        + ' より似ていない（見落とす）。違う誤りの組 ' + fmt(hs.nd) + ' 組のうち ' + pc(above, 2) + ' はしきい値以上（混ざる）。違う誤りの組は全部で '
+        + fmt(D.diffPairs) + ' 組あるので、約 ' + fmt(above * D.diffPairs) + ' 組になる（同じ誤りの組は ' + fmt(D.samePairs) + ' 組）。LSH で候補になる確率は、似かた '
+        + S.tA.toFixed(2) + ' の組で ' + pc(erProb(S.tA, S.b, S.r)) + '、0.9 の組で ' + pc(erProb(0.9, S.b, S.r)) + '（ハッシュ ' + (S.b * S.r) + ' 個）。';
+    }
+
+    function renderPiles() {
+      const run = cur();
+      const by = new Map();
+      run.labels.forEach((l, i) => { const a = by.get(l); if (a) a.push(i); else by.set(l, [i]); });
+      const span = new Map();
+      for (const idx of by.values()) for (const e of new Set(idx.map((i) => D.truth[i]))) span.set(e, (span.get(e) || 0) + 1);
+      const big = Array.from(by.values()).sort((a, b) => b.length - a.length).slice(0, 6);
+      const box = $('piles');
+      box.textContent = '';
+      big.forEach((idx, n) => {
+        const cnt = new Map();
+        for (const i of idx) cnt.set(D.truth[i], (cnt.get(D.truth[i]) || 0) + 1);
+        const major = Array.from(cnt).sort((a, b) => b[1] - a[1])[0][0];
+        const e = D.book[major];
+        const ai = idx.filter((i) => D.reports[i].ai).length;
+        const det = document.createElement('details');
+        det.open = n === 0;
+        const sum = document.createElement('summary');
+        sum.append(fmt(idx.length) + ' 件　第' + e.vol + '巻 ' + e.page + 'ページ　' + KIND[e.kind] + '「' + e.w + '」→「' + e.r + '」　AI から ' + pc(ai / idx.length, 0) + '　');
+        const st = document.createElement('span');
+        if (cnt.size > 1) { st.className = 'bad'; st.textContent = '本当は ' + cnt.size + ' つの誤りが混ざっている'; }
+        else if (span.get(major) > 1) { st.className = 'wait'; st.textContent = '同じ誤りの報告がほかの ' + (span.get(major) - 1) + ' つの山にもある'; }
+        else { st.className = 'ok'; st.textContent = '1 つの誤りの報告だけ'; }
+        sum.append(st);
+        const ol = document.createElement('ol');
+        for (const i of idx.slice(0, 8)) {
+          const li = document.createElement('li');
+          const tg = document.createElement('span');
+          tg.className = 'tag' + (D.reports[i].ai ? ' ai' : '');
+          tg.textContent = D.reports[i].ai ? 'AI' : '人';
+          li.append(tg, D.reports[i].text);
+          if (D.truth[i] !== major) {
+            const x = document.createElement('span');
+            x.className = 'bad';
+            x.textContent = '（別の誤り: 第' + D.book[D.truth[i]].vol + '巻 ' + D.book[D.truth[i]].page + 'ページの' + KIND[D.book[D.truth[i]].kind] + '）';
+            li.append(x);
+          }
+          ol.append(li);
+        }
+        det.append(sum, ol);
+        if (idx.length > 8) {
+          const p = document.createElement('p');
+          p.className = 'more';
+          p.textContent = 'ほか ' + fmt(idx.length - 8) + ' 件';
+          det.append(p);
+        }
+        box.append(det);
+      });
+    }
+
+    function renderEst() {
+      const reveal = $('reveal').checked;
+      const ft = erFreq(D.truth), fr = erFreq(cur().labels);
+      const ct = erChao1(ft.f, ft.d), cr = erChao1(fr.f, fr.d);
+      const rows = [
+        ['見つかった誤り（山の数）D', fmt(ft.d), fmt(fr.d)],
+        ['1 回だけ届いた誤り f1', fmt(ft.f[1] || 0), fmt(fr.f[1] || 0)],
+        ['2 回届いた誤り f2', fmt(ft.f[2] || 0), fmt(fr.f[2] || 0)],
+        ['Chao1 の推定 D + f1²/(2·f2)', ct.toFixed(1), cr.toFixed(1)],
+        ['まだ見つかっていない誤りの推定', (ct - ft.d).toFixed(1) + (reveal ? '（本当は ' + (S.N - ft.d) + '）' : ''), (cr - fr.d).toFixed(1)],
+        ['次の 1 件が新しい誤りである確率 f1/n', pc(erGoodTuring(ft.f, S.R), 2), pc(erGoodTuring(fr.f, S.R), 2)],
+        ['本の誤りの本当の数', reveal ? fmt(S.N) : '？（下で見る）', ''],
+      ];
+      $('estH').textContent = '選んだまとめ方: ' + NAME[S.method];
+      const tb = $('est').tBodies[0];
+      tb.textContent = '';
+      for (const r of rows) {
+        const tr = tb.insertRow();
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = r[0];
+        tr.append(th);
+        for (const v of r.slice(1)) { const td = tr.insertCell(); td.className = 'n'; td.textContent = v; }
+      }
+      const hrs = (n) => (n * 15 / 60).toLocaleString('ja-JP', { maximumFractionDigits: 0 });
+      $('cost').textContent = '1 件を確かめるのに 15 分かかるとすると、届いた ' + fmt(S.R) + ' 件を全部読むと ' + hrs(S.R) + ' 時間。「' + NAME[S.method] + '」の山 '
+        + fmt(fr.d) + ' 個から 1 件ずつ読むなら ' + hrs(fr.d) + ' 時間。';
+    }
+
+    function doSample(times) {
+      for (let t = 0; t < times; t++) {
+        const rnd = erRng(S.seed * 7919 + (++sampNo) * 104729);
+        const idx = erSample(rnd, D.recentFrom, S.R, S.k);
+        let x = 0;
+        for (const i of idx) x += 1 - D.tl.isNew[i];
+        trials.push({ k: idx.length, x, p: x / idx.length, ci: erWilson(x, idx.length) });
+      }
+      if (trials.length > 40) trials = trials.slice(-40);
+    }
+
+    function drawSamp() {
+      const { g, w, h } = fit($('samp'));
+      if (!D) return;
+      const L = 48, Rm = 14, T = 10, B = 24;
+      const pw = Math.max(1, w - L - Rm), ph = Math.max(1, h - T - B);
+      let lo = D.recentRep - 0.15;
+      for (const t of trials) lo = Math.min(lo, t.ci[0] - 0.02);
+      lo = Math.max(0, Math.floor(lo * 20) / 20);
+      const X = (p) => L + pw * (p - lo) / Math.max(0.01, 1 - lo);
+      const st = 1 - lo > 0.4 ? 0.1 : 0.05;
+      g.strokeStyle = COL.grid; g.fillStyle = COL.axis; g.lineWidth = 1; g.textAlign = 'center';
+      for (let p = lo; p <= 1.0001; p += st) {
+        g.beginPath(); g.moveTo(X(p), T); g.lineTo(X(p), T + ph); g.stroke();
+        g.fillText(pc(p, 0), X(p), T + ph + 12);
+      }
+      g.strokeStyle = '#e9e6de'; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(X(D.recentRep), T); g.lineTo(X(D.recentRep), T + ph); g.stroke();
+      g.setLineDash([]);
+      const rh = ph / 40;
+      trials.forEach((t, k) => {
+        const y = T + rh * (k + 0.5);
+        const hit = t.ci[0] <= D.recentRep && D.recentRep <= t.ci[1];
+        g.strokeStyle = hit ? COL.truth : COL.diff; g.lineWidth = Math.max(1, Math.min(3, rh * 0.5));
+        g.beginPath(); g.moveTo(X(t.ci[0]), y); g.lineTo(X(t.ci[1]), y); g.stroke();
+        g.fillStyle = hit ? COL.truth : COL.diff;
+        g.beginPath(); g.arc(X(t.p), y, Math.max(1.5, Math.min(3, rh * 0.45)), 0, Math.PI * 2); g.fill();
+      });
+      const t = trials[trials.length - 1];
+      let s = '最近届いた ' + fmt(S.R - D.recentFrom) + ' 件（' + fmt(D.recentFrom + 1) + '〜' + fmt(S.R) + ' 件目）のうち、前に届いた誤りの繰り返しは本当は '
+        + pc(D.recentRep) + '（' + fmt(D.recentX) + ' 件、点線）。';
+      if (t) s += '最後の抜き取り ' + t.k + ' 件では ' + t.x + ' 件が繰り返しで ' + pc(t.p) + '、95% の幅は ' + pc(t.ci[0]) + '〜' + pc(t.ci[1]) + '。';
+      if (trials.length > 1) {
+        const hit = trials.filter((u) => u.ci[0] <= D.recentRep && D.recentRep <= u.ci[1]).length;
+        s += 'これまでの ' + trials.length + ' 回のうち、幅が本当の値を含んだのは ' + hit + ' 回（赤は外れた回）。';
+      }
+      $('sampT').textContent = s;
+    }
+
+    function renderAll() {
+      drawFlow();
+      if (thumb) return;
+      flowText();
+      renderCmp();
+      drawS();
+      renderPiles();
+      renderEst();
+      drawSamp();
+    }
+
+    function startAnim() {
+      cancelAnimationFrame(raf);
+      if (reduce && !thumb) { anim = 1; drawFlow(); return; }
+      const a0 = thumb ? 0.35 : 0, dur = thumb ? 3200 : 1400, t0 = performance.now();
+      anim = a0;
+      const tick = (now) => {
+        anim = Math.min(1, a0 + (1 - a0) * (now - t0) / dur);
+        drawFlow();
+        if (anim < 1) raf = requestAnimationFrame(tick);
+        else if (thumb) setTimeout(() => { S.seed++; build(); startAnim(); }, 1500);
+      };
+      drawFlow();
+      raf = requestAnimationFrame(tick);
+    }
+
+    function rebuild() {
+      build();
+      if (!thumb) doSample(1);
+      renderAll();
+      startAnim();
+    }
+
+    function bind(id, key, conv, show, after) {
+      const el = $(id), out = $(id + 'O');
+      el.addEventListener('input', () => { out.textContent = show(conv(el.value)); });
+      el.addEventListener('change', () => { S[key] = conv(el.value); out.textContent = show(S[key]); after(); });
+    }
+    bind('nErr', 'N', Number, String, rebuild);
+    bind('nRep', 'R', Number, String, rebuild);
+    bind('aiS', 'ai', (v) => v / 100, (v) => Math.round(v * 100) + '%', rebuild);
+    bind('tA', 'tA', Number, (v) => v.toFixed(2), () => { delete runs.A; runCluster('B'); if (S.method === 'A') runCluster('A'); renderAll(); });
+    bind('bB', 'b', Number, String, () => { runCluster('B'); renderAll(); });
+    bind('rB', 'r', Number, String, () => { runCluster('B'); renderAll(); });
+    bind('tC', 'tC', Number, (v) => v.toFixed(2), () => { runCluster('C'); renderAll(); });
+    bind('kS', 'k', Number, String, () => {});
+    $('reseed').addEventListener('click', () => { S.seed++; rebuild(); });
+    for (const el of document.querySelectorAll('input[name="m"]')) {
+      el.addEventListener('change', () => {
+        if (!el.checked) return;
+        S.method = el.value;
+        if (S.method === 'A' && !runs.A) {
+          $('flowT').textContent = '全部の組（' + fmt(S.R * (S.R - 1) / 2) + ' 組）を比べています…';
+          setTimeout(() => { runCluster('A'); renderAll(); }, 30);
+          return;
+        }
+        renderAll();
+      });
+    }
+    $('reveal').addEventListener('change', () => { drawFlow(); renderEst(); });
+    $('samp1').addEventListener('click', () => { doSample(1); drawSamp(); });
+    $('samp40').addEventListener('click', () => { doSample(40); drawSamp(); });
+    new ResizeObserver(() => { drawFlow(); if (!thumb) { drawS(); drawSamp(); } }).observe(document.body);
+    rebuild();
+  },
+});

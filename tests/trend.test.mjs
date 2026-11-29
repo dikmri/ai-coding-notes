@@ -3935,3 +3935,107 @@ test('GGUF: ZIP の目次・CRC-32・文字として読めるかの判定', () =
   const noise = new Uint8Array(64).map((_, i) => (i * 97 + 13) & 255);
   assert.equal(G.ggReadable(noise), '');
 });
+
+// 誤りの報告をまとめて推し量る（tr-20261129-errata-dedup）
+const ERRATA = 'tr-20261129-errata-dedup';
+const ER_NAMES = ['erRng', 'erMakeBook', 'erMakeReports', 'erNormalize', 'erParse', 'erShingles', 'erVectorize', 'erJaccard', 'erMinhash',
+  'erProb', 'erClusterLsh', 'erClusterBlock', 'erPairScore', 'erTimeline', 'erFreq', 'erChao1', 'erGoodTuring', 'erWilson', 'erSample', 'erSeries', 'erAhead'];
+let erCache = null;
+const erCore = () => (erCache = erCache || trendCore(ERRATA, ER_NAMES));
+
+test('誤りの報告: 巻とページの書き方をそろえて読み取り、行の数は言葉に入れない', () => {
+  const E = erCore();
+  const a = E.erParse('Vol.3 P. 293 下から19行 「式(29)を参照」は (30) の間違い');
+  assert.deepEqual([a.vol, a.page], [3, 293]);
+  assert.ok(Array.from(a.words).includes('29') && Array.from(a.words).includes('30'));
+  assert.ok(!Array.from(a.words).includes('19'));
+  const b = E.erParse('58頁（第二巻）30行目 Floyd が Floyed になっている');
+  assert.deepEqual([b.vol, b.page], [2, 58]);
+  assert.deepEqual(Array.from(b.words), ['floyd', 'floyed']);
+  const c = E.erParse('Vol.4238頁 (2) で m/2 となっているが ⌈m/2⌉ が正しい');
+  assert.deepEqual([c.vol, c.page], [4, 238]);
+  const d = E.erParse('細かい点ですが、3巻 317頁 l.39 1978年は1977年では？');
+  assert.deepEqual([d.vol, d.page], [3, 317]);
+  assert.ok(!Array.from(d.words).includes('39'));
+  assert.equal(E.erNormalize('第２巻、ｐ．２１４'), '第2巻p214');
+});
+
+test('誤りの報告: Jaccard 係数・LSH の確率・MinHash の一致の割合', () => {
+  const E = erCore();
+  assert.equal(E.erJaccard(Int32Array.from([1, 2, 3]), Int32Array.from([2, 3, 4])), 0.5);
+  assert.equal(E.erJaccard(new Int32Array(0), new Int32Array(0)), 0);
+  assert.equal(E.erProb(1, 24, 3), 1);
+  assert.equal(E.erProb(0, 24, 3), 0);
+  assert.ok(Math.abs(E.erProb(0.5, 24, 3) - (1 - Math.pow(7 / 8, 24))) < 1e-12);
+  const A = Int32Array.from({ length: 100 }, (_, i) => i), B = Int32Array.from({ length: 100 }, (_, i) => i + 50);
+  const k = 1024, sig = E.erMinhash([A, B], k);
+  let same = 0;
+  for (let j = 0; j < k; j++) if (sig[j] === sig[k + j]) same++;
+  assert.ok(Math.abs(same / k - 1 / 3) < 0.05, String(same / k));
+  const sh = Array.from(E.erShingles('abcab', 3));
+  assert.deepEqual(sh, ['abc', 'bca', 'cab']);
+});
+
+test('誤りの報告: Chao1・Good–Turing・Wilson・重複なしの抜き取り', () => {
+  const E = erCore();
+  assert.equal(E.erChao1([0, 10, 5], 30), 40);
+  assert.equal(E.erChao1([0, 4, 0], 4), 10);
+  assert.equal(E.erGoodTuring([0, 10, 3], 100), 0.1);
+  const w = E.erWilson(48, 50);
+  assert.ok(Math.abs(w[0] - 0.8654) < 1e-4 && Math.abs(w[1] - 0.9890) < 1e-4, String(Array.from(w)));
+  assert.equal(E.erWilson(0, 10)[0], 0);
+  const s = Array.from(E.erSample(E.erRng(5), 100, 130, 12));
+  assert.equal(s.length, 12);
+  assert.equal(new Set(s).size, 12);
+  assert.ok(s.every((x, i) => x >= 100 && x < 130 && (i === 0 || s[i - 1] < x)));
+  assert.equal(E.erSample(E.erRng(5), 0, 5, 9).length, 5);
+});
+
+test('誤りの報告: 届いた順の時系列と、組で数えた正しさ', () => {
+  const E = erCore();
+  const sr = E.erSeries([1, 1, 2, 3, 3, 3, 4], 1);
+  assert.deepEqual(Array.from(sr.d), [1, 1, 2, 3, 3, 3, 4]);
+  assert.deepEqual([sr.f1[6], sr.f2[6], sr.chao[6]], [2, 1, 6]);
+  const tl = E.erTimeline([5, 5, 6, 5]);
+  assert.deepEqual(Array.from(tl.isNew), [1, 0, 1, 0]);
+  assert.deepEqual(Array.from(E.erAhead(Uint8Array.from([1, 1, 0, 0]), 2)), [0, 0.5, 1]);
+  const sc = E.erPairScore([0, 0, 1, 1], [0, 0, 0, 1]);
+  assert.deepEqual([sc.precision, sc.recall, sc.groups, sc.real], [0.5, 1 / 3, 2, 2]);
+});
+
+test('誤りの報告: 場所と言葉でまとめると、言い回しの違う同じ報告をつなぎ、同じページの別の誤りは分ける', () => {
+  const E = erCore();
+  const texts = ['第2巻 p.58 30行目 Floyd が Floyed になっている',
+    'お世話になっております。第2巻、58ページ、30行目の人名「Floyed」のつづりが誤っており、正しくは「Floyd」です。',
+    '2巻 59頁 「再起」は「再帰」の誤植',
+    '第3巻 p.400 Floyd が Floyed になっている'];
+  const parsed = texts.map((t) => E.erParse(t));
+  const v = E.erVectorize(parsed.map((p) => p.words), 0.12, parsed.map((p) => p.vol * 10000 + p.page));
+  const L = Array.from(E.erClusterBlock(parsed, v.sets, 2, 0.3).labels);
+  assert.equal(L[0], L[1]);
+  assert.notEqual(L[0], L[2]);
+  assert.notEqual(L[0], L[3]);
+});
+
+test('誤りの報告: 既定の本と報告で、説明に書いた数と同じになる', () => {
+  const E = erCore();
+  const book = E.erMakeBook(1, 200);
+  assert.equal(book.length, 200);
+  const { reports, cut } = E.erMakeReports(book, 1500, 0.8, 1, 0.1);
+  assert.equal(cut, 150);
+  assert.ok(reports.slice(0, cut).every((r) => !r.ai));
+  const truth = reports.map((r) => r.err);
+  const ft = E.erFreq(truth);
+  assert.deepEqual([ft.d, ft.f[1], ft.f[2]], [173, 36, 28]);
+  assert.ok(Math.abs(E.erChao1(ft.f, ft.d) - 196.1) < 0.05);
+  const parsed = reports.map((r) => E.erParse(r.text));
+  const vA = E.erVectorize(parsed.map((p) => E.erShingles(p.norm, 3)), 0.1);
+  const B = E.erClusterLsh(vA.sets, 24, 3, 0.5);
+  const sb = E.erPairScore(B.labels, truth);
+  assert.equal(sb.groups, 426);
+  assert.ok(sb.precision < 0.8 && sb.recall < 0.85);
+  const vC = E.erVectorize(parsed.map((p) => p.words), 0.12, parsed.map((p) => p.vol * 10000 + p.page));
+  const C = E.erClusterBlock(parsed, vC.sets, 2, 0.3);
+  const sc = E.erPairScore(C.labels, truth);
+  assert.deepEqual([sc.groups, sc.precision, sc.recall, C.compared], [173, 1, 1, 30572]);
+});
