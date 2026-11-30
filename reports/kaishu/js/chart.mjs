@@ -93,8 +93,12 @@ function dot(ctx, x, y, color, dpr, r = 3.5) {
   ctx.beginPath(); ctx.arc(x, y, r * dpr, 0, Math.PI * 2); ctx.fill();
 }
 
+// 線の先端: 確定した回 n から次の回 n+1 へ、端数 frac の分だけ進めた位置の値（30 万円の 1 秒 5 回でも滑らかに伸ばす）
+export const headAt = (h, n, frac) => (frac > 0 && n + 1 < h.length ? h[n] + (h[n + 1] - h[n]) * frac : h[n]);
+
 // 収支（払い戻し − 入れた額）。点線は回収率どおりに減った場合の線
-// S: { n, hist[g], stake, colors[g], rates[g], view: { xMax, yMin, yMax }, hover, emph: Set, labels: [[g, name]] }
+// S: { n, frac, hist[g], stake, colors[g], rates[g], view: { xMax, yMin, yMax }, hover, emph: Set, labels: [[g, name]] }
+// 戻り値の at(g, k) と head(g) は、その回・先端の canvas 上の位置（CSS ピクセル）。キラキラを出す場所に使う
 export function drawNet(canvas, S) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
@@ -102,8 +106,10 @@ export function drawNet(canvas, S) {
   ctx.clearRect(0, 0, W, H);
   const f = frame(ctx, W, H, dpr);
   const { view, stake, n } = S;
+  const frac = S.frac || 0, p = n + frac;
   const X = (k) => f.x0 + (k / view.xMax) * (f.x1 - f.x0);
   const Y = (v) => f.y1 - ((v - view.yMin) / (view.yMax - view.yMin)) * (f.y1 - f.y0);
+  const headNet = (g) => headAt(S.hist[g], n, frac) - p * stake;
   // 目盛りと格子
   axisText(ctx, dpr);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
@@ -136,9 +142,10 @@ export function drawNet(canvas, S) {
       ctx.lineWidth = (S.emph.has(g) ? 2.5 : 1.5) * dpr;
       ctx.globalAlpha = S.emph.size && !S.emph.has(g) ? 0.75 : 1;
       series(ctx, n, (k) => h[k] - k * stake, X, Y, f.x1 - f.x0);
+      if (frac > 0) { ctx.beginPath(); ctx.moveTo(X(n), Y(h[n] - n * stake)); ctx.lineTo(X(p), Y(headNet(g))); ctx.stroke(); }
     }
     ctx.globalAlpha = 1;
-    for (const g of order) dot(ctx, X(n), Y(S.hist[g][n] - n * stake), S.colors[g], dpr, S.emph.has(g) ? 4 : 3);
+    for (const g of order) dot(ctx, X(p), Y(headNet(g)), S.colors[g], dpr, S.emph.has(g) ? 4 : 3);
   }
   ctx.restore();
   // 線の端の名前（首位と予想したものだけ）
@@ -147,11 +154,11 @@ export function drawNet(canvas, S) {
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     const used = [];
     for (const [g, name] of S.labels) {
-      let y = Y(S.hist[g][n] - n * stake) - 7 * dpr;
+      let y = Y(headNet(g)) - 7 * dpr;
       while (used.some((u) => Math.abs(u - y) < 15 * dpr)) y += 15 * dpr;
       used.push(y);
       y = Math.max(f.y0 + 14 * dpr, Math.min(f.y1 - 2 * dpr, y));
-      const x = Math.min(f.x1 - 2 * dpr, X(n) - 8 * dpr);
+      const x = Math.min(f.x1 - 2 * dpr, X(p) - 8 * dpr);
       ctx.fillStyle = INK.surface; ctx.globalAlpha = 0.85;
       const w = ctx.measureText(name).width;
       ctx.fillRect(x - w - 3 * dpr, y - 14 * dpr, w + 6 * dpr, 15 * dpr);
@@ -164,7 +171,13 @@ export function drawNet(canvas, S) {
     crosshair(ctx, f, x);
     S.hist.forEach((h, g) => dot(ctx, x, Y(h[S.hover] - S.hover * stake), S.colors[g], dpr, 3));
   }
-  return { X, f };
+  const css = (px) => px / dpr;
+  return {
+    X, f,
+    // kf は端数のある回（k−1 回目から k 回目へ跳ね上がった線の途中にも星を置く）
+    at: (g, kf) => { const k = Math.floor(kf); return [css(X(kf)), css(Y(headAt(S.hist[g], k, kf - k) - kf * stake))]; },
+    head: (g) => [css(X(p)), css(Y(headNet(g)))],
+  };
 }
 
 // 回収率（払い戻し ÷ 入れた額）の推移。右端の短い線は、それぞれの元の回収率
@@ -175,6 +188,7 @@ export function drawRate(canvas, S) {
   ctx.clearRect(0, 0, W, H);
   const f = frame(ctx, W, H, dpr);
   const { view, stake, n } = S;
+  const frac = S.frac || 0, p = n + frac;
   const top = view.rTop;
   const X = (k) => f.x0 + (k / view.xMax) * (f.x1 - f.x0);
   const Y = (r) => f.y1 - (Math.min(r, top * 1.02) / top) * (f.y1 - f.y0);
@@ -212,6 +226,7 @@ export function drawRate(canvas, S) {
       const get = (k) => h[k + k0] / ((k + k0) * stake);
       const Xs = (k) => X(k + k0);
       if (n - k0 >= 1) series(ctx, n - k0, get, Xs, Y, f.x1 - f.x0);
+      if (frac > 0 && n >= k0) { ctx.beginPath(); ctx.moveTo(X(n), Y(h[n] / (n * stake))); ctx.lineTo(X(p), Y(headAt(h, n, frac) / (p * stake))); ctx.stroke(); }
     }
     ctx.globalAlpha = 1;
   }

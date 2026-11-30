@@ -32,7 +32,7 @@
 
 <main id="main" class="report">
 <article>
-  <p class="kicker">試せる実験 ・ 2026 年 11 月 30 日</p>
+  <p class="kicker">試せる実験 ・ 2026 年 11 月 30 日（音が出ます）</p>
   <h1>日本のギャンブル 8 種類に同じ額を入れ続けると、いくら戻るか</h1>
   <p class="lede">競馬・競輪・ボートレース・オートレース・宝くじ・toto・パチンコ・パチスロに、1 回 3,000 円ずつ入れ続けるレースを作りました。払い戻しの合計と回収率を、グラフと表でその場で更新します。どれが 1 位になるかを予想して、架空のポイントを賭けることもできます。</p>
   <p class="lede">回収率は、法律で決まった払戻率や公表された数字から取りました。1 回ごとの当たり外れの出方は、ギャンブルごとの仕組みから作っています。お金とポイントはすべて架空です。このページは、ギャンブルを勧めるものではありません。</p>
@@ -55,6 +55,7 @@
       </div>
       <span class="kr-spacer"></span>
       <span class="kr-seed" id="kr-seed">種 —</span>
+      <button type="button" id="kr-sound" aria-pressed="true" aria-label="当たりの音">音</button>
       <button type="button" id="kr-fit" aria-pressed="false">ページいっぱい</button>
       <button type="button" id="kr-fs" hidden>全画面</button>
     </div>
@@ -62,7 +63,7 @@
       <div class="kr-charts">
         <figure class="kr-fig kr-fig-net">
           <figcaption><b>収支</b><span>払い戻し − 入れた額（横軸は入れた額）。点線は、回収率どおりに減っていく線</span></figcaption>
-          <div class="kr-cv"><canvas id="kr-net" role="img" aria-label="8 つのギャンブルの収支の推移のグラフ。同じ値は右の順位表にもある。"></canvas></div>
+          <div class="kr-cv"><canvas id="kr-net" role="img" aria-label="8 つのギャンブルの収支の推移のグラフ。同じ値は右の順位表にもある。"></canvas><canvas id="kr-fx" class="kr-fx" aria-hidden="true"></canvas></div>
         </figure>
         <figure class="kr-fig kr-fig-rate">
           <figcaption><b>回収率の推移</b><span>払い戻し ÷ 入れた額。横の線は 100%、右端の印は元の回収率</span></figcaption>
@@ -133,6 +134,7 @@
     <li>予想するときは、順位表の左の丸で 1 位になると思うものを選び、賭けるポイントを選びます。オッズは、元の回収率と当たり外れの出方から計算した、勝つ確率で決まります。</li>
     <li>「スタート」を押すと始まります。「×4」で 4 倍の速さになり、「最後まで」で結果まで進みます。</li>
     <li>グラフの上にポインターを置くと、その時点の 8 つの収支と回収率が出ます。</li>
+    <li>当たると、線の先で光が弾けて音が鳴ります。1 回で賭け金の 2 倍以上なら「キン」、まれな大きな当たりなら「キュイーン」と金額、3 位以下から一気に首位に上がったら「キュイン、キュイン、キュイン」と「首位！」です。音は上の帯の「音」で切れます。</li>
   </ol>
   <p class="small">1 位は、最後の払い戻しの合計が一番多いものです。どれにも同じ額を入れるので、回収率が一番高いものでもあります。ポイントはこのブラウザの中にだけ保存します（はじめは 1,000 pt）。</p>
 

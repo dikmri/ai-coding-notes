@@ -1,9 +1,11 @@
 // 回収率レースの画面。分布とオッズは Worker（worker.mjs）で作り、レースはこの画面で 1 回ずつ引いて進める。
 // 記録: 手元のサーバーで開いたときは logs/app.log に kaishu.<イベント> の行を足す（log.mjs）。
 import { GAMBLES, LENGTHS, STAKE, describeHit } from './gambles.mjs';
-import { makeRng, stepSampler, oddsFromWins, settleBet, tailThreshold } from './core.mjs';
+import { makeRng, stepSampler, oddsFromWins, settleBet, tailThreshold, classifyHit, makeLimiter } from './core.mjs';
 import { log, watchErrors, logFile } from './log.mjs';
-import { fitCanvas, drawNet, drawRate, yenShort } from './chart.mjs';
+import { fitCanvas, drawNet, drawRate, yenShort, headAt } from './chart.mjs';
+import { createFx } from './fx.mjs';
+import * as sound from './audio.mjs';
 
 watchErrors();
 const root = document.getElementById('race');
@@ -15,12 +17,16 @@ const BIG_TAIL = 1 / 1500;                       // 1 回あたりこの割合�
 const STAKES = [100, 300, 1000];
 const START_POINTS = 1000;
 const STORE = 'kaishu.points.v1';
+const SOUND_STORE = 'kaishu.sound.v1';
+// 音と光の 1 秒あたりの上限（速さを上げても鳴りっぱなしにならないように）
+const LIMIT = { small: makeLimiter(8), big: makeLimiter(3), mega: makeLimiter(1), fxSmall: makeLimiter(14) };
+const PITCH = [1, 1.06, 1.12, 0.94, 1.19, 0.89, 1.26, 1.33];  // キンの高さ（ギャンブルごと）
 const COLORS = Object.fromEntries(GAMBLES.map((g) => [g.id, getComputedStyle(root).getPropertyValue(`--c-${g.id}`).trim()]));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const el = {
   start: $('kr-start'), skip: $('kr-skip'), seed: $('kr-seed'), fit: $('kr-fit'), fs: $('kr-fs'),
-  net: $('kr-net'), rate: $('kr-rate'), tip: $('kr-tip'), body: $('kr-board').tBodies[0],
+  net: $('kr-net'), rate: $('kr-rate'), fx: $('kr-fx'), netFig: root.querySelector('.kr-fig-net'), sound: $('kr-sound'), tip: $('kr-tip'), body: $('kr-board').tBodies[0],
   pt: $('kr-pt'), betline: $('kr-betline'), result: $('kr-result'), hist: $('kr-hist'), reset: $('kr-reset'), oddsnote: $('kr-oddsnote'),
   share: $('kr-share'), hint: $('kr-hint'), invest: $('kr-invest'), progress: $('kr-progress'), steps: $('kr-steps'), leader: $('kr-leader'), changes: $('kr-changes'), ticker: $('kr-ticker'),
   lenBtns: [...root.querySelectorAll('[data-len]')], speedBtns: [...root.querySelectorAll('[data-speed]')], stakeBtns: [...root.querySelectorAll('[data-stake]')],
@@ -39,6 +45,7 @@ const st = {
   phase: 'loading',             // loading → ready → running ⇄ paused → done
   speed: 1, carry: 0, last: 0, raf: 0, visible: true,
   seed: 0, rng: null, samplers: null, hist: null, n: 0, best: null, leader: -1, changes: 0,
+  dp: 0, sim: 0, simRank: null, pendingFx: [], spawn: [], megaAt: 0,   // dp: 表示の位置（端数あり）、sim: 計算済みの回
   pick: null, stake: 300, placed: null,
   points: START_POINTS, record: [],
   view: { xMax: 1, yMin: -1, yMax: 1, rTop: 1.5 },
@@ -110,6 +117,10 @@ const shareRows = GAMBLES.map((g) => {
   el.share.append(d);
   return { fill: d.querySelector('i'), v: d.querySelector('b') };
 });
+
+// 当たりのキラキラを描く層
+// 位置は「ギャンブル g の kf 回目の点」で渡し、毎コマ最新の軸で画面の位置に直す（軸が伸びても線から離れない）
+const fxLayer = createFx(el.fx, { reduceMotion: () => reduceMotion.matches, pos: (g, kf) => (st.map ? st.map.at(g, Math.min(kf, st.sim)) : [0, 0]) });
 
 /* ---------------- Worker ---------------- */
 let worker = null;
@@ -226,6 +237,10 @@ function newRace() {
   st.best = new Float64Array(st.models.length);
   st.leadCount = new Float64Array(st.models.length);
   st.n = 0; st.leader = -1; st.changes = 0; st.carry = 0; st.lo = 0; st.hi = 0;
+  st.dp = 0; st.sim = 0; st.pendingFx = []; st.spawn = [];
+  st.simRank = st.models.map((_, g) => g + 1);
+  st.stepX = new Float64Array(st.models.length); st.stepMax = new Float64Array(st.models.length);
+  fxLayer.clear();
   st.flashAt.fill(0);
   el.ticker.replaceChildren();
   rows.forEach((r) => r.tr.classList.remove('is-win', 'is-lead'));
@@ -236,6 +251,7 @@ function newRace() {
 
 function start() {
   if (!st.models || !st.odds[st.len.id]) return;
+  sound.unlock();
   newRace();
   st.placed = null;
   if (st.pick != null && st.points >= STAKES[0]) {
@@ -249,20 +265,46 @@ function start() {
   loop();
 }
 
-function advance(count) {
-  const K = st.len.steps, G = st.models.length;
-  const end = Math.min(K, st.n + count);
-  for (let k = st.n; k < end; k++) {
+// レースは 1 回先まで計算しておき（simulate）、表示の位置 dp が回をまたいだら確定させる（commit）。
+// 線の先端は、確定した回 n から次の回 n+1 へ dp の端数の分だけ進めて描く。当たりの段階は計算したときに決め、
+// 先端が次の回へ伸び始めたときに光と音を出す（fireFx）。
+function ranksAt(k) {
+  const G = st.models.length;
+  const order = [...Array(G).keys()].sort((a, b) => st.hist[b][k] - st.hist[a][k]);
+  const r = new Array(G);
+  order.forEach((g, i) => { r[g] = i + 1; });
+  return r;
+}
+
+function simulate(to) {
+  const G = st.models.length;
+  for (let k = st.sim; k < to; k++) {
     for (let g = 0; g < G; g++) {
       const x = st.samplers[g].sample(st.rng);
-      const paid = st.hist[g][k] + x;
-      st.hist[g][k + 1] = paid;
+      st.hist[g][k + 1] = st.hist[g][k] + x;
+      st.stepX[g] = x - (st.models[g].fixed || 0);
+      st.stepMax[g] = st.samplers[g].lastMax;
+    }
+    const before = st.simRank, after = ranksAt(k + 1);
+    for (let g = 0; g < G; g++) {
+      const level = classifyHit({ x: st.stepX[g], unitMax: st.stepMax[g], stake: STAKE, big: st.models[g].big, rankBefore: before[g], rankAfter: after[g] });
+      if (level) st.pendingFx.push({ k: k + 1, g, level, yen: st.stepMax[g], x: st.stepX[g], from: before[g] });
+    }
+    st.simRank = after;
+  }
+  st.sim = Math.max(st.sim, to);
+}
+
+function commit(to) {
+  const G = st.models.length;
+  for (let k = st.n; k < to; k++) {
+    for (let g = 0; g < G; g++) {
+      const paid = st.hist[g][k + 1];
       const net = paid - (k + 1) * STAKE;
       if (net < st.lo) st.lo = net;
       if (net > st.hi) st.hi = net;
+      const x = paid - st.hist[g][k];
       if (x > st.best[g]) st.best[g] = x;
-      const big = st.samplers[g].lastMax;
-      if (big >= st.models[g].big) bigHit(g, big, k + 1);
     }
     // 首位（同じ額を入れているので、払い戻しの合計が一番多いもの）。交代と首位にいた回数は 1 回ずつ数える
     let lead = 0;
@@ -270,14 +312,46 @@ function advance(count) {
     if (lead !== st.leader) { if (st.leader >= 0) st.changes++; st.leader = lead; }
     st.leadCount[lead]++;
   }
-  st.n = end;
-  if (st.n >= K) finish();
+  st.n = Math.max(st.n, to);
 }
 
-function bigHit(g, yen, k) {
+// 回 upTo までの当たりを出す。quiet（最後まで）のときは知らせの欄と記録だけで、光と音は出さない
+function fireFx(upTo, quiet) {
+  if (!st.pendingFx.length || st.pendingFx[0].k > upTo) return;
+  const now = performance.now();
+  const keep = [];
+  for (const e of st.pendingFx) {
+    if (e.k > upTo) { keep.push(e); continue; }
+    if (e.level !== 'small') bigHit(e.g, e.yen, e.k, e.level);
+    if (quiet) continue;
+    const m = st.models[e.g];
+    if (e.level === 'mega' && now - st.megaAt > 1500 && LIMIT.mega(now)) {
+      st.megaAt = now;
+      sound.mega();
+      st.spawn.push({ ...e, label: '首位！', sub: `${m.short} +${yenShort(e.x)}円` });
+      megaGlow();
+      log('fx.mega', { g: m.id, yen: Math.round(e.yen), from: e.from, step: e.k });
+    } else if (e.level !== 'small' && LIMIT.big(now)) {
+      sound.kyuin(e.level === 'mega' ? 1.12 : 1);
+      st.spawn.push({ ...e, level: 'big', label: `+${yenShort(e.x)}円`, sub: describeHit(m.id, e.yen) });
+    } else if (e.level === 'small' && LIMIT.fxSmall(now)) {
+      if (LIMIT.small(now)) sound.kin(PITCH[e.g]);
+      st.spawn.push({ ...e, label: '' });
+    }
+  }
+  st.pendingFx = keep;
+}
+
+// 一気に首位へ: グラフの枠を光らせる（1.5 秒に 1 回まで）
+function megaGlow() {
+  if (reduceMotion.matches) return;
+  el.netFig.classList.remove('is-mega'); void el.netFig.offsetWidth; el.netFig.classList.add('is-mega');
+}
+
+function bigHit(g, yen, k, level = 'big') {
   const m = st.models[g];
   const what = describeHit(m.id, yen);
-  log('hit.big', { g: m.id, yen: Math.round(yen), what, step: k });
+  log('hit.big', { g: m.id, yen: Math.round(yen), what, step: k, level });
   const li = document.createElement('li');
   li.style.setProperty('--c', COLORS[m.id]);
   li.innerHTML = '<i></i><span></span> <b></b> <span></span>';
@@ -316,6 +390,8 @@ function finish() {
   } else {
     el.result.textContent = `1 位は ${winners.map((g) => GAMBLES[g].name).join('・')}（回収率 ${fmtPct(max / (K * STAKE))}）`;
   }
+  sound.finish(!!(res && res.hit));
+  st.dp = K;
   log('race.end', {
     seed: st.seed, len: st.len.id, winner: winners.map((g) => GAMBLES[g].id), changes: st.changes,
     rate: Object.fromEntries(st.models.map((m, g) => [m.id, +(finals[g] / (K * STAKE)).toFixed(4)])),
@@ -328,15 +404,21 @@ function finish() {
 }
 
 /* ---------------- 描く ---------------- */
+function frac() { return st.hist && st.n < st.len.steps && st.sim > st.n ? Math.min(1, Math.max(0, st.dp - st.n)) : 0; }
 function targetView() {
-  const K = st.len.steps, n = st.n;
-  const xMax = Math.max(K * 0.02, n * 1.04);
-  let rHi = 1.2;
+  const K = st.len.steps, n = st.n, fr = frac(), p = n + fr;
+  const xMax = Math.max(K * 0.02, p * 1.04);
+  let rHi = 1.2, lo = st.lo, hi = st.hi;
   const k0 = Math.max(1, Math.ceil(n * 0.004));
-  if (n >= k0) for (const h of st.hist) rHi = Math.max(rHi, h[n] / (n * STAKE));
-  // 縦軸には、これまでの山と谷（advance で記録した最小・最大）が全部入るようにする
+  for (const h of st.hist) {
+    const v = headAt(h, n, fr) - p * STAKE;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+    if (n >= k0 && p > 0) rHi = Math.max(rHi, headAt(h, n, fr) / (p * STAKE));
+  }
+  // 縦軸には、これまでの山と谷（commit で記録した最小・最大と、線の先端）が全部入るようにする
   const worst = -(1 - Math.min(...st.models.map((m) => m.rate))) * xMax * STAKE;
-  const yMin = Math.min(st.lo, worst) * 1.08, yMax = Math.max(st.hi * 1.1, -yMin * 0.12, STAKE * 10);
+  const yMin = Math.min(lo, worst) * 1.08, yMax = Math.max(hi * 1.1, -yMin * 0.12, STAKE * 10);
   return { xMax, yMin, yMax, rTop: Math.min(4, Math.max(1.2, rHi * 1.1)) };
 }
 
@@ -353,9 +435,11 @@ function draw() {
   fitCanvas(el.net); fitCanvas(el.rate);
   const emph = new Set([st.leader, st.placed ? st.placed.pick : st.pick].filter((g) => g != null && g >= 0));
   const labels = [...emph].map((g) => [g, GAMBLES[g].short]);
-  const S = { n: st.n, hist: st.hist, stake: STAKE, colors: GAMBLES.map((g) => COLORS[g.id]), rates: st.models.map((m) => m.rate), view: V, hover: st.hover, emph, labels };
-  drawNet(el.net, S);
+  const S = { n: st.n, frac: frac(), hist: st.hist, stake: STAKE, colors: GAMBLES.map((g) => COLORS[g.id]), rates: st.models.map((m) => m.rate), view: V, hover: st.hover, emph, labels };
+  st.map = drawNet(el.net, S);
   drawRate(el.rate, S);
+  // 当たりのキラキラは、その回の点（線の先端が向かう先）に出す
+  for (const e of st.spawn.splice(0)) fxLayer.burst(e.g, Math.min(e.k, st.sim), COLORS[GAMBLES[e.g].id], e.level, e.label, e.sub || '');
   updateBoard();
   updateTip();
 }
@@ -453,11 +537,14 @@ function loop() {
     if (!st.visible) { st.last = now; st.raf = requestAnimationFrame(tick); return; }
     const dt = Math.min(0.1, (now - st.last) / 1000);
     st.last = now;
-    const sps = (st.len.steps / DURATION[st.len.id]) * st.speed;
-    st.carry += dt * sps;
-    const k = Math.floor(st.carry);
-    st.carry -= k;
-    if (k > 0) advance(Math.min(k, 4000));
+    const K = st.len.steps;
+    const sps = (K / DURATION[st.len.id]) * st.speed;
+    st.dp = Math.min(K, st.dp + Math.min(dt * sps, 4000));
+    const i = Math.min(K, Math.floor(st.dp + 1e-9));
+    simulate(Math.min(K, i + 1));
+    fireFx(Math.min(K, i + 1), false);
+    commit(i);
+    if (st.n >= K) { finish(); return; }
     draw();
     if (st.phase === 'running') st.raf = requestAnimationFrame(tick);
   };
@@ -472,7 +559,12 @@ el.start.addEventListener('click', () => {
 });
 el.skip.addEventListener('click', () => {
   log('race.skip', { from: st.n });
-  advance(st.len.steps);
+  const K = st.len.steps;
+  st.dp = K;
+  simulate(K);
+  fireFx(K, true);
+  commit(K);
+  finish();
 });
 el.lenBtns.forEach((b) => b.addEventListener('click', () => {
   const L = LENGTHS.find((l) => l.id === b.dataset.len);
@@ -480,8 +572,9 @@ el.lenBtns.forEach((b) => b.addEventListener('click', () => {
   st.len = L;
   el.lenBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   log('len.change', { len: L.id, ready: !!st.odds[L.id] });
-  st.hist = null; st.lo = st.hi = 0;
+  st.hist = null; st.lo = st.hi = 0; st.map = null;
   placeRows(null);
+  fxLayer.clear();
   rows.forEach((r) => { r.tr.classList.remove('is-win', 'is-lead'); r.rank.textContent = '—'; r.net.textContent = '0 円'; r.rate.textContent = '—'; r.fill.style.inlineSize = '0'; r.best.textContent = '—'; });
   el.steps.textContent = `0 / ${L.steps.toLocaleString('ja-JP')} 回`; el.progress.value = 0; el.invest.textContent = '0 円';
   showOdds();
@@ -510,6 +603,18 @@ el.reset.addEventListener('click', () => {
   save();
   log('points.reset', { points: st.points });
   updateBetLine();
+});
+
+/* ---------------- 音 ---------------- */
+try { sound.setSound(localStorage.getItem(SOUND_STORE) !== 'off'); } catch { /* 既定は入 */ }
+el.sound.setAttribute('aria-pressed', String(sound.soundOn()));
+el.sound.addEventListener('click', () => {
+  const on = !sound.soundOn();
+  sound.setSound(on);
+  if (on) sound.unlock();
+  el.sound.setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem(SOUND_STORE, on ? 'on' : 'off'); } catch { /* 無視 */ }
+  log('sound', { on });
 });
 
 /* ---------------- ページいっぱい・全画面 ---------------- */
@@ -552,4 +657,4 @@ showOdds();
 setPhase('loading');
 draw();
 log('init', { logFile, trials: TRIALS, len: st.len.id, seed: params.get('seed') || null, points: st.points, w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 120) });
-if (params.has('debug')) window.__kaishu = { st, advance, start, finish };
+if (params.has('debug')) window.__kaishu = { st, start, finish, fx: () => fxLayer.count(), audio: () => sound.state() };

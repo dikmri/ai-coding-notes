@@ -1,14 +1,14 @@
 // reports/kaishu/ のレポートと回収率レースを、画面なし・音なしの Chrome で通しで確かめる台本。
 // 使い方: node reports/kaishu/tools/check.mjs [--port 8800] [--base <URL>] [--shots]
 //   先に node tools/serve.mjs 8800 でページを出しておく。--base で公開版も確かめられる。--shots で build/kaishu/shots/ に写真を残す。
-// 確かめること: オッズが Node で計算した値と同じか / レース中に数字とグラフが動くか / 予想とポイントの計算 /
+// 確かめること: オッズが Node で計算した値と同じか / レース中に数字とグラフが動くか / 予想とポイントの計算 / 線の先端の補間とキラキラと音のボタン /
 //   同じ種なら Node でたどり直した結果と同じか / 最後まで・長さの切り替え / 十字線 / 狭い画面とページいっぱいでスクロールが出ないか
 import fs from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from '../../../tools/lib/cdp.mjs';
 import { buildModels, GAMBLES, LENGTHS, STAKE } from '../js/gambles.mjs';
-import { makeRng, simulateTotals, winProbs, oddsFromWins, stepSampler, settleBet } from '../js/core.mjs';
+import { makeRng, simulateTotals, winProbs, oddsFromWins, stepSampler, settleBet, tailThreshold, classifyHit } from '../js/core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
@@ -152,6 +152,66 @@ try {
     return { ranks: vis.map((v) => v.rank), names: vis.map((v) => v.name), byPaid, moved: tr.filter((t) => t.style.transform).length };
   })()`);
   ok('順位表の行が、上から 1 位・2 位…の順に並ぶ', JSON.stringify(order.ranks) === '[1,2,3,4,5,6,7,8]' && JSON.stringify(order.names) === JSON.stringify(order.byPaid), `${order.names.join(' ')}（動いた行 ${order.moved}）`);
+
+  // ---------------- 滑らかさ・キラキラ・音
+  // 一気に首位へ（mega）が早い回で起きる種を、Node で同じレースをたどり直して探す
+  const findMega = (L, maxStep) => {
+    for (let seed = 1; seed < 4000; seed++) {
+      const rng = makeRng(seed), S = models.map((m) => stepSampler(m)), paid = new Float64Array(models.length);
+      let rank = models.map((_, g) => g + 1);
+      for (let k = 0; k < maxStep; k++) {
+        const x = [], mx = [];
+        for (let g = 0; g < models.length; g++) { const v = S[g].sample(rng); paid[g] += v; x.push(v - (models[g].fixed || 0)); mx.push(S[g].lastMax); }
+        const order = [...paid.keys()].sort((a, b) => paid[b] - paid[a]), after = [];
+        order.forEach((g, i) => { after[g] = i + 1; });
+        for (let g = 0; g < models.length; g++) {
+          const big = tailThreshold(models[g].pmf, models[g].unitsPerStep, 1 / 1500);
+          if (classifyHit({ x: x[g], unitMax: mx[g], stake: STAKE, big, rankBefore: rank[g], rankAfter: after[g] }) === 'mega') return { seed, step: k + 1, g };
+        }
+        rank = after;
+      }
+    }
+    return null;
+  };
+  const mega = findMega(LENGTHS[0], 40);
+  ok('Node で、30 万円の 40 回目までに「一気に首位へ」が起きる種が見つかる', !!mega, mega ? `種 ${mega.seed}、${mega.step} 回目、${GAMBLES[mega.g].name}` : '');
+  await page.navigate(`${base}?debug=1&len=s&seed=${mega ? mega.seed : 1}`);
+  await waitPhase('ready', 30000);
+  // 音の仕組みは人の操作でしか動かないので、ここは本物のマウスで押す（Chrome は音なしで開いている）
+  const sb = await page.evaluate(`(() => { const r = document.getElementById('kr-start'); r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+  await page.click(sb[0], sb[1]);
+  // 30 万円は 1 秒に 5 回。50 ミリ秒ごとに表示の位置を測り、回の数より細かく進んでいるか
+  const samples = [];
+  for (let i = 0; i < 20; i++) { samples.push(await page.evaluate(`[window.__kaishu.st.dp, window.__kaishu.st.n]`)); await sleep(50); }
+  const dps = new Set(samples.map(([d]) => d.toFixed(3))), ns = new Set(samples.map(([, n]) => n));
+  const between = samples.filter(([d, n]) => d - n > 0.05 && d - n < 0.95).length;
+  ok('30 万円: 線の先端が回と回の間を細かく進む（滑らか）', dps.size >= 12 && between >= 10, `表示の位置 ${dps.size} 通り、回の数 ${ns.size} 通り、回の途中 ${between} / 20`);
+  let sawFx = 0, sawMega = false;
+  for (let t = 0; t < 120 && (await ds('phase')) === 'running'; t++) {
+    const r = await page.evaluate(`({ fx: window.__kaishu.fx(), mega: document.querySelector('.kr-fig-net').classList.contains('is-mega') })`);
+    sawFx = Math.max(sawFx, r.fx);
+    if (r.mega && !sawMega) { sawMega = true; await sleep(250); await shot('07-mega'); }
+    await sleep(100);
+  }
+  ok('当たると、線の先にキラキラの粒が出る', sawFx > 0, `粒などの数の最大 ${sawFx}`);
+  ok('3 位以下から大当たりで首位に上がると、グラフの枠が光る', sawMega);
+  await waitPhase('done', 40000);
+  const au = await page.evaluate('window.__kaishu.audio()');
+  ok('音: 音の仕組みが動き、キン・キュイーン・一気に首位・終わりの音を鳴らす処理が通る', au.ctx === 'running' && au.kin > 0 && au.mega >= 1 && au.finish === 1, JSON.stringify(au));
+  if (!args.includes('--base')) {
+    await sleep(800);
+    const lines = fs.readFileSync(join(ROOT, 'logs', 'app.log'), 'utf8').split('\n').slice(-300);
+    ok('記録に fx.mega（一気に首位へ）が残る', mega && lines.some((l) => l.includes(' kaishu.fx.mega ') && l.includes(`"step":${mega.step}`)));
+  }
+  // 音のボタン
+  const so1 = await page.evaluate(`document.getElementById('kr-sound').getAttribute('aria-pressed')`);
+  await click('#kr-sound');
+  const so2 = await page.evaluate(`document.getElementById('kr-sound').getAttribute('aria-pressed')`);
+  await page.navigate(`${base}?debug=1&len=s`);
+  await waitPhase('ready', 30000);
+  const so3 = await page.evaluate(`document.getElementById('kr-sound').getAttribute('aria-pressed')`);
+  ok('音のボタンで切れ、読み直しても切れたまま', so1 === 'true' && so2 === 'false' && so3 === 'false', `${so1} → ${so2} → 読み直し ${so3}`);
+  await click('#kr-sound');
 
   // ---------------- 画面の大きさ
   for (const [w, h, mobile, name] of [[1920, 1080, false, 'fhd'], [1280, 800, false, 'pc'], [1024, 768, false, 'small'], [390, 844, true, 'phone']]) {

@@ -73,6 +73,16 @@
 .kr-fig figcaption b { color: var(--k-text); font-size: 12px; }
 .kr-cv { position: relative; min-block-size: 0; }
 .kr-cv canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; cursor: crosshair; touch-action: pan-y; }
+/* 当たりのキラキラの層（マウスの操作は下のグラフへ通す） */
+.kr-cv canvas.kr-fx { pointer-events: none; z-index: 2; }
+/* 一気に首位へ: グラフの枠を金色に光らせて消す（1.5 秒に 1 回まで。動きを減らす設定では出さない） */
+@media (prefers-reduced-motion: no-preference) {
+  .kr-fig-net.is-mega { animation: kr-mega 1.3s ease-out; }
+}
+@keyframes kr-mega {
+  0% { box-shadow: inset 0 0 0 2px #ffd24a, inset 0 0 60px rgb(255 210 74 / 0.35); }
+  100% { box-shadow: inset 0 0 0 2px rgb(255 210 74 / 0), inset 0 0 60px rgb(255 210 74 / 0); }
+}
 
 /* グラフの読み取り（十字線の値） */
 .kr-tip {

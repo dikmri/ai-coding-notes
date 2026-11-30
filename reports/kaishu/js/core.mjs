@@ -330,3 +330,24 @@ export function tailThreshold(pmf, unitsPerStep, tail) {
   }
   return values[0];
 }
+
+/* ---------------- 当たりの光と音 ---------------- */
+
+// 当たりの段階。x は 1 回の払い戻し（決まって戻る額を除く）、unitMax はその回で一番大きい 1 単位の払い戻し、big は知らせの基準。
+// 'mega': 大きな当たりで、3 位以下から一気に首位へ / 'big': 大きな当たり / 'small': 1 回で賭け金の 2 倍以上 / null: それ以外
+export function classifyHit({ x, unitMax, stake, big, rankBefore, rankAfter }) {
+  if (unitMax >= big) return rankAfter === 1 && rankBefore >= 3 ? 'mega' : 'big';
+  if (x >= 2 * stake) return 'small';
+  return null;
+}
+
+// 1 秒（1,000 ミリ秒）に perSec 回までしか通さない。音と光が鳴りっぱなしにならないようにする
+export function makeLimiter(perSec) {
+  const times = [];
+  return (now) => {
+    while (times.length && now - times[0] >= 1000) times.shift();
+    if (times.length >= perSec) return false;
+    times.push(now);
+    return true;
+  };
+}

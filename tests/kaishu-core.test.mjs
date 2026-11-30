@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   makeRng, makePmf, pmfMean, pmfVar, buildAlias, aliasSample, binomial,
   lotteryPmf, totoBigPmf, racePmf, pachinkoSpinPmf, slotGamePmf, unitsForRate,
-  stepSampler, simulateTotals, tailThreshold,
+  stepSampler, simulateTotals, tailThreshold, classifyHit, makeLimiter,
 } from '../reports/kaishu/js/core.mjs';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} ${a} と ${b} の差が ${tol} を超える`);
@@ -130,6 +130,28 @@ test('大きな当たりの基準: 1 回あたり tail の割合でしか出な�
   assert.equal(tailThreshold(pmf, 10, 0.05), 10000);
   // 一番上でも tail より出やすいときは、一番上の値
   assert.equal(tailThreshold(makePmf([0, 5], [0.5, 0.5]), 1, 0.01), 5);
+});
+
+test('当たりの段階: 1 回 6,000 円以上で小、知らせの基準以上で大、3 位以下から一気に首位なら特大', () => {
+  const base = { stake: 3000, big: 300000 };
+  assert.equal(classifyHit({ ...base, x: 5999, unitMax: 5999, rankBefore: 5, rankAfter: 5 }), null);
+  assert.equal(classifyHit({ ...base, x: 6000, unitMax: 6000, rankBefore: 5, rankAfter: 4 }), 'small');
+  assert.equal(classifyHit({ ...base, x: 300000, unitMax: 300000, rankBefore: 5, rankAfter: 2 }), 'big');
+  assert.equal(classifyHit({ ...base, x: 300000, unitMax: 300000, rankBefore: 3, rankAfter: 1 }), 'mega');
+  // 2 位から 1 位は「一気に」ではない
+  assert.equal(classifyHit({ ...base, x: 900000, unitMax: 900000, rankBefore: 2, rankAfter: 1 }), 'big');
+  // 首位のまま大当たり
+  assert.equal(classifyHit({ ...base, x: 900000, unitMax: 900000, rankBefore: 1, rankAfter: 1 }), 'big');
+  // 小さな当たりでは、首位に上がっても特大にしない
+  assert.equal(classifyHit({ ...base, x: 9000, unitMax: 9000, rankBefore: 4, rankAfter: 1 }), 'small');
+});
+
+test('回数の上限: 1 秒にこの回数までしか通さない（音と光が鳴りっぱなしにならないように）', () => {
+  const allow = makeLimiter(3);
+  assert.deepEqual([0, 100, 200, 300, 400].map((t) => allow(t)), [true, true, true, false, false]);
+  assert.equal(allow(1001), true, '最初の 1 回から 1 秒たてば、また通す');
+  assert.equal(allow(1050), false);
+  assert.equal(allow(1250), true);
 });
 
 test('1 回ごとに決まって戻る額（宝くじ 10 枚の 7 等 300 円）: 1 回ずつでも速いモンテカルロでも必ず足される', () => {
