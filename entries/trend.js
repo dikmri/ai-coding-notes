@@ -31170,3 +31170,1171 @@ dekiru.add({
     if (THUMB) startAuto();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261201-symbolic-grid-rules', c: 'trend', lv: 3, date: '2026-12-01',
+  t: 'お手本の盤 3 組から、マス目の変え方の規則を短いプログラムとして探し出す（ニューラルネットを使わない ARC の解き方）',
+  y: 'おてほんの ばん みくみから ますめの かえかたの きそくを みじかい ぷろぐらむとして さがしだす にゅーらるねっとを つかわない あーくの ときかた',
+  tags: ['AlexNot', 'ARC-AGI', '記号による AI', '最小記述長（MDL）', '進化的な探索', 'Canvas'],
+  d: 'Nicky Case さんと Nora Danger さんの論文「Understanding is Compression, Problem-Solving is Search, Intuition is Pattern-Matching」（AlexNot）が、2026-11-30 の Hacker News で上位に入った（取得時 175 点・26 件のコメント）。'
+    + 'ARC-AGI は、2〜6 組のお手本の盤（前と後）から変え方の規則を見つけ、新しい盤に当てる問題集。'
+    + 'AlexNot はニューラルネットを使わず、規則を短いプログラムとして探す。論文によると、ARC-AGI-2 の公開の評価用の問題で 13.33% を解き、1 問あたり CPU で約 30 秒かかる。'
+    + '論文は 3 つの考え方を挙げている。「理解は圧縮」（お手本を短く説明できるプログラムほど良い）、「問題を解くのは探索」（案を作っては選ぶことを繰り返す）、「直感はパターンの照合」（違いを見て案を出す小さな係をたくさん持つ）。\n\n'
+    + 'この見本は、この 3 つをブラウザの中で小さく作ったもの。'
+    + '盤を形（同じ色で上下左右につながったマス）に分け、形ごとに色・大きさ・穴の数・幅・高さ・一番大きいか・一番小さいかを調べる。'
+    + 'プログラムは「形(穴=1).塗る(青)」のような行を最大 4 行並べたもので、行の種類は 塗る・消す・落とす・ずらす・切り出す と、盤全体を回す・裏返す・鏡写しをつなぐ。'
+    + '「解く」を押すと、何もしないプログラムから始める。提案係（色ぬり係・消し係・落とし係・動かし係・切り出し係・盤の係・手直し係）が、今の案の予想と正しい盤の違いを見て、足す行や直し方を出す。'
+    + '出た案は全部お手本に当てて採点し、良い案を親にして次の回へ進む。良い案が 2 回続けて見つからなければ止める。\n\n'
+    + '問題は 10 問で、規則と盤はこの見本のために作ったもの（ARC の問題ではない）。'
+    + '解く側は隠した規則を見ず、お手本の前と後の盤だけを使う。テストの後の盤も見ない。'
+    + '「同じ規則で別の盤」を押すと、乱数で盤を作り直して解き直す。'
+    + '手元の node で、答えが 1 つに決まる 8 問をそれぞれ乱数の種 300 通りで作り直して試すと、2400 回のうち 2395 回で 1 位の答えが正解だった。'
+    + '外れた 5 回のうち 3 回は、お手本の盤がたまたま別の短い規則（「一番大きい形を右へ」など）でも説明できた回で、正解は 2 位か 3 位に残った。残りの 2 回は「分からない」になった。'
+    + '9 問目は、お手本だけでは規則が 1 つに決まらない問題で、「一番大きい形を消す」と「赤い形を消す」などの答えを、短さに応じた確率で並べる。'
+    + '10 問目は、プログラムの言葉に無い規則（点を線で結ぶ）なので、どの案もお手本を再現できず、「分からない」が 100% になる。'
+    + '手元の Chrome では、1 問を探す計算は 15 ms 以内で終わった（画面では様子を見せるために、1 回ごとに 0.5 秒待つ）。\n\n'
+    + '再現できていない所: 論文の AlexNot は Python で書かれた数十の提案係と大きなプログラムの言葉（DSL）を持ち、形の分け方（背景の色、斜めのつながり）も総当たりで選ぶ。'
+    + 'この見本の形の分け方は「一番多い色が背景、上下左右でつながった同じ色が 1 つの形」の 1 通りだけで、行の種類も 10 個ほどしかない。'
+    + '論文が使う「形の違い」で測る誤り、島の間の移住の細かい決まり、Dirichlet 過程をまねた「知らないことを知る」見積もり、微分方程式を見つける AlexNot-ODE は作っていない。'
+    + '「分からない」の確率は、お手本を再現できない案の重みで代わりに出している。ARC-AGI の本物の問題では試していない。',
+  p: '採点は最小記述長（MDL）の考え方で、合計のビットが小さい案ほど良いとする。合計は「誤り」と「複雑さ」と「手間」の和。'
+    + '誤りは、予想を正しい盤に直すのに要る情報で、間違えた 1 マスごとに場所（log2 マス数）と色（log2 9）のビットを足す。'
+    + '複雑さは、行の種類・引数・条件を書くのに要るビットに、使った考え（塗る・穴 など）の種類ごとに 2 ビットを足したもの。同じ考えを使い回すほど安くなる。'
+    + '手間は、形を 1 回変えるごとに 0.25 ビット。全部の形をいったん塗ってから塗り直すような、回り道の案を避けるために入れた。\n\n'
+    + '提案係が「どの形に当てるか」を決めるときは、変える形（pos）を全部選び、変えない形（neg）を 1 つも選ばない条件を、性質 1 つと 2 つの組で総当たりする（論文の因果の探索を小さくしたもの）。'
+    + 'pos の一部だけを選ぶ条件も少し出し、手直し係は隣の行との入れ替えも試す。\n\n'
+    + '「点を消してから、残りが下へ落ちる」のように行の順番が大事な規則は、後ろに行を足すだけでは見つけにくい。先に落とすと、点が形の下敷きになって、後から点だけを消しても合わないため。'
+    + 'そこで消し係は、正しい盤のどこにも同じ色・同じ形が無い形を最初の盤で探し、プログラムの先頭で消す案も出す。'
+    + 'これを足す前は、この問題を種 100 通りのうち 74 回しか解けなかった（足した後は 100 回）。\n\n'
+    + '親には、全体で一番良い案のほかに、お手本ごとに一番良い案と、一番間違いが少ない案も選ぶ（論文の島ごとに育てる進化的な探索）。'
+    + '最後に、残った案を 2^(−ビット) の重みで足し、テストの盤に当てた答えごとにまとめて確率にする。1 つの答えだけでなく、ほかの説明の重みも残る。\n\n'
+    + '盤は canvas に 1 マス 16 px で描き、CSS の image-rendering: pixelated で拡大する。表示の大きさは CSS の変数 --cell とマスの数で決める。',
+  refs: [
+    { title: 'Nicky Case・Nora Danger「Understanding is Compression, Problem-Solving is Search, Intuition is Pattern-Matching」（AlexNot の論文、PDF）', url: 'https://ncase.me/alexnot-paper/AlexNot2026.pdf' },
+    { title: 'AlexNot の論文のページ', url: 'https://ncase.me/alexnot-paper/' },
+    { title: 'ncase/alexnot（論文のコードと、手元で動かす画面。CC0）', url: 'https://github.com/ncase/alexnot' },
+    { title: 'Hacker News「AlexNot is a pure-symbolic ARC-AGI-1/2 solver」', url: 'https://news.ycombinator.com/item?id=50699057' },
+  ],
+  html: `<div class="wrap">
+  <p class="lead">お手本の盤の組（前 → 後）だけを見て、変え方の規則を短いプログラムとして探す。ニューラルネットは使わず、違いを見て案を出す係と「短く説明できる案ほど良い」という採点だけで探す。</p>
+  <div class="bar ctl">
+    <label class="lab">問題 <select id="pick"></select></label>
+    <button type="button" id="solve">解く</button>
+    <button type="button" id="again">同じ規則で別の盤</button>
+  </div>
+  <div class="main">
+    <div id="pairs" class="pairs"></div>
+    <div class="side">
+      <p id="state" class="state" aria-live="polite"></p>
+      <div class="cbox">
+        <p class="ch">今の一番良い案（プログラム）</p>
+        <pre id="code" class="code"></pre>
+        <p id="bits" class="note"></p>
+      </div>
+      <table class="log">
+        <thead><tr><th>回</th><th>親</th><th>新しい案</th><th>一番良い案のビット</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+      <div id="post" class="post"></div>
+      <p id="rule" class="note rule"></p>
+      <p id="info" class="note"></p>
+    </div>
+  </div>
+</div>`,
+  css: `
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0b0f15; color: #d6dee8; font: 14px/1.6 system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    .wrap { --cell: clamp(7px, 2.3vw, 13px); padding: 12px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .lead { margin: 0; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .lab { display: inline-flex; gap: 6px; align-items: center; min-inline-size: 0; max-inline-size: 100%; }
+    select, button { font: inherit; padding: 5px 12px; border: 1px solid #4b5b70; border-radius: 4px; background: #1a2330; color: inherit; }
+    select { min-inline-size: 0; max-inline-size: 17em; }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { background: #243041; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+    .main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 14px; align-items: start; }
+    .pairs { display: grid; gap: 8px; min-inline-size: 0; }
+    .pair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; background: #111823; border-radius: 6px; }
+    .pair.test { outline: 1px solid #3a4a60; }
+    .tag { inline-size: 100%; font-size: 12.5px; color: #9fb0c2; }
+    figure { margin: 0; display: grid; gap: 2px; justify-items: start; }
+    figcaption { font-size: 11.5px; color: #9fb0c2; }
+    .pred.ok figcaption { color: #6fe3a0; }
+    canvas { display: block; inline-size: calc(var(--w, 10) * var(--cell)); block-size: auto; image-rendering: pixelated; }
+    .arr { color: #6b7d92; }
+    .side { display: grid; gap: 10px; align-content: start; min-inline-size: 0; }
+    .state { margin: 0; min-block-size: 4.8em; }
+    .cbox { display: grid; gap: 4px; }
+    .ch { margin: 0; font-size: 12.5px; color: #9fb0c2; }
+    .code { margin: 0; padding: 8px 10px; background: #0f1620; border: 1px solid #2a3443; border-radius: 4px;
+      font: 13px/1.5 ui-monospace, Consolas, monospace; color: #ffd479; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note { margin: 0; font-size: 12.5px; color: #9fb0c2; }
+    .note:empty { display: none; }
+    .rule { color: #d6dee8; }
+    .log { border-collapse: collapse; font-size: 12.5px; inline-size: 100%; max-inline-size: 24rem; }
+    .log th, .log td { border-block-end: 1px solid #263140; padding: 2px 8px; text-align: end; font-variant-numeric: tabular-nums; }
+    .log th { color: #9fb0c2; font-weight: 500; }
+    .log th:first-child, .log td:first-child { text-align: start; }
+    .post { display: grid; gap: 8px; }
+    .post:empty { display: none; }
+    .ph { margin: 0; font-size: 12.5px; color: #9fb0c2; }
+    .prow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+    .prow canvas { inline-size: calc(var(--w, 10) * 6px); }
+    .unk { display: grid; place-items: center; inline-size: 60px; block-size: 36px; border: 1px dashed #4b5b70; border-radius: 4px; color: #9fb0c2; }
+    .pt { font-variant-numeric: tabular-nums; }
+    .meter { block-size: 6px; background: #1f2a38; border-radius: 3px; margin-block: 2px 3px; }
+    .meter i { display: block; block-size: 100%; inline-size: calc(var(--p) * 1%); background: #6fe3a0; border-radius: 3px; }
+    .prow code { font: 12px/1.45 ui-monospace, Consolas, monospace; color: #c8d4e2; white-space: pre-wrap; overflow-wrap: anywhere; }
+    /* 一覧の小窓では、盤とプログラムだけを見せる */
+    .thumb .wrap { --cell: 4.6px; padding: 6px; }
+    .thumb .lead, .thumb .bar, .thumb .log, .thumb #info, .thumb #rule, .thumb .post, .thumb #bits,
+    .thumb figcaption, .thumb .tag, .thumb .ch, .thumb .test .a2, .thumb .test .truth { display: none !important; }
+    .thumb .main { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+    .thumb .pairs { gap: 3px; }
+    .thumb .pair { padding: 3px 4px; gap: 3px 4px; flex-wrap: nowrap; }
+    .thumb .side { gap: 6px; }
+    .thumb .state { font-size: 11.5px; min-block-size: 0; }
+    .thumb .code { font-size: 11px; padding: 4px 6px; }
+  `,
+  core() {
+    // ---- 盤は { h, w, a }。a は h*w 個の色の番号（0〜9）----
+    const SY_COLOR_NAMES = ['黒', '青', '赤', '緑', '黄', '灰', '桃', '橙', '水', '茶'];
+    // 形に付ける性質。プログラムはこの性質で形を選ぶ
+    const SY_PROPS = ['color', 'area', 'holes', 'width', 'height', 'largest', 'smallest'];
+    const SY_PROP_NAMES = { color: '色', area: '大きさ', holes: '穴', width: '幅', height: '高さ' };
+    const SY_BOOL = { largest: 1, smallest: 1 };
+    // 値を書くのに要るビット数（選べる値の数の log2 のつもりで決めた）
+    const SY_VAL_BITS = { color: Math.log2(10), area: 4, holes: 2, width: 3, height: 3, largest: 1, smallest: 1 };
+    const SY_OPS = ['flipH', 'flipV', 'rot90', 'rot180', 'trans', 'mirR', 'mirD'];
+    const SY_OP_NAMES = { flipH: '左右に裏返す', flipV: '上下に裏返す', rot90: '右へ 90 度回す', rot180: '180 度回す', trans: '斜めに折り返す', mirR: '右に鏡写しをつなぐ', mirD: '下に鏡写しをつなぐ' };
+    const SY_DIRS = [[0, 1, '下'], [0, -1, '上'], [-1, 0, '左'], [1, 0, '右']];
+    const SY_KINDS = 6;        // 行の種類（塗る・消す・落とす・動かす・切り出す・盤）
+    const SY_MAX_LINES = 4;    // プログラムの行の上限
+    const SY_MAX_ROUNDS = 12;  // 探す回数の上限
+    const SY_ACT_BITS = 0.25;  // 形を 1 回変えるごとの手間のビット
+
+    function syRng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function syMake(h, w, fill) { return { h, w, a: new Array(h * w).fill(fill || 0) }; }
+    function syCopy(g) { return { h: g.h, w: g.w, a: g.a.slice() }; }
+    function syKey(g) { return g.h + 'x' + g.w + ':' + g.a.join(''); }
+    function syFrom(rows) {
+      // '0012' のような文字列の配列から盤を作る（テストと手書きの問題用）
+      const h = rows.length, w = rows[0].length, g = syMake(h, w, 0);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g.a[y * w + x] = +rows[y][x];
+      return g;
+    }
+    // 背景の色は、盤で一番多い色（同じ数なら番号の小さい色）
+    function syBg(g) {
+      const n = new Array(10).fill(0);
+      for (const c of g.a) n[c]++;
+      let b = 0;
+      for (let c = 1; c < 10; c++) if (n[c] > n[b]) b = c;
+      return b;
+    }
+
+    // 形の中の穴の数: 形の外枠の中で、形でないマスが外枠の縁とつながらずに固まっている所の数
+    function syHoles(s, w) {
+      const bw = s.x1 - s.x0 + 1, bh = s.y1 - s.y0 + 1, m = new Uint8Array(bw * bh);
+      for (const j of s.cells) {
+        const y = (j / w) | 0, x = j - y * w;
+        m[(y - s.y0) * bw + (x - s.x0)] = 1;
+      }
+      const fill = (k) => {
+        const st = [k];
+        m[k] = 2;
+        while (st.length) {
+          const q = st.pop(), y = (q / bw) | 0, x = q - y * bw;
+          if (x > 0 && m[q - 1] === 0) { m[q - 1] = 2; st.push(q - 1); }
+          if (x < bw - 1 && m[q + 1] === 0) { m[q + 1] = 2; st.push(q + 1); }
+          if (y > 0 && m[q - bw] === 0) { m[q - bw] = 2; st.push(q - bw); }
+          if (y < bh - 1 && m[q + bw] === 0) { m[q + bw] = 2; st.push(q + bw); }
+        }
+      };
+      for (let x = 0; x < bw; x++) {
+        if (m[x] === 0) fill(x);
+        const b = (bh - 1) * bw + x;
+        if (m[b] === 0) fill(b);
+      }
+      for (let y = 0; y < bh; y++) {
+        const l = y * bw, r = l + bw - 1;
+        if (m[l] === 0) fill(l);
+        if (m[r] === 0) fill(r);
+      }
+      let n = 0;
+      for (let k = 0; k < m.length; k++) if (m[k] === 0) { n++; fill(k); }
+      return n;
+    }
+
+    // 盤を形に分ける: 背景でない同じ色のマスが上下左右でつながった固まりを 1 つの形とする
+    function syShapes(g, bg) {
+      const { h, w, a } = g, seen = new Uint8Array(h * w), out = [];
+      for (let i = 0; i < h * w; i++) {
+        if (seen[i] || a[i] === bg) continue;
+        const col = a[i], cells = [], st = [i];
+        seen[i] = 1;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        while (st.length) {
+          const j = st.pop(), y = (j / w) | 0, x = j - y * w;
+          cells.push(j);
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+          if (x > 0 && !seen[j - 1] && a[j - 1] === col) { seen[j - 1] = 1; st.push(j - 1); }
+          if (x < w - 1 && !seen[j + 1] && a[j + 1] === col) { seen[j + 1] = 1; st.push(j + 1); }
+          if (y > 0 && !seen[j - w] && a[j - w] === col) { seen[j - w] = 1; st.push(j - w); }
+          if (y < h - 1 && !seen[j + w] && a[j + w] === col) { seen[j + w] = 1; st.push(j + w); }
+        }
+        cells.sort((p, q) => p - q);
+        out.push({ color: col, cells, x0, y0, x1, y1, area: cells.length, width: x1 - x0 + 1, height: y1 - y0 + 1 });
+      }
+      let mx = 0, mn = Infinity;
+      for (const s of out) {
+        s.holes = syHoles(s, w);
+        if (s.area > mx) mx = s.area;
+        if (s.area < mn) mn = s.area;
+      }
+      for (const s of out) { s.largest = s.area === mx; s.smallest = s.area === mn; }
+      return out;
+    }
+
+    // 選び方（条件の配列。空ならすべての形）に形が合うか
+    function syMatch(s, sel) {
+      for (const c of sel) {
+        const ok = s[c.p] === c.v;
+        if (c.not ? ok : !ok) return false;
+      }
+      return true;
+    }
+
+    // 盤全体の操作
+    function syGridOp(g, op) {
+      const { h, w, a } = g;
+      if (op === 'rot90' || op === 'trans') {
+        const o = syMake(w, h, 0);
+        for (let y = 0; y < w; y++) for (let x = 0; x < h; x++) {
+          o.a[y * h + x] = op === 'rot90' ? a[(h - 1 - x) * w + y] : a[x * w + y];
+        }
+        return o;
+      }
+      if (op === 'mirR' || op === 'mirD') {
+        const o = op === 'mirR' ? syMake(h, w * 2, 0) : syMake(h * 2, w, 0);
+        for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
+          const sx = x < w ? x : 2 * w - 1 - x, sy = y < h ? y : 2 * h - 1 - y;
+          o.a[y * o.w + x] = a[sy * w + sx];
+        }
+        return o;
+      }
+      const o = syMake(h, w, 0);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const sx = op === 'flipH' || op === 'rot180' ? w - 1 - x : x;
+        const sy = op === 'flipV' || op === 'rot180' ? h - 1 - y : y;
+        o.a[y * w + x] = a[sy * w + sx];
+      }
+      return o;
+    }
+
+    // 1 つの形を、方向 d へ何マス進められるか（自分のマスは空いているものとして数える）
+    function syFreeSteps(g, s, d, bg) {
+      const [dx, dy] = SY_DIRS[d], own = new Set(s.cells);
+      for (let k = 1; ; k++) {
+        for (const j of s.cells) {
+          const y = ((j / g.w) | 0) + dy * k, x = j % g.w + dx * k;
+          if (x < 0 || y < 0 || x >= g.w || y >= g.h) return k - 1;
+          const q = y * g.w + x;
+          if (!own.has(q) && g.a[q] !== bg) return k - 1;
+        }
+      }
+    }
+    // 選んだ形を、ほかの形か盤の端に当たるまで方向 d へ落とす。進む先に近い形から順に動かす
+    function syFall(g, sel, d, bg) {
+      const lead = [(s) => -s.y1, (s) => s.y0, (s) => s.x0, (s) => -s.x1][d];
+      const order = sel.slice().sort((p, q) => lead(p) - lead(q));
+      const [dx, dy] = SY_DIRS[d];
+      let moved = 0;
+      for (const s of order) {
+        const k = syFreeSteps(g, s, d, bg);
+        if (!k) continue;
+        moved++;
+        for (const j of s.cells) g.a[j] = bg;
+        for (const j of s.cells) g.a[j + (dy * g.w + dx) * k] = s.color;
+      }
+      return moved;
+    }
+
+    // プログラムを 1 つの盤に当てる。acts は形を変えた回数（手間）
+    function syRun(prog, input) {
+      const bg = syBg(input);
+      let g = syCopy(input), acts = 0;
+      for (const ln of prog) {
+        if (ln.k === 'grid') { g = syGridOp(g, ln.op); acts++; continue; }
+        const sel = syShapes(g, bg).filter((s) => syMatch(s, ln.sel));
+        if (!sel.length) continue;
+        if (ln.k === 'paint') {
+          for (const s of sel) if (s.color !== ln.c) { acts++; for (const j of s.cells) g.a[j] = ln.c; }
+        } else if (ln.k === 'del') {
+          acts += sel.length;
+          for (const s of sel) for (const j of s.cells) g.a[j] = bg;
+        } else if (ln.k === 'move') {
+          acts += sel.length;
+          for (const s of sel) for (const j of s.cells) g.a[j] = bg;
+          for (const s of sel) for (const j of s.cells) {
+            const y = ((j / g.w) | 0) + ln.dy, x = j % g.w + ln.dx;
+            if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.a[y * g.w + x] = s.color;
+          }
+        } else if (ln.k === 'fall') {
+          acts += syFall(g, sel, ln.d, bg);
+        } else if (ln.k === 'crop') {
+          let x0 = g.w, y0 = g.h, x1 = -1, y1 = -1;
+          for (const s of sel) { x0 = Math.min(x0, s.x0); y0 = Math.min(y0, s.y0); x1 = Math.max(x1, s.x1); y1 = Math.max(y1, s.y1); }
+          const o = syMake(y1 - y0 + 1, x1 - x0 + 1, 0);
+          for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) o.a[y * o.w + x] = g.a[(y + y0) * g.w + x + x0];
+          g = o;
+          acts++;
+        }
+      }
+      return { g, acts };
+    }
+
+    // 間違えたマスの数。大きさが違うときは、正しい盤のマスを全部間違えたとみなす
+    function syWrong(p, e) {
+      if (p.h !== e.h || p.w !== e.w) return e.h * e.w;
+      let n = 0;
+      for (let i = 0; i < e.a.length; i++) if (p.a[i] !== e.a[i]) n++;
+      return n;
+    }
+
+    // ---- 複雑さ（ビット）: 行と条件を書く長さ ＋ 使った考えの種類 ----
+    function sySelBits(sel) {
+      let b = Math.log2(3); // 条件の数（0〜2）
+      for (const c of sel) b += Math.log2(SY_PROPS.length) + SY_VAL_BITS[c.p] + (SY_BOOL[c.p] ? 0 : 1);
+      return b;
+    }
+    function syCost(prog) {
+      let bits = 0;
+      const concepts = new Set();
+      for (const ln of prog) {
+        bits += Math.log2(SY_KINDS);
+        concepts.add(ln.k === 'grid' ? ln.op : ln.k);
+        if (ln.k === 'grid') { bits += Math.log2(SY_OPS.length); continue; }
+        if (ln.k === 'paint') bits += Math.log2(10);
+        if (ln.k === 'fall') bits += 2;
+        if (ln.k === 'move') bits += 2 * Math.log2(11);
+        bits += sySelBits(ln.sel);
+        for (const c of ln.sel) concepts.add(c.p);
+      }
+      // 同じ考えを使い回すほど安い（考えの種類ごとに 2 ビット）
+      return bits + 2 * concepts.size;
+    }
+
+    // ---- 1 つの案（プログラム）を、お手本の全部で採点する ----
+    // 合計のビット = 誤り（直すのに要る情報）＋ 複雑さ ＋ 手間。小さいほど良い説明
+    function syEval(task, prog) {
+      let err = 0, acts = 0;
+      const wrong = [];
+      for (const d of task.train) {
+        const r = syRun(prog, d.i);
+        acts += r.acts;
+        const n = syWrong(r.g, d.o);
+        wrong.push(n);
+        // 間違えた 1 マスを直すには、場所（log2 マス数）と正しい色（log2 9）を書く
+        err += n * (Math.log2(d.o.h * d.o.w) + Math.log2(9));
+      }
+      const cx = syCost(prog), time = acts * SY_ACT_BITS;
+      return { prog, key: JSON.stringify(prog), wrong, err, cx, time, total: err + cx + time };
+    }
+
+    // ---- 「どの形に当てるか」を決める: pos を全部選び、neg を 1 つも選ばない条件を総当たりで探す ----
+    function sySeparate(pos, neg) {
+      if (!pos.length) return [];
+      const out = [];
+      if (!neg.length) out.push([]);
+      const shared = [];
+      for (const p of SY_PROPS) {
+        const v = pos[0][p];
+        if (pos.every((s) => s[p] === v)) shared.push({ p, v });
+      }
+      for (const c of shared) if (!neg.some((s) => s[c.p] === c.v)) out.push([c]);
+      // 「〜でない」: 選ばない形が全部同じ値で、選ぶ形はその値を持たない
+      if (neg.length) {
+        for (const p of SY_PROPS) {
+          if (SY_BOOL[p]) continue;
+          const v = neg[0][p];
+          if (neg.every((s) => s[p] === v) && !pos.some((s) => s[p] === v)) out.push([{ p, v, not: true }]);
+        }
+      }
+      // 2 つの条件の組（片方だけで足りる組は入れない）
+      for (let i = 0; i < shared.length; i++) for (let j = i + 1; j < shared.length; j++) {
+        const a = shared[i], b = shared[j];
+        if (!neg.some((s) => s[a.p] === a.v) || !neg.some((s) => s[b.p] === b.v)) continue;
+        if (!neg.some((s) => s[a.p] === a.v && s[b.p] === b.v)) out.push([a, b]);
+      }
+      out.sort((x, y) => sySelBits(x) - sySelBits(y));
+      const full = out.slice(0, 8);
+      // 一部だけ: pos の一部を選び neg を選ばない条件。ほかの行と組み合わせて残りを説明できることがある
+      const part = [];
+      for (const p of SY_PROPS) {
+        const vals = new Set(pos.map((s) => s[p]));
+        if (vals.size < 2) continue;
+        for (const v of vals) {
+          if (neg.some((s) => s[p] === v)) continue;
+          const n = pos.filter((s) => s[p] === v).length;
+          part.push({ sel: [{ p, v }], n });
+        }
+      }
+      part.sort((x, y) => y.n - x.n || sySelBits(x.sel) - sySelBits(y.sel));
+      return full.concat(part.slice(0, 4).map((x) => x.sel));
+    }
+
+    // 形 s（幅 w の盤の上）と同じ色・同じ形が、盤 E のどこかにあるか（ずらして重なる所を総当たり）
+    function syFound(s, w, E) {
+      const rel = s.cells.map((j) => [j % w - s.x0, ((j / w) | 0) - s.y0]);
+      for (let oy = 0; oy + s.height <= E.h; oy++) for (let ox = 0; ox + s.width <= E.w; ox++) {
+        if (rel.every(([x, y]) => E.a[(oy + y) * E.w + ox + x] === s.color)) return true;
+      }
+      return false;
+    }
+
+    // ---- 提案係: 今の案の予想と正しい盤の違いを見て、足す行を出す ----
+    function syPropose(task, parent) {
+      const out = [];
+      const add = (who, prog) => { out.push({ who, prog }); };
+      const base = parent.prog;
+      const demos = task.train.map((d) => {
+        const bg = syBg(d.i), P = syRun(base, d.i).g, E = d.o;
+        const same = P.h === E.h && P.w === E.w;
+        const shapes = syShapes(P, bg);
+        for (const s of shapes) {
+          if (!same) continue;
+          const ec = s.cells.map((j) => E.a[j]);
+          s.unchanged = ec.every((c) => c === s.color);
+          s.allBg = ec.every((c) => c === bg);
+          s.uni = ec.every((c) => c === ec[0]) ? ec[0] : -1;
+        }
+        return { bg, P, E, same, shapes };
+      });
+      const allSame = demos.every((d) => d.same);
+      const shapes = [].concat(...demos.map((d) => d.shapes));
+      const append = base.length < SY_MAX_LINES;
+
+      if (append && allSame) {
+        // 色ぬり係: 形のマスが全部 1 つの別の色になっている
+        const colors = new Set();
+        for (const d of demos) for (const s of d.shapes) if (s.uni >= 0 && s.uni !== d.bg && s.uni !== s.color) colors.add(s.uni);
+        for (const c of colors) {
+          const pos = shapes.filter((s) => s.uni === c && s.color !== c);
+          const neg = shapes.filter((s) => s.uni !== c && !(s.color === c && s.unchanged));
+          for (const sel of sySeparate(pos, neg)) add('色ぬり係', base.concat([{ k: 'paint', sel, c }]));
+        }
+        // 消し係: 形のマスが全部背景になっている
+        {
+          const pos = shapes.filter((s) => s.allBg), neg = shapes.filter((s) => !s.allBg);
+          for (const sel of sySeparate(pos, neg)) add('消し係', base.concat([{ k: 'del', sel }]));
+        }
+        // 消し係（先頭に入れる）: 最初の盤の形のうち、正しい盤のどこにも同じ色・同じ形が無いものを、プログラムの最初で消す
+        if (base.length) {
+          const pos = [], neg = [];
+          for (const d of task.train) {
+            for (const s of syShapes(d.i, syBg(d.i))) (syFound(s, d.i.w, d.o) ? neg : pos).push(s);
+          }
+          for (const sel of sySeparate(pos, neg)) add('消し係', [{ k: 'del', sel }].concat(base));
+        }
+        // 落とし係: 変わった形のうち、その方向へ動ける形
+        for (let d = 0; d < 4; d++) {
+          const pos = [], neg = [];
+          for (const dm of demos) for (const s of dm.shapes) {
+            if (!syFreeSteps(dm.P, s, d, dm.bg)) continue;
+            (s.unchanged ? neg : pos).push(s);
+          }
+          if (!pos.length) continue;
+          const sels = sySeparate(pos, neg);
+          if (!sels.some((x) => !x.length)) sels.push([]);
+          for (const sel of sels) add('落とし係', base.concat([{ k: 'fall', sel, d }]));
+        }
+        // 動かし係: 変わった形を同じだけずらすと、正しい盤のその色と重なる
+        {
+          const count = new Map();
+          const fits = new Map();
+          for (const dm of demos) for (const s of dm.shapes) {
+            if (s.unchanged) continue;
+            const ok = [];
+            for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+              if (!dx && !dy) continue;
+              let good = true;
+              for (const j of s.cells) {
+                const y = ((j / dm.P.w) | 0) + dy, x = j % dm.P.w + dx;
+                if (x < 0 || y < 0 || x >= dm.P.w || y >= dm.P.h || dm.E.a[y * dm.P.w + x] !== s.color) { good = false; break; }
+              }
+              if (good) ok.push(dx + ',' + dy);
+            }
+            fits.set(s, new Set(ok));
+            for (const k of ok) count.set(k, (count.get(k) || 0) + 1);
+          }
+          const best = [...count.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3);
+          for (const [k] of best) {
+            const [dx, dy] = k.split(',').map(Number);
+            const pos = shapes.filter((s) => fits.has(s) && fits.get(s).has(k));
+            const neg = shapes.filter((s) => s.unchanged);
+            for (const sel of sySeparate(pos, neg)) add('動かし係', base.concat([{ k: 'move', sel, dx, dy }]));
+          }
+        }
+      }
+      if (append && !allSame) {
+        // 切り出し係: 形の外枠を切り出すと、正しい盤と同じになる
+        const pos = [], neg = [];
+        let every = true;
+        for (const dm of demos) {
+          let found = false;
+          for (const s of dm.shapes) {
+            const o = syMake(s.height, s.width, 0);
+            for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) o.a[y * o.w + x] = dm.P.a[(y + s.y0) * dm.P.w + x + s.x0];
+            if (syWrong(o, dm.E) === 0) { pos.push(s); found = true; } else neg.push(s);
+          }
+          if (!found) every = false;
+        }
+        if (every) for (const sel of sySeparate(pos, neg)) add('切り出し係', base.concat([{ k: 'crop', sel }]));
+        // 盤の係: 盤全体を回す・裏返す・鏡写しをつなぐと、大きさが合う
+        for (const op of SY_OPS) {
+          if (demos.every((dm) => { const o = syGridOp(dm.P, op); return o.h === dm.E.h && o.w === dm.E.w; })) {
+            add('盤の係', base.concat([{ k: 'grid', op }]));
+          }
+        }
+      }
+      if (append && allSame) {
+        for (const op of ['flipH', 'flipV', 'rot180']) add('盤の係', base.concat([{ k: 'grid', op }]));
+        if (demos.every((dm) => dm.P.h === dm.P.w)) for (const op of ['rot90', 'trans']) add('盤の係', base.concat([{ k: 'grid', op }]));
+      }
+      // 手直し係: 1 行消す・隣の行と順番を入れ替える・条件を 1 つ外す・色を替える
+      base.forEach((ln, i) => {
+        add('手直し係', base.slice(0, i).concat(base.slice(i + 1)));
+        if (i + 1 < base.length) {
+          const sw = base.slice();
+          [sw[i], sw[i + 1]] = [sw[i + 1], sw[i]];
+          add('手直し係', sw);
+        }
+        if (ln.sel && ln.sel.length === 2) {
+          for (let k = 0; k < 2; k++) add('手直し係', base.map((l, m) => (m === i ? { ...l, sel: [l.sel[1 - k]] } : l)));
+        }
+        if (ln.k === 'paint') {
+          const used = new Set();
+          for (const d of task.train) for (const c of d.o.a) used.add(c);
+          for (const c of used) if (c !== ln.c) add('手直し係', base.map((l, m) => (m === i ? { ...l, c } : l)));
+        }
+      });
+      return out;
+    }
+
+    // 親にする案: 全体で一番良い案 ＋ お手本ごとに一番良い案 ＋ 一番間違いが少ない案（島ごとに育てる）
+    function syParents(st) {
+      const arr = [...st.pool.values()];
+      const pick = new Map();
+      const add = (f) => {
+        let b = null, bv = Infinity;
+        for (const e of arr) { const v = f(e); if (v < bv) { bv = v; b = e; } }
+        if (b) pick.set(b.key, b);
+      };
+      add((e) => e.total);
+      for (let i = 0; i < st.task.train.length; i++) add((e) => e.wrong[i] * 10 + e.cx);
+      add((e) => e.err + e.cx * 0.01);
+      return [...pick.values()];
+    }
+
+    function syStart(task) {
+      const st = { task, pool: new Map(), round: 0, best: null, stale: 0, done: false, log: [], evals: 0 };
+      const e0 = syEval(task, []);
+      e0.who = '最初';
+      e0.round = 0;
+      st.pool.set(e0.key, e0);
+      st.best = e0;
+      st.evals = 1;
+      return st;
+    }
+    // 1 回分: 親を選び、提案係が足した案を全部採点し、良い案を残す
+    function syStep(st) {
+      if (st.done) return st;
+      st.round++;
+      const parents = syParents(st);
+      const counts = {};
+      let made = 0;
+      for (const par of parents) {
+        for (const pr of syPropose(st.task, par)) {
+          counts[pr.who] = (counts[pr.who] || 0) + 1;
+          const key = JSON.stringify(pr.prog);
+          if (st.pool.has(key)) continue;
+          const e = syEval(st.task, pr.prog);
+          e.who = pr.who;
+          e.round = st.round;
+          st.pool.set(key, e);
+          made++;
+        }
+      }
+      st.evals += made;
+      const prev = st.best;
+      for (const e of st.pool.values()) if (e.total < st.best.total - 1e-9) st.best = e;
+      st.stale = st.best === prev ? st.stale + 1 : 0;
+      st.log.push({ round: st.round, parents: parents.length, made, counts, best: st.best });
+      if (st.stale >= 2 || st.round >= SY_MAX_ROUNDS || made === 0) st.done = true;
+      return st;
+    }
+    function sySolve(task) {
+      const st = syStart(task);
+      while (!st.done) syStep(st);
+      return st;
+    }
+
+    // ---- 答えの分布: 残った案を 2^(−ビット) の重みで足し、テストの盤の答えごとにまとめる ----
+    // お手本を 1 つでも再現できない案の重みは「分からない」に入れる
+    function syPosterior(st, testIn) {
+      const arr = [...st.pool.values()].sort((a, b) => a.total - b.total).slice(0, 500);
+      const t0 = arr[0].total, groups = new Map();
+      let unk = 0, sum = 0;
+      for (const e of arr) {
+        const w = Math.pow(2, -(e.total - t0));
+        sum += w;
+        if (e.err > 0) { unk += w; continue; }
+        const g = syRun(e.prog, testIn).g, k = syKey(g);
+        let gr = groups.get(k);
+        if (!gr) groups.set(k, (gr = { g, p: 0, progs: [] }));
+        gr.p += w;
+        gr.progs.push(e);
+      }
+      const answers = [...groups.values()]
+        .map((gr) => ({ g: gr.g, p: gr.p / sum, progs: gr.progs.slice(0, 3) }))
+        .sort((a, b) => b.p - a.p);
+      return { answers, unknown: unk / sum };
+    }
+
+    // ---- プログラムを読める形の文にする ----
+    function syCondText(c) {
+      if (c.p === 'largest') return c.v ? '一番大きい' : '一番大きくない';
+      if (c.p === 'smallest') return c.v ? '一番小さい' : '一番小さくない';
+      const v = c.p === 'color' ? SY_COLOR_NAMES[c.v] : String(c.v);
+      return SY_PROP_NAMES[c.p] + (c.not ? '≠' : '=') + v;
+    }
+    function syLineText(ln) {
+      if (ln.k === 'grid') return '盤.' + SY_OP_NAMES[ln.op] + '()';
+      const who = ln.sel.length ? '形(' + ln.sel.map(syCondText).join(', ') + ')' : 'すべての形';
+      if (ln.k === 'paint') return who + '.塗る(' + SY_COLOR_NAMES[ln.c] + ')';
+      if (ln.k === 'del') return who + '.消す()';
+      if (ln.k === 'fall') return who + '.落とす(' + SY_DIRS[ln.d][2] + ')';
+      if (ln.k === 'move') return who + '.ずらす(横 ' + (ln.dx > 0 ? '+' : '') + ln.dx + ', 縦 ' + (ln.dy > 0 ? '+' : '') + ln.dy + ')';
+      return who + '.切り出す()';
+    }
+    function syProgText(prog) { return prog.length ? prog.map(syLineText).join('\n') : '（何もしない）'; }
+
+    // ---- 問題を作る（解く側はこの規則を見ない） ----
+    // n マスのつながった形（相対座標）
+    function syPoly(rand, n, maxW, maxH) {
+      const cells = [[0, 0]], set = new Set(['0,0']);
+      for (let guard = 0; cells.length < n && guard < 400; guard++) {
+        const [x, y] = cells[(rand() * cells.length) | 0];
+        const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][(rand() * 4) | 0];
+        const nx = x + dx, ny = y + dy;
+        if (set.has(nx + ',' + ny)) continue;
+        const xs = cells.map((c) => c[0]).concat(nx), ys = cells.map((c) => c[1]).concat(ny);
+        if (Math.max(...xs) - Math.min(...xs) >= maxW || Math.max(...ys) - Math.min(...ys) >= maxH) continue;
+        cells.push([nx, ny]);
+        set.add(nx + ',' + ny);
+      }
+      const mx = Math.min(...cells.map((c) => c[0])), my = Math.min(...cells.map((c) => c[1]));
+      return cells.map(([x, y]) => [x - mx, y - my]);
+    }
+    function syTpl(rows) {
+      const out = [];
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') out.push([x, y]); });
+      return out;
+    }
+    // ほかの形と斜めも含めて 1 マス空けて置く。置けなければ false
+    function syPlace(rand, g, cells, color) {
+      const w = Math.max(...cells.map((c) => c[0])) + 1, h = Math.max(...cells.map((c) => c[1])) + 1;
+      if (w > g.w || h > g.h) return false;
+      for (let t = 0; t < 300; t++) {
+        const ox = (rand() * (g.w - w + 1)) | 0, oy = (rand() * (g.h - h + 1)) | 0;
+        let ok = true;
+        for (const [x, y] of cells) {
+          for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const X = ox + x + dx, Y = oy + y + dy;
+            if (X >= 0 && Y >= 0 && X < g.w && Y < g.h && g.a[Y * g.w + X] !== 0) { ok = false; break; }
+          }
+          if (!ok) break;
+        }
+        if (ok) {
+          for (const [x, y] of cells) g.a[(oy + y) * g.w + ox + x] = color;
+          return true;
+        }
+      }
+      return false;
+    }
+    const syPickOf = (rand, arr) => arr[(rand() * arr.length) | 0];
+    function syShuffle(rand, arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+    // 形の大きさと色を指定して盤を作る
+    function syScene(rand, h, w, list) {
+      const g = syMake(h, w, 0);
+      for (const it of list) {
+        const cells = it.cells || syPoly(rand, it.n, it.mw || 3, it.mh || 3);
+        if (cells.length !== (it.cells ? it.cells.length : it.n)) return null;
+        if (!syPlace(rand, g, cells, it.c)) return null;
+      }
+      return g;
+    }
+    const SY_RING = [syTpl(['###', '#.#', '###']), syTpl(['###', '#.#', '#.#', '###']), syTpl(['####', '#..#', '####'])];
+    const SY_TWO = [syTpl(['###', '#.#', '###', '#.#', '###']), syTpl(['#####', '#.#.#', '#####'])];
+    const SY_SOLID = [syTpl(['##', '##']), syTpl(['###', '###']), syTpl(['##', '##', '##']), syTpl(['####']), syTpl(['#', '#', '#']),
+      syTpl(['####', '####', '####', '####']), syTpl(['###', '###', '###', '###', '###'])];
+
+    const SY_PUZZLES = [
+      {
+        name: '形が下へ落ちる',
+        rule: [{ k: 'fall', sel: [], d: 0 }],
+        scene(rand) {
+          const n = 3 + ((rand() * 2) | 0), cs = syShuffle(rand, [1, 2, 3, 4, 6, 7, 8]);
+          return syScene(rand, 9, 9, Array.from({ length: n }, (_, i) => ({ n: 2 + ((rand() * 4) | 0), c: cs[i] })));
+        },
+      },
+      {
+        name: '青い形が黄色になる',
+        rule: [{ k: 'paint', sel: [{ p: 'color', v: 1 }], c: 4 }],
+        scene(rand) {
+          const nb = 1 + ((rand() * 2) | 0), cs = syShuffle(rand, [2, 3, 6, 7, 8]);
+          const list = [];
+          for (let i = 0; i < nb; i++) list.push({ n: 1 + ((rand() * 5) | 0), c: 1 });
+          for (let i = 0; i < 3; i++) list.push({ n: 1 + ((rand() * 5) | 0), c: cs[i] });
+          return syScene(rand, 9, 9, syShuffle(rand, list));
+        },
+      },
+      {
+        name: '一番大きい形だけ残る',
+        rule: [{ k: 'del', sel: [{ p: 'largest', v: false }] }],
+        scene(rand) {
+          const sizes = syShuffle(rand, [1, 2, 3, 4, 5, 6, 7]).slice(0, 3 + ((rand() * 2) | 0));
+          const cs = syShuffle(rand, [1, 2, 3, 4, 6, 7, 8, 9]);
+          return syScene(rand, 10, 10, sizes.map((n, i) => ({ n, c: cs[i], mw: 4, mh: 3 })));
+        },
+      },
+      {
+        name: '穴の数で色が決まる',
+        rule: [{ k: 'paint', sel: [{ p: 'holes', v: 1 }], c: 1 }, { k: 'paint', sel: [{ p: 'holes', v: 2 }], c: 3 }],
+        scene(rand) {
+          const list = [{ cells: syPickOf(rand, SY_RING), c: 5 }, { cells: syPickOf(rand, SY_SOLID), c: 5 }];
+          if (rand() < 0.8) list.push({ cells: syPickOf(rand, SY_TWO), c: 5 });
+          list.push({ cells: syPickOf(rand, rand() < 0.5 ? SY_RING : SY_SOLID), c: 5 });
+          return syScene(rand, 11, 11, syShuffle(rand, list));
+        },
+        // 穴 2 つの形が 2 組以上に出てきて、どこかの組では穴 2 つでない形が一番大きい（「一番大きい」で説明できない）
+        ok(task) {
+          const sh = task.train.map((d) => syShapes(d.i, 0));
+          return sh.filter((s) => s.some((x) => x.holes === 2)).length >= 2
+            && sh.some((s) => s.some((x) => x.largest && x.holes !== 2));
+        },
+      },
+      {
+        name: '点を消してから、残りが下へ落ちる',
+        rule: [{ k: 'del', sel: [{ p: 'area', v: 1 }] }, { k: 'fall', sel: [], d: 0 }],
+        scene(rand) {
+          const cs = syShuffle(rand, [1, 2, 3, 4, 6, 7, 8]);
+          const list = [];
+          // 点は形と違う色にする（同じ色だと、落ちた後に形とつながって 1 つの形になる）
+          const nd = 2 + ((rand() * 2) | 0);
+          for (let i = 0; i < nd; i++) list.push({ n: 1, c: cs[3 + i] });
+          for (let i = 0; i < 3; i++) list.push({ n: 2 + ((rand() * 4) | 0), c: cs[i] });
+          return syScene(rand, 10, 10, syShuffle(rand, list));
+        },
+        // 点が落ちた先に残るとお手本と合わないように、点が下の端にいないお手本を使う
+        ok(task) { return task.train.every((d) => syShapes(d.i, 0).some((s) => s.area === 1 && s.y1 < d.i.h - 1)); },
+      },
+      {
+        name: '右に鏡写しをつなぐ',
+        rule: [{ k: 'grid', op: 'mirR' }],
+        scene(rand) {
+          const h = 3 + ((rand() * 3) | 0), w = 3 + ((rand() * 2) | 0), g = syMake(h, w, 0);
+          const cs = syShuffle(rand, [1, 2, 3, 4, 6, 8]).slice(0, 2);
+          for (let i = 0; i < g.a.length; i++) if (rand() < 0.4) g.a[i] = syPickOf(rand, cs);
+          return g;
+        },
+      },
+      {
+        name: '赤い形だけ右へ寄る',
+        rule: [{ k: 'fall', sel: [{ p: 'color', v: 2 }], d: 3 }],
+        scene(rand) {
+          const nr = 1 + ((rand() * 2) | 0), cs = syShuffle(rand, [1, 3, 4, 6, 8]);
+          const list = [];
+          for (let i = 0; i < nr; i++) list.push({ n: 2 + ((rand() * 3) | 0), c: 2 });
+          for (let i = 0; i < 2; i++) list.push({ n: 2 + ((rand() * 3) | 0), c: cs[i] });
+          return syScene(rand, 9, 9, syShuffle(rand, list));
+        },
+        // 「すべての形を右へ」と区別できるお手本にする
+        ok(task) { return task.train.some((d) => syWrong(syRun([{ k: 'fall', sel: [], d: 3 }], d.i).g, d.o) > 0); },
+      },
+      {
+        name: '一番小さい形を切り出す',
+        rule: [{ k: 'crop', sel: [{ p: 'smallest', v: true }] }],
+        scene(rand) {
+          const small = 3 + ((rand() * 2) | 0), cs = syShuffle(rand, [1, 2, 3, 4, 6, 7, 8]);
+          const list = [{ n: small, c: cs[0] }];
+          const others = syShuffle(rand, [5, 6, 7, 8]).slice(0, 2 + ((rand() * 2) | 0));
+          others.forEach((n, i) => list.push({ n, c: cs[i + 1], mw: 4, mh: 3 }));
+          return syScene(rand, 10, 10, syShuffle(rand, list));
+        },
+      },
+      {
+        name: 'お手本だけでは決まらない',
+        rule: null, // お手本では赤い形が一番大きい。「赤を消す」と「一番大きいのを消す」のどちらとも言える
+        scene(rand, isTest) {
+          const cs = syShuffle(rand, [1, 3, 4, 6, 8]);
+          if (isTest) {
+            return syScene(rand, 10, 10, syShuffle(rand, [{ n: 2, c: 2 }, { n: 7, c: cs[0], mw: 4 }, { n: 4, c: cs[1] }]));
+          }
+          const big = 5 + ((rand() * 3) | 0);
+          const list = [{ n: big, c: 2, mw: 4 }];
+          syShuffle(rand, [1, 2, 3, 4]).slice(0, 2).forEach((n, i) => list.push({ n, c: cs[i] }));
+          return syScene(rand, 10, 10, syShuffle(rand, list));
+        },
+        out(g) { return syRun([{ k: 'del', sel: [{ p: 'color', v: 2 }] }], g).g; },
+      },
+      {
+        name: '道具箱に無い規則（点を線で結ぶ）',
+        rule: null, // プログラムの言葉に「線を引く」が無い
+        scene(rand) {
+          const g = syMake(10, 10, 0), cs = syShuffle(rand, [1, 2, 3, 4, 6]);
+          for (let k = 0; k < 2; k++) {
+            let ok = false;
+            for (let t = 0; t < 100 && !ok; t++) {
+              const across = rand() < 0.5, len = 3 + ((rand() * 5) | 0);
+              const x0 = (rand() * (across ? 10 - len : 10)) | 0, y0 = (rand() * (across ? 10 : 10 - len)) | 0;
+              const pts = [];
+              for (let s = 0; s <= len; s++) pts.push(across ? [x0 + s, y0] : [x0, y0 + s]);
+              if (pts.some(([x, y]) => x > 9 || y > 9)) continue;
+              // 線になるマスとその周りが空いているか
+              let free = true;
+              for (const [x, y] of pts) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+                const X = x + dx, Y = y + dy;
+                if (X >= 0 && Y >= 0 && X < 10 && Y < 10 && g.a[Y * 10 + X] >= 10) free = false;
+              }
+              if (!free) continue;
+              for (const [x, y] of pts) g.a[y * 10 + x] = 10 + cs[k]; // 10 以上は「線になる予定」の印
+              ok = true;
+            }
+            if (!ok) return null;
+          }
+          return g;
+        },
+        // 印を、端の 2 点だけ残した入力と、線を引いた出力に分ける
+        split(g) {
+          const i = syMake(g.h, g.w, 0), o = syMake(g.h, g.w, 0);
+          for (let k = 0; k < g.a.length; k++) {
+            if (g.a[k] < 10) continue;
+            const c = g.a[k] - 10, y = (k / g.w) | 0, x = k % g.w;
+            const same = (X, Y) => X >= 0 && Y >= 0 && X < g.w && Y < g.h && g.a[Y * g.w + X] === g.a[k];
+            const ends = [same(x - 1, y), same(x + 1, y), same(x, y - 1), same(x, y + 1)].filter(Boolean).length === 1;
+            o.a[k] = c;
+            if (ends) i.a[k] = c;
+          }
+          return { i, o };
+        },
+      },
+    ];
+
+    // 問題を 1 つ作る: お手本 3 組とテスト 1 組。作れなければ種を変えて作り直す
+    function syTask(pi, seed) {
+      const P = SY_PUZZLES[pi];
+      for (let s = seed; s < seed + 500; s++) {
+        const rand = syRng(s * 7919 + pi * 104729);
+        const pairs = [];
+        for (let k = 0; k < 4; k++) {
+          const g = P.scene(rand, k === 3);
+          if (!g) break;
+          if (P.split) { pairs.push(P.split(g)); continue; }
+          const o = P.rule ? syRun(P.rule, g).g : P.out(g);
+          if (syWrong(o, g) === 0) break; // 何も変わらないお手本は使わない
+          pairs.push({ i: g, o });
+        }
+        if (pairs.length < 4) continue;
+        const task = { pi, seed: s, name: P.name, rule: P.rule, train: pairs.slice(0, 3), test: pairs[3] };
+        if (P.ok && !P.ok(task)) continue;
+        return task;
+      }
+      throw new Error('問題を作れませんでした: ' + P.name);
+    }
+  },
+  js() {
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const byId = (id) => document.getElementById(id);
+    const pickEl = byId('pick'), solveBtn = byId('solve'), againBtn = byId('again');
+    const pairsEl = byId('pairs'), stateEl = byId('state'), codeEl = byId('code'), bitsEl = byId('bits');
+    const logEl = byId('log'), postEl = byId('post'), ruleEl = byId('rule'), infoEl = byId('info');
+    // 色は 0〜9 の番号ごとに決めた（0 は背景）
+    const PAL = ['#151b23', '#3b82f6', '#ef4444', '#22c55e', '#facc15', '#9ca3af', '#ec4899', '#f97316', '#67e8f9', '#9a5b2e'];
+    const S = 16; // canvas の中の 1 マスの大きさ（表示の大きさは CSS の --cell で決める）
+
+    // 盤を描く。ref を渡すと、ref と違うマスに × を付ける
+    function draw(cv, g, ref) {
+      const w = Math.max(1, g.w), h = Math.max(1, g.h);
+      cv.width = w * S + 1;
+      cv.height = h * S + 1;
+      cv.style.setProperty('--w', w);
+      const c = cv.getContext('2d');
+      c.fillStyle = '#2a3340';
+      c.fillRect(0, 0, cv.width, cv.height);
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        c.fillStyle = PAL[g.a[y * g.w + x]];
+        c.fillRect(x * S + 1, y * S + 1, S - 1, S - 1);
+      }
+      if (!ref) return;
+      c.strokeStyle = '#ff5a4a';
+      c.lineWidth = 2.5;
+      if (ref.h !== g.h || ref.w !== g.w) {
+        c.strokeRect(1.5, 1.5, cv.width - 3, cv.height - 3);
+        return;
+      }
+      c.beginPath();
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        if (g.a[y * g.w + x] === ref.a[y * g.w + x]) continue;
+        c.moveTo(x * S + 4, y * S + 4); c.lineTo(x * S + S - 3, y * S + S - 3);
+        c.moveTo(x * S + S - 3, y * S + 4); c.lineTo(x * S + 4, y * S + S - 3);
+      }
+      c.stroke();
+    }
+    function figure(label, cap) {
+      const f = document.createElement('figure');
+      const cv = document.createElement('canvas');
+      cv.setAttribute('role', 'img');
+      cv.setAttribute('aria-label', label);
+      const fc = document.createElement('figcaption');
+      fc.textContent = cap;
+      f.append(cv, fc);
+      return { f, cv, fc };
+    }
+    const arrow = () => { const s = document.createElement('span'); s.className = 'arr'; s.textContent = '→'; s.setAttribute('aria-hidden', 'true'); return s; };
+
+    let task = null, st = null, timer = 0, run = 0, spent = 0, rows = [], testRow = null;
+    // 問題の番号と種。種を変えると、同じ規則で別の盤になる
+    let seeds = SY_PUZZLES.map(() => 1);
+    SY_PUZZLES.forEach((p, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = (i + 1) + '. ' + p.name;
+      pickEl.append(o);
+    });
+
+    function build() {
+      pairsEl.textContent = '';
+      rows = task.train.map((d, i) => {
+        const div = document.createElement('div');
+        div.className = 'pair';
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = 'お手本 ' + (i + 1);
+        const a = figure('お手本 ' + (i + 1) + ' の前の盤（' + d.i.h + '×' + d.i.w + '）', '前');
+        const b = figure('お手本 ' + (i + 1) + ' の後の盤（' + d.o.h + '×' + d.o.w + '）', '後');
+        const p = figure('お手本 ' + (i + 1) + ' に今の案を当てた予想', '予想');
+        p.f.className = 'pred';
+        draw(a.cv, d.i);
+        draw(b.cv, d.o);
+        div.append(tag, a.f, arrow(), b.f, p.f);
+        pairsEl.append(div);
+        return { p };
+      });
+      const div = document.createElement('div');
+      div.className = 'pair test';
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = 'テスト（後の盤は解く側に見せない）';
+      const a = figure('テストの前の盤（' + task.test.i.h + '×' + task.test.i.w + '）', '前');
+      const r1 = figure('答え 1', '答え 1'), r2 = figure('答え 2', '答え 2'), tr = figure('正解の盤', '正解');
+      r1.f.className = 'a1';
+      r2.f.className = 'a2';
+      tr.f.className = 'truth';
+      draw(a.cv, task.test.i);
+      div.append(tag, a.f, arrow(), r1.f, r2.f, tr.f);
+      pairsEl.append(div);
+      testRow = { r1, r2, tr };
+      r1.f.hidden = r2.f.hidden = tr.f.hidden = true;
+    }
+
+    function showBest() {
+      const b = st.best;
+      codeEl.textContent = syProgText(b.prog);
+      bitsEl.textContent = '誤り ' + b.err.toFixed(1) + ' ＋ 複雑さ ' + b.cx.toFixed(1) + ' ＋ 手間 ' + b.time.toFixed(1) + ' ＝ ' + b.total.toFixed(1) + ' ビット';
+      task.train.forEach((d, i) => {
+        const g = syRun(b.prog, d.i).g, n = b.wrong[i];
+        draw(rows[i].p.cv, g, d.o);
+        rows[i].p.fc.textContent = n ? '予想（' + n + ' マス違う）' : '予想（一致）';
+        rows[i].p.f.classList.toggle('ok', !n);
+      });
+    }
+
+    function reset() {
+      run++;
+      clearTimeout(timer);
+      const pi = +pickEl.value;
+      task = syTask(pi, seeds[pi]);
+      st = syStart(task);
+      spent = 0;
+      build();
+      showBest();
+      logEl.textContent = '';
+      postEl.textContent = '';
+      ruleEl.textContent = '';
+      infoEl.textContent = '';
+      solveBtn.disabled = false;
+      stateEl.textContent = '「解く」を押すと探し始める。今の案は何もしないプログラムなので、予想は前の盤のまま（× が後の盤と違うマス）。';
+    }
+
+    function logRow(e) {
+      const tr = document.createElement('tr');
+      const cells = [String(e.round), String(e.parents), String(e.made), e.best.total.toFixed(1)];
+      for (const t of cells) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      logEl.append(tr);
+    }
+
+    function startSolve() {
+      run++;
+      clearTimeout(timer);
+      const my = run;
+      st = syStart(task);
+      spent = 0;
+      logEl.textContent = '';
+      postEl.textContent = '';
+      ruleEl.textContent = '';
+      infoEl.textContent = '';
+      testRow.r1.f.hidden = testRow.r2.f.hidden = testRow.tr.f.hidden = true;
+      solveBtn.disabled = true;
+      showBest();
+      const tick = () => {
+        if (my !== run) return;
+        const t0 = performance.now();
+        syStep(st);
+        spent += performance.now() - t0;
+        const e = st.log[st.log.length - 1];
+        showBest();
+        logRow(e);
+        const who = Object.entries(e.counts).sort((p, q) => q[1] - p[1]).map(([k, v]) => k + ' ' + v).join('、');
+        stateEl.textContent = THUMB
+          ? '第 ' + e.round + ' 回 · 新しい案 ' + e.made + ' 個'
+          : '第 ' + e.round + ' 回: 親にした案 ' + e.parents + ' 個に、提案係が案を出した（' + (who || 'なし') + '）。'
+            + 'まだ無かった案 ' + e.made + ' 個を、お手本の全部に当てて採点した。';
+        if (st.done) finish(my);
+        else timer = setTimeout(tick, THUMB ? 280 : 500);
+      };
+      timer = setTimeout(tick, THUMB ? 200 : 250);
+    }
+
+    function finish(my) {
+      const post = syPosterior(st, task.test.i);
+      const P = SY_PUZZLES[task.pi];
+      const known = !!(P.rule || P.split);
+      const { r1, r2, tr } = testRow;
+      const ans = post.answers;
+      if (ans[0]) {
+        draw(r1.cv, ans[0].g);
+        r1.fc.textContent = '答え 1（' + (ans[0].p * 100).toFixed(1) + '%）';
+      } else {
+        // 再現できる案が無いときは、一番近い案の予想を「自信なし」で見せる
+        draw(r1.cv, syRun(st.best.prog, task.test.i).g);
+        r1.fc.textContent = '一番近い案の予想（自信なし）';
+      }
+      r1.f.hidden = false;
+      if (ans[1]) {
+        draw(r2.cv, ans[1].g);
+        r2.fc.textContent = '答え 2（' + (ans[1].p * 100).toFixed(1) + '%）';
+        r2.f.hidden = false;
+      }
+      if (known && P.rule) {
+        draw(tr.cv, task.test.o);
+        tr.f.hidden = false;
+      } else if (P.split) {
+        draw(tr.cv, task.test.o);
+        tr.f.hidden = false;
+      }
+      // 答えの分布
+      postEl.textContent = '';
+      const h = document.createElement('p');
+      h.className = 'ph';
+      h.textContent = 'テストの答えの分布（残った案 ' + st.pool.size + ' 個を 2^(−ビット) の重みで足した）';
+      postEl.append(h);
+      const addRow = (g, p, text, mark) => {
+        const row = document.createElement('div');
+        row.className = 'prow';
+        if (g) {
+          const cv = document.createElement('canvas');
+          cv.setAttribute('role', 'img');
+          cv.setAttribute('aria-label', 'この答えの盤');
+          draw(cv, g);
+          row.append(cv);
+        } else {
+          const sp = document.createElement('span');
+          sp.className = 'unk';
+          sp.textContent = '?';
+          row.append(sp);
+        }
+        const body = document.createElement('div');
+        const top = document.createElement('div');
+        top.className = 'pt';
+        top.textContent = (p * 100).toFixed(1) + '%' + (mark ? '　' + mark : '');
+        const meter = document.createElement('div');
+        meter.className = 'meter';
+        const fill = document.createElement('i');
+        fill.style.setProperty('--p', (p * 100).toFixed(2));
+        meter.append(fill);
+        const code = document.createElement('code');
+        code.textContent = text;
+        body.append(top, meter, code);
+        row.append(body);
+        postEl.append(row);
+      };
+      ans.slice(0, 3).forEach((a) => {
+        const ok = known && P.rule && syWrong(a.g, task.test.o) === 0;
+        addRow(a.g, a.p, syProgText(a.progs[0].prog), ok ? '正解と同じ' : '');
+      });
+      addRow(null, post.unknown, 'お手本を 1 組でも再現できない案の重み', '分からない');
+      if (P.rule) ruleEl.textContent = '隠してあった規則: ' + syProgText(P.rule).replace(/\n/g, ' → ');
+      else if (P.split) ruleEl.textContent = '隠してあった規則: 同じ色の 2 つの点を、その色の線で結ぶ。プログラムの言葉に「線を引く」が無いので、どの案でも説明できない。';
+      else ruleEl.textContent = 'この問題の正解は決めていない。お手本ではいつも赤い形が一番大きいので、「赤い形を消す」と「一番大きい形を消す」のどちらでも説明できる。テストでは赤い形が小さいので、2 つの規則の答えが分かれる。';
+      infoEl.textContent = '探した回数 ' + st.round + ' 回、採点した案 ' + st.evals + ' 個、計算にかかった時間 ' + spent.toFixed(1) + ' ms（画面の待ち時間は除く）。';
+      stateEl.textContent = THUMB
+        ? (ans[0] ? '答え 1: ' + (ans[0].p * 100).toFixed(0) + '%' : '分からない: ' + (post.unknown * 100).toFixed(0) + '%')
+        : '探し終えた。良い案が 2 回続けて見つからなかったので止めた。';
+      solveBtn.disabled = false;
+      if (THUMB) {
+        timer = setTimeout(() => {
+          if (my !== run) return;
+          thumbAt = (thumbAt + 1) % THUMB_ORDER.length;
+          pickEl.value = String(THUMB_ORDER[thumbAt]);
+          reset();
+          startSolve();
+        }, 2200);
+      }
+    }
+
+    const THUMB_ORDER = [3, 4, 8, 0, 7];
+    let thumbAt = 0;
+    pickEl.addEventListener('change', reset);
+    solveBtn.addEventListener('click', startSolve);
+    againBtn.addEventListener('click', () => {
+      const pi = +pickEl.value;
+      seeds[pi] = 2 + ((Math.random() * 100000) | 0);
+      reset();
+      startSolve();
+    });
+    if (THUMB) pickEl.value = String(THUMB_ORDER[0]);
+    reset();
+    if (THUMB) startSolve();
+  },
+});

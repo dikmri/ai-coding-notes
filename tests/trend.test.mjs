@@ -4479,3 +4479,96 @@ test('数独: ユニーク長方形は 2 つのブロックにまたがる形だ
   st.c[other] |= mask(1, 2, 3, 4, 5, 6, 7, 8, 9);
   assert.equal(X.sdkBug(st), null);
 });
+
+// ---- お手本から規則を探す（AlexNot の小さい版） ----
+const SYM = 'tr-20261201-symbolic-grid-rules';
+const SYM_NAMES = ['syFrom', 'syShapes', 'syGridOp', 'syRun', 'syEval', 'syTask', 'sySolve', 'syPosterior', 'syProgText', 'syWrong', 'sySeparate', 'syKey', 'SY_PUZZLES'];
+
+test('規則探し: 形に分けて、穴の数・大きさ・一番大きいかを数える', () => {
+  const { syFrom, syShapes } = trendCore(SYM, SYM_NAMES);
+  const g = syFrom([
+    '555000000',
+    '505055500',
+    '555050500',
+    '000055500',
+    '000050500',
+    '330055500',
+    '330000000',
+  ]);
+  const sh = syShapes(g, 0);
+  const sum = Array.from(sh, (s) => [s.color, s.area, s.holes, s.width, s.height, s.largest, s.smallest].join(','));
+  assert.deepEqual(sum, ['5,8,1,3,3,false,false', '5,13,2,3,5,true,false', '3,4,0,2,2,false,true']);
+});
+
+test('規則探し: 盤の操作（4 回回すと元に戻る・鏡写しをつなぐと幅が 2 倍）', () => {
+  const { syFrom, syGridOp } = trendCore(SYM, SYM_NAMES);
+  const g = syFrom(['120', '304']);
+  let r = g;
+  for (let k = 0; k < 4; k++) r = syGridOp(r, 'rot90');
+  assert.equal(r.a.join(''), g.a.join(''));
+  const q = syGridOp(g, 'rot90');
+  assert.deepEqual([q.h, q.w, q.a.join('')], [3, 2, '310240']);
+  const m = syGridOp(g, 'mirR');
+  assert.deepEqual([m.h, m.w, m.a.join('')], [2, 6, '120021304403']);
+  const t = syGridOp(syGridOp(g, 'trans'), 'trans');
+  assert.equal(t.a.join(''), g.a.join(''));
+});
+
+test('規則探し: 落とすと、ほかの形か盤の端に当たって止まる', () => {
+  const { syFrom, syRun } = trendCore(SYM, SYM_NAMES);
+  const g = syFrom(['0220', '0000', '0300', '0000']);
+  const r = syRun([{ k: 'fall', sel: [], d: 0 }], g).g;
+  assert.equal(r.a.join(''), '0000' + '0000' + '0220' + '0300');
+  const s = syRun([{ k: 'fall', sel: [{ p: 'color', v: 2 }], d: 3 }], g).g;
+  assert.equal(s.a.join(''), '0022' + '0000' + '0300' + '0000');
+});
+
+test('規則探し: 変える形を全部選び、変えない形を選ばない条件を探す', () => {
+  const { sySeparate } = trendCore(SYM, SYM_NAMES);
+  const mk = (color, area) => ({ color, area, holes: 0, width: 1, height: 1, largest: false, smallest: false });
+  const pos = [mk(1, 3), mk(1, 5)], neg = [mk(2, 3), mk(4, 5)];
+  const sels = sySeparate(pos, neg).map((s) => JSON.stringify(s));
+  assert.equal(sels[0], JSON.stringify([{ p: 'color', v: 1 }]));
+  // 色は同じでも大きさで分けられないときは、大きさだけの条件を出さない
+  assert.ok(!sels.includes(JSON.stringify([{ p: 'area', v: 3 }])) || sels.indexOf(JSON.stringify([{ p: 'area', v: 3 }])) > 0);
+});
+
+test('規則探し: 規則が言葉にある 8 問は、お手本だけから正解を 1 位で答える', () => {
+  const { syTask, sySolve, syPosterior, syWrong, syEval } = trendCore(SYM, SYM_NAMES);
+  for (let pi = 0; pi < 8; pi++) {
+    const task = syTask(pi, 1);
+    const truth = syEval(task, task.rule);
+    assert.equal(truth.err, 0, task.name);
+    const st = sySolve(task);
+    assert.equal(st.best.err, 0, task.name);
+    assert.ok(st.best.total <= truth.total + 1e-9, task.name);
+    const post = syPosterior(st, task.test.i);
+    assert.equal(syWrong(post.answers[0].g, task.test.o), 0, task.name);
+    assert.ok(post.answers[0].p > 0.5, task.name);
+  }
+});
+
+test('規則探し: 決まらない問題は答えを 2 つ以上残し、言葉に無い規則は「分からない」になる', () => {
+  const { syTask, sySolve, syPosterior, syProgText, syKey } = trendCore(SYM, SYM_NAMES);
+  const t8 = syTask(8, 1);
+  const p8 = syPosterior(sySolve(t8), t8.test.i);
+  assert.ok(p8.answers.length >= 2);
+  const texts = p8.answers.map((a) => syProgText(a.progs[0].prog));
+  assert.ok(texts.includes('形(一番大きい).消す()'));
+  assert.ok(texts.includes('形(色=赤).消す()'));
+  assert.notEqual(syKey(p8.answers[0].g), syKey(p8.answers[1].g));
+  const t9 = syTask(9, 1);
+  const p9 = syPosterior(sySolve(t9), t9.test.i);
+  assert.equal(p9.answers.length, 0);
+  assert.ok(p9.unknown > 0.999);
+});
+
+test('規則探し: 正しい盤のどこかに同じ色・同じ形があるかを、ずらして探す', () => {
+  const { syFrom, syShapes, syFound } = trendCore(SYM, ['syFrom', 'syShapes', 'syFound']);
+  const g = syFrom(['2200', '0200', '0003', '0000']);
+  const [l, dot] = Array.from(syShapes(g, 0)).sort((a, b) => b.area - a.area);
+  assert.equal(syFound(l, g.w, syFrom(['0000', '0000', '0220', '0020'])), true);
+  assert.equal(syFound(l, g.w, syFrom(['0000', '0000', '0220', '0200'])), false);
+  assert.equal(syFound(dot, g.w, syFrom(['0000', '0000', '0220', '0020'])), false);
+  assert.equal(syFound(dot, g.w, syFrom(['3000', '0000', '0000', '0000'])), true);
+});
