@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日本のギャンブル 8 種類に同じ額を入れ続けると、いくら戻るか ― AI コーディングノート</title>
+<meta name="description" content="競馬・競輪・ボートレース・オートレース・宝くじ・toto・パチンコ・パチスロに、1 回 3,000 円ずつ入れ続けるレース。払い戻しの合計と回収率をグラフと表でその場で更新し、どれが 1 位になるかを予想して架空のポイントを賭けられる。回収率は法律や公表値から取り、出典を載せる。お金とポイントはすべて架空。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@500;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="kaishu.css">
+<link rel="stylesheet" href="player.css">
+<script type="module" src="js/player.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">試せる実験 ・ 2026 年 11 月 30 日（音が出ます）</p>
+  <h1>日本のギャンブル 8 種類に同じ額を入れ続けると、いくら戻るか</h1>
+  <p class="lede">競馬・競輪・ボートレース・オートレース・宝くじ・toto・パチンコ・パチスロに、1 回 3,000 円ずつ入れ続けるレースを作りました。払い戻しの合計と回収率を、グラフと表でその場で更新します。どれが 1 位になるかを予想して、架空のポイントを賭けることもできます。</p>
+  <p class="lede">回収率は、法律で決まった払戻率や公表された数字から取りました。1 回ごとの当たり外れの出方は、ギャンブルごとの仕組みから作っています。お金とポイントはすべて架空です。このページは、ギャンブルを勧めるものではありません。</p>
+
+  <section class="kr" id="race" aria-label="回収率レース" data-phase="loading">
+    <div class="kr-top">
+      <p class="kr-title"><b>KAISHU</b><span>回収率レース</span></p>
+      <div class="kr-group" role="group" aria-label="1 つのギャンブルに入れる額">
+        <span class="kr-lab">入れる額</span>
+        <button type="button" data-len="s" aria-pressed="false">30 万円</button>
+        <button type="button" data-len="m" aria-pressed="true">300 万円</button>
+        <button type="button" data-len="l" aria-pressed="false">3,000 万円</button>
+      </div>
+      <button type="button" id="kr-start" class="kr-play" disabled>計算中…</button>
+      <div class="kr-group" role="group" aria-label="速さ">
+        <span class="kr-lab">速さ</span>
+        <button type="button" data-speed="1" aria-pressed="true">×1</button>
+        <button type="button" data-speed="4" aria-pressed="false">×4</button>
+        <button type="button" id="kr-skip" disabled>最後まで</button>
+      </div>
+      <span class="kr-spacer"></span>
+      <span class="kr-seed" id="kr-seed">種 —</span>
+      <button type="button" id="kr-sound" aria-pressed="true" aria-label="当たりの音">音</button>
+      <button type="button" id="kr-fit" aria-pressed="false">ページいっぱい</button>
+      <button type="button" id="kr-fs" hidden>全画面</button>
+    </div>
+    <div class="kr-main">
+      <div class="kr-charts">
+        <figure class="kr-fig kr-fig-net">
+          <figcaption><b>収支</b><span>払い戻し − 入れた額（横軸は入れた額）。点線は、回収率どおりに減っていく線</span></figcaption>
+          <div class="kr-cv"><canvas id="kr-net" role="img" aria-label="8 つのギャンブルの収支の推移のグラフ。同じ値は右の順位表にもある。"></canvas><canvas id="kr-fx" class="kr-fx" aria-hidden="true"></canvas></div>
+        </figure>
+        <figure class="kr-fig kr-fig-rate">
+          <figcaption><b>回収率の推移</b><span>払い戻し ÷ 入れた額。横の線は 100%、右端の印は元の回収率</span></figcaption>
+          <div class="kr-cv"><canvas id="kr-rate" role="img" aria-label="8 つのギャンブルの回収率の推移のグラフ。同じ値は右の順位表にもある。"></canvas></div>
+        </figure>
+        <div class="kr-tip" id="kr-tip" hidden></div>
+        <p class="kr-hint" id="kr-hint">スタートで、8 つに 1 回 3,000 円ずつ入れ始めます。<br>点線は、回収率どおりに減っていく線です。</p>
+      </div>
+      <div class="kr-side">
+        <div class="kr-board-wrap">
+          <table class="kr-board" id="kr-board">
+            <caption><b>順位表</b>左の丸で、1 位になると思うものを選ぶ</caption>
+            <thead>
+              <tr>
+                <th scope="col">予想</th>
+                <th scope="col">順位</th>
+                <th scope="col" class="kr-c-name">ギャンブル</th>
+                <th scope="col" class="kr-c-base">元の回収率</th>
+                <th scope="col" class="kr-c-prob">勝つ確率</th>
+                <th scope="col">オッズ</th>
+                <th scope="col">収支</th>
+                <th scope="col">回収率</th>
+                <th scope="col" class="kr-c-best">最大の1回</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <section class="kr-bet" aria-label="予想とポイント">
+          <div class="kr-bet-row">
+            <div class="kr-points"><span class="kr-lab">ポイント</span><output id="kr-pt">1,000</output><span>pt</span></div>
+            <div class="kr-group" role="group" aria-label="賭けるポイント">
+              <span class="kr-lab">賭ける</span>
+              <button type="button" data-stake="100" aria-pressed="false">100</button>
+              <button type="button" data-stake="300" aria-pressed="true">300</button>
+              <button type="button" data-stake="1000" aria-pressed="false">1,000</button>
+            </div>
+            <button type="button" id="kr-reset" hidden>1,000 pt に戻す</button>
+          </div>
+          <p class="kr-betline" id="kr-betline"></p>
+          <p class="kr-result" id="kr-result" aria-live="polite"></p>
+          <ol class="kr-hist" id="kr-hist" aria-label="これまでの予想"></ol>
+          <p class="kr-note" id="kr-oddsnote"></p>
+        </section>
+        <section class="kr-share" aria-label="首位にいた割合"><div class="kr-share-in">
+          <p class="kr-share-cap"><b>首位にいた割合</b>これまでの回のうち、払い戻しの合計が一番多かった回の割合（0〜100%）</p>
+          <div class="kr-share-rows" id="kr-share"></div>
+        </div></section>
+      </div>
+    </div>
+    <div class="kr-foot">
+      <div class="kr-prog">
+        <span class="kr-lab">入れた額</span><output id="kr-invest">0 円</output>
+        <progress id="kr-progress" max="1" value="0" aria-label="レースの進み具合"></progress>
+        <output id="kr-steps">0 / 1,000 回</output>
+      </div>
+      <div class="kr-status">
+        <span class="kr-lab">首位</span><output id="kr-leader">—</output>
+        <span class="kr-lab">交代</span><output id="kr-changes">0 回</output>
+        <ol class="kr-ticker" id="kr-ticker" aria-label="大きな当たり（30 万円以上）"></ol>
+      </div>
+    </div>
+  </section>
+
+  <h2>遊び方</h2>
+  <ol class="steps">
+    <li>上の帯で、1 つのギャンブルに入れる額を選びます。30 万円（100 回）・300 万円（1,000 回）・3,000 万円（10,000 回）の 3 つです。</li>
+    <li>予想するときは、順位表の左の丸で 1 位になると思うものを選び、賭けるポイントを選びます。オッズは、元の回収率と当たり外れの出方から計算した、勝つ確率で決まります。</li>
+    <li>「スタート」を押すと始まります。「×4」で 4 倍の速さになり、「最後まで」で結果まで進みます。</li>
+    <li>グラフの上にポインターを置くと、その時点の 8 つの収支と回収率が出ます。</li>
+    <li>当たると、線の先で光が弾けて音が鳴ります。1 回で賭け金の 2 倍以上なら「キン」、まれな大きな当たりなら「キュイーン」と金額、3 位以下から一気に首位に上がったら「キュイン、キュイン、キュイン」と「首位！」です。音は上の帯の「音」で切れます。</li>
+  </ol>
+  <p class="small">1 位は、最後の払い戻しの合計が一番多いものです。どれにも同じ額を入れるので、回収率が一番高いものでもあります。ポイントはこのブラウザの中にだけ保存します（はじめは 1,000 pt）。</p>
+
+  <h2>使った回収率と出典</h2>
+  <p>回収率は、払い戻しの平均を、入れた額で割った値です。1 回 3,000 円の使い方と、回収率の根拠を表にしました。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="使った回収率と出典の表">
+    <table class="stack">
+      <thead>
+        <tr><th scope="col">ギャンブル</th><th scope="col">回収率</th><th scope="col">1 回 3,000 円の使い方</th><th scope="col">根拠</th><th scope="col">法律・規則の決まり</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">競馬（JRA）</th><td class="num" data-label="回収率">80%</td><td data-label="使い方">1 レースの単勝（16 頭立て）</td><td data-label="根拠">JRA が賭け方ごとに決めた払戻率。単勝と複勝は 80%、3 連単は 72.5%<sup><a href="#ref1">[1]</a></sup></td><td data-label="決まり">競馬法第 8 条: 70% 以上で、農林水産大臣が定める率以下<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">競輪</th><td class="num" data-label="回収率">75%</td><td data-label="使い方">1 レースの 3 連単（9 車立て）</td><td data-label="根拠">経済産業省の資料「払戻金（売上の 75％）」<sup><a href="#ref2">[2]</a></sup></td><td data-label="決まり">自転車競技法第 12 条: 70% 以上<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">ボートレース</th><td class="num" data-label="回収率">75%</td><td data-label="使い方">1 レースの 3 連単（6 艇立て）</td><td data-label="根拠">ボートレース公式の用語集「払戻金」<sup><a href="#ref3">[3]</a></sup></td><td data-label="決まり">モーターボート競走法第 15 条: 75% 以上<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">オートレース</th><td class="num" data-label="回収率">70%</td><td data-label="使い方">1 レースの 3 連単（8 車立て）</td><td data-label="根拠">経済産業省の資料「払戻金（売上の 70％）」<sup><a href="#ref2">[2]</a></sup></td><td data-label="決まり">小型自動車競走法第 16 条: 70% 以上<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">宝くじ（年末ジャンボ）</th><td class="num" data-label="回収率">50.0%</td><td data-label="使い方">10 枚（1 枚 300 円）</td><td data-label="根拠">第 1134 回の当せん金と本数から計算した 49.998%<sup><a href="#ref4">[4]</a></sup></td><td data-label="決まり">当せん金付証票法第 5 条: 当せん金の総額は発売総額の 5 割まで<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">toto（BIG）</th><td class="num" data-label="回収率">50%</td><td data-label="使い方">10 口（1 口 300 円）</td><td data-label="根拠">当せん金は売上の 50%。1 等 80%・2 等 7%・3 等 2%・4 等 3%・5 等 3%・6 等 5% に分ける<sup><a href="#ref5">[5]</a></sup></td><td data-label="決まり">スポーツ振興投票法第 13 条: 2 分の 1 を超えない範囲で政令が定める率<sup><a href="#ref7">[7]</a></sup></td></tr>
+        <tr><th scope="row">パチンコ</th><td class="num" data-label="回収率">84.1%</td><td data-label="使い方">4 円パチンコに現金で 3,000 円（約 49 回転）</td><td data-label="根拠">DK-SIS 白書 2025 年版の 4 円パチンコ（2024 年）の売上 20,779 円・粗利 3,295 円から、1 − 粗利 ÷ 売上<sup><a href="#ref6">[6]</a></sup></td><td data-label="決まり">遊技機規則: 10 時間の試験で、出る玉が打った玉の 1/2 超・4/3 未満<sup><a href="#ref8">[8]</a></sup></td></tr>
+        <tr><th scope="row">パチスロ</th><td class="num" data-label="回収率">87.4%</td><td data-label="使い方">20 円スロットに現金で 3,000 円（150 枚・96 ゲーム）</td><td data-label="根拠">同じ白書の 20 円パチスロ（2024 年）の売上 24,119 円・粗利 3,034 円から<sup><a href="#ref6">[6]</a></sup></td><td data-label="決まり">遊技機規則: 17,500 回の試験で、出るコインが入れたコインの 3/5 超・1.15 倍未満<sup><a href="#ref8">[8]</a></sup></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>公営競技の払戻率は、賭け方で変わるものがあります。JRA は単勝と複勝が 80% で、JRA が決められる率の上限です。このページでは、競馬は単勝、ほかの 3 つは 3 連単にしました。</p>
+  <p>パチンコとパチスロの回収率は、台・設定・釘・換金の率で大きく変わります。表の数字は、全国の店の 2024 年の平均の目安です。規則が決めているのは台の性能の幅で、パチスロならコインで数えて 60% 超〜115% 未満です。店ごと・日ごとの回収率は、この幅の中でばらつきます。</p>
+
+  <h2>1 回ごとの当たり外れの作り方</h2>
+  <p>回収率が同じでも、1 回の払い戻しの出方はギャンブルごとに違います。下の表は、1 回 3,000 円の払い戻しの散らばり方です。標準偏差が大きいほど、収支が大きく揺れます。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="1 回の払い戻しの散らばり方の表">
+    <table>
+      <thead><tr><th scope="col">ギャンブル</th><th scope="col" class="num">何も戻らない回</th><th scope="col" class="num">1 回の標準偏差</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">競馬（単勝）</th><td class="num">81.8%</td><td class="num">約 9,300 円</td></tr>
+        <tr><th scope="row">競輪（3 連単）</th><td class="num">99.1%</td><td class="num">約 50,500 円</td></tr>
+        <tr><th scope="row">ボートレース（3 連単）</th><td class="num">96.6%</td><td class="num">約 24,500 円</td></tr>
+        <tr><th scope="row">オートレース（3 連単）</th><td class="num">98.8%</td><td class="num">約 38,400 円</td></tr>
+        <tr><th scope="row">宝くじ</th><td class="num">87.7%（300 円だけ戻る回）</td><td class="num">約 52 万円</td></tr>
+        <tr><th scope="row">toto（BIG）</th><td class="num">83.9%</td><td class="num">約 83 万円</td></tr>
+        <tr><th scope="row">パチンコ</th><td class="num">85.9%</td><td class="num">約 11,100 円</td></tr>
+        <tr><th scope="row">パチスロ</th><td class="num">69.2%</td><td class="num">約 6,200 円</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>公営競技（競馬・競輪・ボートレース・オートレース）</h3>
+  <p>公営競技の払い戻しは、パリミュチュエル方式で決まります。売上から決まった率を払い戻しに回し、当たった券で分ける方式です。このページでは、券を買う人の割合が、勝つ確率と同じだと考えました。そのうえで、レースを見る人は人気の割合どおりに 1 点を選ぶとしました。</p>
+  <p>この買い方では、払い戻しの平均がちょうど払戻率になります。1 回の標準偏差は「払戻率 × 賭け金 × √(組み合わせの数 − 1)」で、組み合わせの数だけで決まります。単勝（16 通り）より、3 連単（9 車なら 504 通り）のほうがずっと揺れます。</p>
+  <p>馬・選手・艇・車の強さは、レースごとに正規分布で引きました。1 番人気が勝つ割合は、およそ 3 割になるように決めています。ボートレースは 1 号艇を強くして、1 号艇が勝つ割合をおよそ 5 割にしました。どちらもモデルの仮定です。</p>
+
+  <h3>宝くじ（年末ジャンボ）</h3>
+  <p>当せん金と本数を、そのまま確率にしました。10 枚は下 1 けたが 0〜9 の 10 枚と考え、7 等の 300 円は毎回 1 枚当たるようにしています。ほかの等級は、1 枚ずつ本数の割合で当たります。1 等（7 億円）は 2,000 万枚に 1 枚です。</p>
+
+  <h3>toto（BIG）</h3>
+  <p>BIG は 14 試合の結果をコンピューターがでたらめに選ぶので、1 試合ごとに 1/3 で当たります。全部当たる 1 等は、3 の 14 乗分の 1（約 478 万分の 1）です。当せん金は、配分どおりに分けた額の平均にしました。1 等は約 5.7 億円になります。実際の 1 等は 1 口 3 億円まで（キャリーオーバーがあれば 6 億円まで）で、超えた分は次の回に回ります。</p>
+
+  <h3>パチンコ</h3>
+  <p>台は、パチンコのゲーム『今日も打とーっと』の「P 宇宙海賊カニ船長」と同じ仕様にしました。オリジナルの架空の台です。大当たりは 1/319.7 で、半分は ST 163 回（1/99.4）に、残りの半分は時短 100 回に入ります。ST が続く割合は約 80.7%、時短で当たりを引き戻す割合は約 26.9% です。</p>
+  <p>出玉は、ヘソの 3R を約 450 発、ST・時短中の 10R を約 1,500 発としました。玉は 28 玉で 100 円に換金します。回転率は、回収率が 84.1% になるように決め、1,000 円で約 16.2 回転です。出た玉はすぐに換金し、打ち直さない数え方にしました。入れた現金に対して、いくら戻ったかを比べるためです。</p>
+
+  <h3>パチスロ</h3>
+  <p>台は、このページのために作ったオリジナルの架空の台「S 港の灯台番」です。1,000 円で 50 枚を借り、50 枚で 32 ゲーム回ります。AT に当たると 1 セット 100 枚で、セットごとに続くかを決めます。88% は続く割合 70% の AT、12% は続く割合 89% の上位の AT です。1 回の AT は 30 セット（3,000 枚）で終わります。</p>
+  <p>出たコインは 5.6 枚で 100 円に換金します。1 枚 20 円で借りて約 17.9 円で売るので、お金で数えた回収率は、コインで数えた戻りより低くなります。AT の当たりやすさは、回収率が 87.4% になるように決め、約 1/261 です。</p>
+
+  <h2>オッズの決め方</h2>
+  <p>予想モードのオッズは、勝つ確率から決めます。勝つ確率は、モンテカルロ法で求めました。選んだ長さで仮のレースを 2 万回回し、1 位になった割合を数えます。</p>
+  <p>2 万回 × 8 つ × 最大 1 万回を 1 回ずつ引くと、計算に時間がかかります。そこで、よく出る払い戻しは、合計を正規分布で近似しました。まれな払い戻しは、当たった数を二項分布で引いてから、値を 1 つずつ引きます。1 回ずつ引く方法と平均やプラスになる割合が合うことは、テストで確かめています。</p>
+  <ul>
+    <li>オッズは「1 ÷ 勝つ確率」を 0.1 倍単位で切り捨てた値です。このモードの控除率は 0% です。</li>
+    <li>勝つ確率は「(1 位の回数 + 0.5) ÷ (20,000 + 0.5 × 8)」で数えます。2 万回で一度も 1 位にならなかったものにも、有限のオッズが付きます。</li>
+    <li>オッズは 1.0 倍から 9,999.9 倍の間に収めます。切り捨てるので、8 つ全部に同じポイントを賭けると、少しだけ減ります。</li>
+    <li>当たったときは、賭けたポイント × オッズ（1 pt 未満は切り捨て）が戻ります。</li>
+  </ul>
+  <p>計算の中心は画面を持たない関数にまとめ、24 件のテストで確かめています（tests/kaishu-core.test.mjs と tests/kaishu-odds.test.mjs）。</p>
+
+  <h2>分かったこと</h2>
+  <h3>入れ続けると、回収率どおりに減っていく</h3>
+  <p>仮のレース 2 万回で、最後に収支がプラスだった割合です。入れる額が増えるほど、プラスで終わる割合は 0 に近づきます。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="収支がプラスで終わった割合の表">
+    <table>
+      <caption>収支がプラスで終わった割合（2 万回のうち）</caption>
+      <thead><tr><th scope="col">ギャンブル</th><th scope="col" class="num">30 万円</th><th scope="col" class="num">300 万円</th><th scope="col" class="num">3,000 万円</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">競馬（単勝）</th><td class="num">19.9%</td><td class="num">3.0%</td><td class="num">0%（0 回）</td></tr>
+        <tr><th scope="row">競輪（3 連単）</th><td class="num">22.6%</td><td class="num">21.2%</td><td class="num">6.8%</td></tr>
+        <tr><th scope="row">ボートレース（3 連単）</th><td class="num">24.0%</td><td class="num">11.8%</td><td class="num">0.8%</td></tr>
+        <tr><th scope="row">オートレース（3 連単）</th><td class="num">21.8%</td><td class="num">16.0%</td><td class="num">2.1%</td></tr>
+        <tr><th scope="row">宝くじ</th><td class="num">0.3%</td><td class="num">0.2%</td><td class="num">1.9%</td></tr>
+        <tr><th scope="row">toto（BIG）</th><td class="num">0.7%</td><td class="num">0.4%</td><td class="num">2.1%</td></tr>
+        <tr><th scope="row">パチンコ</th><td class="num">30.0%</td><td class="num">9.3%</td><td class="num">0.005%（1 回）</td></tr>
+        <tr><th scope="row">パチスロ</th><td class="num">26.6%</td><td class="num">3.0%</td><td class="num">0%（0 回）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>宝くじと toto は、入れる額が増えるとプラスの割合が少し増えます。1 等のような大きな当せんを引く回数が増えるためです。3,000 万円分（宝くじ 10 万枚）では、1 等・前後賞・2 等のどれかを引く割合が約 2% になります。</p>
+  <p>3,000 万円を入れたときの回収率の中央値は、宝くじと toto を除いて、元の回収率とほぼ同じです。</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="3,000 万円を入れたときの回収率の表">
+    <table>
+      <caption>3,000 万円を入れたときの回収率（2 万回のうち）</caption>
+      <thead><tr><th scope="col">ギャンブル</th><th scope="col" class="num">元の回収率</th><th scope="col" class="num">中央値</th><th scope="col" class="num">下から 10%〜90% の範囲</th><th scope="col" class="num">平均の収支</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">競馬（単勝）</th><td class="num">80%</td><td class="num">79.9%</td><td class="num">76.1〜84.0%</td><td class="num">−600 万円</td></tr>
+        <tr><th scope="row">競輪（3 連単）</th><td class="num">75%</td><td class="num">73.0%</td><td class="num">56.7〜95.0%</td><td class="num">−750 万円</td></tr>
+        <tr><th scope="row">ボートレース（3 連単）</th><td class="num">75%</td><td class="num">74.2%</td><td class="num">65.7〜84.8%</td><td class="num">−750 万円</td></tr>
+        <tr><th scope="row">オートレース（3 連単）</th><td class="num">70%</td><td class="num">68.8%</td><td class="num">55.7〜85.7%</td><td class="num">−900 万円</td></tr>
+        <tr><th scope="row">宝くじ</th><td class="num">50.0%</td><td class="num">30.7%</td><td class="num">29.5〜34.4%</td><td class="num">−1,500 万円</td></tr>
+        <tr><th scope="row">toto（BIG）</th><td class="num">50%</td><td class="num">7.1%</td><td class="num">6.1〜18.3%</td><td class="num">−1,500 万円</td></tr>
+        <tr><th scope="row">パチンコ</th><td class="num">84.1%</td><td class="num">84.2%</td><td class="num">79.4〜88.9%</td><td class="num">−476 万円</td></tr>
+        <tr><th scope="row">パチスロ</th><td class="num">87.4%</td><td class="num">87.4%</td><td class="num">84.7〜90.0%</td><td class="num">−377 万円</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>宝くじと toto は、中央値で見ると戻りがずっと少ない</h3>
+  <p>宝くじと toto の回収率は 50% ですが、3,000 万円を入れても中央値は 30.7% と 7.1% です。平均の 50% のうち、多くの部分をまれな高額当せんが占めるためです。</p>
+  <p>宝くじは、5 等・6 等・7 等の 3 つで、それぞれ売上の 10% ずつが戻ります。残りの約 20% は、10 万枚に 1 枚より当たりにくい等級に回ります。toto BIG は当せん金の 80% が 1 等に回るので、中央値は 5〜7% にとどまります。</p>
+
+  <h3>短いレースでは揺れの大きいものも 1 位になり、長いレースでは回収率の高いものが 1 位になりやすい</h3>
+  <p>30 万円のレースでは、公営競技・パチンコ・パチスロが 1 位になる割合は 13〜19% で、大きな差はありません。3,000 万円のレースでは、回収率が一番高いパチスロが 1 位になる割合が約 52% になります。オッズもこれに合わせて、パチスロは 5.7 倍から 1.9 倍に下がります。</p>
+  <p>競輪の 3 連単は 1 回の揺れが一番大きく、3,000 万円のレースでも約 16% の割合で 1 位になります。それでも中央値の回収率は 73.0% で、元の回収率の 75% に近づいていきます。</p>
+
+  <h2>このページについての注意</h2>
+  <p>お金とポイントはすべて架空です。このページは、入れ続けると回収率どおりに減っていく様子を、数字で確かめるためのものです。ギャンブルを勧めるものではありません。どのギャンブルも回収率は 100% を下回り、平均すると入れた額より少なく戻ります。</p>
+  <p>ギャンブルがやめられなくて困っている本人や家族は、近くの保健所や精神保健福祉センターに相談できます（厚生労働省「依存症対策」<sup><a href="#ref9">[9]</a></sup>）。</p>
+
+  <h2>出典</h2>
+  <ol class="refs">
+    <li id="ref1">JRA「<a href="https://www.jra.go.jp/kouza/baken/index.html">馬券のルール</a>」（勝馬投票法ごとの払戻率）</li>
+    <li id="ref2">経済産業省「<a href="https://www.meti.go.jp/policy/mono_info_service/mono/keirin_autorace/pdf/R6_keirin_unei.pdf">競輪事業の運営体制</a>」「<a href="https://www.meti.go.jp/policy/mono_info_service/mono/keirin_autorace/pdf/R6_autorace_unei.pdf">オートレース事業の運営体制</a>」（令和 6 年度）</li>
+    <li id="ref3">BOAT RACE オフィシャルウェブサイト「<a href="https://www.boatrace.jp/owsp/sp/extra/enjoy/guide/jiten/26/y_213.html">払戻金</a>」（ボートレース用語集）</li>
+    <li id="ref4">宝くじ公式サイト「<a href="https://www.takarakuji-official.jp/news/recent/?newsId=261101">「年末ジャンボ宝くじ」と「年末ジャンボミニ」</a>」（第 1134 回の当せん金と本数）</li>
+    <li id="ref5">スポーツくじオフィシャルサイト「<a href="https://www.toto-dream.com/information/20181220.html">BIGの当せん金配分割合の変更について</a>」</li>
+    <li id="ref6">遊技通信「<a href="https://www.yugitsushin.jp/news/%E3%83%80%E3%82%A4%E3%82%B3%E3%82%AF%E9%9B%BB%E6%A9%9F%E3%81%8C%E3%80%8Cdk-sis%E7%99%BD%E6%9B%B82025%E5%B9%B4%E7%89%88-2024%E5%B9%B4%E3%83%87%E3%83%BC%E3%82%BF-%E3%80%8D%E5%88%8A%E8%A1%8C%E8%A8%98/">ダイコク電機が「DK-SIS白書2025年版 -2024年データ-」刊行記者発表会を実施</a>」（2025 年 7 月 16 日）</li>
+    <li id="ref7">e-Gov 法令検索: <a href="https://laws.e-gov.go.jp/law/323AC0000000158">競馬法</a>・<a href="https://laws.e-gov.go.jp/law/323AC1000000209">自転車競技法</a>・<a href="https://laws.e-gov.go.jp/law/326AC1000000242">モーターボート競走法</a>・<a href="https://laws.e-gov.go.jp/law/325AC1000000208">小型自動車競走法</a>・<a href="https://laws.e-gov.go.jp/law/323AC0000000144">当せん金付証票法</a>・<a href="https://laws.e-gov.go.jp/law/410AC1000000063">スポーツ振興投票の実施等に関する法律</a></li>
+    <li id="ref8">e-Gov 法令検索: <a href="https://laws.e-gov.go.jp/law/360M50400000004">遊技機の認定及び型式の検定等に関する規則</a>（別表第四・別表第五の性能の規格）</li>
+    <li id="ref9">厚生労働省「<a href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000070789.html">依存症対策</a>」</li>
+  </ol>
+
+  <p class="foot">AI コーディングノート ・ <a href="../">実験レポートの一覧へ</a></p>
+</article>
+</main>
+</body>
+</html>
