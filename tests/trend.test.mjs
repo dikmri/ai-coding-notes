@@ -4381,3 +4381,101 @@ test('準惑星の候補: 昔の画像の時刻を 0.5 日ずらすと、本物�
   assert.ok(best.hits < 9, String(best.hits));
   assert.equal(C.ok, false);
 });
+
+const SUDOKU = 'tr-20261130-sudoku-unique';
+const SUDOKU_NAMES = ['sdkParse', 'sdkNew', 'sdkRun', 'sdkSolutions', 'sdkTryAssume', 'sdkApply', 'sdkMake', 'sdkRect', 'sdkBug', 'sdkCands'];
+const SUDOKU_A = '000005000000007600370600120010000007063000900059304000030100040000070590004900001';
+const SUDOKU_B = '002000000149005000000308000800010900600807000005006040000001680000053017000700002';
+
+test('数独: 答えの数を総当たりで数える（空の盤は 2 つ以上、ぶつかる盤は 0、見本の問題は 1）', () => {
+  const X = trendCore(SUDOKU, SUDOKU_NAMES);
+  assert.equal(X.sdkSolutions(new Array(81).fill(0), 2).length, 2);
+  const bad = new Array(81).fill(0);
+  bad[0] = 5; bad[8] = 5;
+  assert.equal(X.sdkSolutions(bad, 2).length, 0);
+  assert.equal(X.sdkSolutions(X.sdkParse(SUDOKU_A), 2).length, 1);
+  assert.equal(X.sdkSolutions(X.sdkParse(SUDOKU_B), 2).length, 1);
+  assert.throws(() => X.sdkParse('123'));
+});
+
+test('数独: 基本の手だけでは止まり、「答えは 1 つ」を使うと本当の答えまで解ける', () => {
+  const X = trendCore(SUDOKU, SUDOKU_NAMES);
+  for (const [str, want, n] of [[SUDOKU_A, 'rect', 2], [SUDOKU_B, 'bug', 1]]) {
+    const basic = X.sdkRun(str, false);
+    assert.equal(basic.solved, false);
+    assert.equal(basic.broken, false);
+    const run = X.sdkRun(str, true);
+    assert.equal(run.solved, true);
+    assert.equal(run.broken, false);
+    const sol = X.sdkSolutions(X.sdkParse(str), 1)[0];
+    assert.equal(run.s.g.join(''), sol.join(''));
+    const kinds = run.moves.filter((m) => m.unique).map((m) => m.kind);
+    assert.equal(kinds.filter((k) => k === want).length, n, kinds.join(','));
+  }
+});
+
+test('数独: 手が入れる数と消す候補は、どれも本当の答えと合う（乱数で作った 12 問）', () => {
+  const X = trendCore(SUDOKU, SUDOKU_NAMES);
+  let made = 0, uniq = 0;
+  for (let seed = 1; made < 12; seed++) {
+    const m = X.sdkMake(seed, '');
+    if (!m) continue;
+    made++;
+    const s = X.sdkNew(m.str);
+    const run = X.sdkRun(m.str, true);
+    for (const mv of run.moves) {
+      for (const [i, d] of mv.place) assert.equal(m.sol[i], d, mv.kind + ' ' + seed);
+      for (const [i, d] of mv.remove) assert.notEqual(m.sol[i], d, mv.kind + ' ' + seed);
+      if (mv.unique) {
+        uniq++;
+        // 仮定どおりに総当たりすると、答えは 0 個（答えが 1 つの問題なので）
+        assert.equal(X.sdkTryAssume(s, mv), 0, mv.kind + ' ' + seed);
+      }
+      X.sdkApply(s, mv);
+    }
+  }
+  assert.ok(uniq >= 12, '一意性の手 ' + uniq);
+});
+
+test('数独: 問題づくりは種が同じなら同じ問題で、見本の 2 問はこの方法で作れる', () => {
+  const X = trendCore(SUDOKU, SUDOKU_NAMES);
+  assert.equal(X.sdkMake(99, 'rect').str, SUDOKU_A);
+  assert.equal(X.sdkMake(84, 'bug').str, SUDOKU_B);
+  assert.equal(X.sdkMake(99, 'bug'), null);
+  const m = X.sdkMake(83, 'rect');
+  assert.equal(X.sdkMake(83, 'rect').str, m.str);
+  assert.equal(X.sdkSolutions(X.sdkParse(m.str), 2).length, 1);
+});
+
+test('数独: ユニーク長方形は 2 つのブロックにまたがる形だけ、BUG+1 は 3 つ目の候補が 1 マスだけのときだけ', () => {
+  const X = trendCore(SUDOKU, SUDOKU_NAMES);
+  const mask = (...ds) => ds.reduce((a, d) => a | (1 << d), 0);
+  // 空の盤に候補を直接書く。1・2 行目 × 1・2 列目は同じブロックの中なので長方形にならない
+  const make = () => { const s = X.sdkNew('0'.repeat(81)); s.c.fill(mask(1, 2, 3, 4, 5, 6, 7, 8, 9)); return s; };
+  let s = make();
+  s.c[0] = mask(1, 2); s.c[1] = mask(1, 2); s.c[9] = mask(1, 2); s.c[10] = mask(1, 2, 3);
+  for (let i = 0; i < 81; i++) if (![0, 1, 9, 10].includes(i)) s.c[i] = mask(4, 5, 6);
+  assert.equal(X.sdkRect(s), null);
+  // 1・2 行目 × 1・4 列目は 2 つのブロック（左上と上）にまたがる
+  s = make();
+  for (let i = 0; i < 81; i++) s.c[i] = mask(4, 5, 6);
+  s.c[0] = mask(1, 2); s.c[3] = mask(1, 2); s.c[9] = mask(1, 2); s.c[12] = mask(1, 2, 7);
+  const mv = X.sdkRect(s);
+  assert.equal(mv.kind, 'rect');
+  assert.equal(mv.target, 12);
+  assert.equal(mv.remove.map(([i, d]) => i + ':' + d).join(' '), '12:1 12:2');
+  // 4 つのブロックにまたがる長方形（1・4 行目 × 1・4 列目）は使わない
+  s = make();
+  for (let i = 0; i < 81; i++) s.c[i] = mask(4, 5, 6);
+  s.c[0] = mask(1, 2); s.c[3] = mask(1, 2); s.c[27] = mask(1, 2); s.c[30] = mask(1, 2, 7);
+  assert.equal(X.sdkRect(s), null);
+  // 候補が 3 つのマスが 2 つあると BUG+1 にしない
+  const st = X.sdkNew(SUDOKU_B);
+  const run = X.sdkRun(SUDOKU_B, true);
+  for (const m of run.moves) { if (m.kind === 'bug') break; X.sdkApply(st, m); }
+  const bug = X.sdkBug(st);
+  assert.equal(bug.kind, 'bug');
+  const other = st.c.findIndex((m, i) => i !== bug.target && m);
+  st.c[other] |= mask(1, 2, 3, 4, 5, 6, 7, 8, 9);
+  assert.equal(X.sdkBug(st), null);
+});

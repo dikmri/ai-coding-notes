@@ -30445,3 +30445,728 @@ dekiru.add({
     setTimeout(() => start(true), 60);
   },
 });
+
+dekiru.add({
+  id: 'tr-20261130-sudoku-unique', c: 'trend', lv: 2, date: '2026-11-30',
+  t: '「答えは 1 つ」という約束だけを使って、数独のマスを決める（ユニーク長方形と BUG+1）',
+  y: 'こたえは ひとつ という やくそく だけを つかって すうどくの ますを きめる ゆにーく ちょうほうけいと ばぐぷらすいち',
+  tags: ["Sudoku's Hidden Rule", '数独', 'ユニーク長方形', 'BUG+1', '総当たり（バックトラック）', 'scheduler.yield()', 'CSS Grid'],
+  d: "Cyrus Javan さんの記事「Sudoku's Hidden Rule」（2026-11-29）が、2026-11-30 の Hacker News で上位に入った（取得時 235 点・107 件のコメント）。"
+    + '記事は、数独の問題に書かれていない約束「答えはちょうど 1 つ」を使う解き方を紹介している。'
+    + '長方形の 4 マスに同じ 2 つの数しか入らない形（死の形）は、2 つの数を入れ替えても盤が成り立つので、答えが 1 つの問題には現れない。'
+    + 'ここから「長方形の残りの 1 マスは、その 2 つの数ではない」と分かる（ユニーク長方形）。'
+    + '空きマスの候補が全部 2 つずつになる形（BUG）も同じ理由で現れないので、1 マスだけ候補が 3 つのときは、そのマスの数が決まる（BUG+1）。\n\n'
+    + 'この見本は、候補を書き込んだ盤を 1 手ずつ解き、どの手で何が決まったかを色と文で見せる。'
+    + '基本の手は 5 つ（候補が 1 つ、入る所が 1 つ、ブロックと一列、N マスで N 個、2 つの数が 2 マス）。'
+    + '最初の 2 問は、基本の手だけでは途中で止まり、「答えは 1 つ」を使う手を入れると最後まで解ける問題。'
+    + 'どちらも、乱数で作った完成した盤から、答えが 1 つのまま数を消していき、条件に合うまで探したもの（記事の盤ではない）。'
+    + '「問題を作る」を押すと、同じ方法でブラウザの中で新しい問題を探す。'
+    + '手元の Chrome で 10 問ずつ作ると、長方形の問題は 1 問あたり平均 約 0.14 秒（盤 約 120 枚に 1 問）、BUG+1 の問題は 約 0.24 秒（約 230 枚に 1 問）だった。\n\n'
+    + '「答えは 1 つ」を使う手が出たところで「仮定を総当たりで確かめる」を押すと、仮定どおりの候補に限って総当たりで答えを数える。'
+    + '答えが 1 つの問題では、この数は必ず 0 個になる（入れ替えた盤と対になるので、0 個か 2 個以上のどちらかで、2 個以上なら問題の答えが 2 つになってしまう）。'
+    + 'つまり仮定はどこかで矛盾する。その矛盾を手で探すと長い試行錯誤になるが、「答えは 1 つ」を使えば一手で同じ結論になる。\n\n'
+    + '再現できていない所: 記事が勧めるアプリ（:) Sudoku +）の問題や難しさの段階は使っていない。'
+    + 'ユニーク長方形は 1 型だけで、2〜6 型や隠れたユニーク長方形、X-Wing などの高度な手は入れていない。'
+    + '問題を作る方法は簡単なもので、難しさは選べない。',
+  p: '候補は 1〜9 のビットの集まり（1 << d）で持ち、行・列・ブロックの 27 組と、各マスと同じ組に入る 20 マスを最初に表にしておく。'
+    + '手はやさしい順に試し、最初に見つかった 1 つを使う。\n\n'
+    + 'ユニーク長方形は、2 行 × 2 列の 4 マスが空きで、ちょうど 2 つのブロックにまたがり、3 マスの候補が同じ 2 つの数だけ、残りの 1 マスもその 2 つを含む形を探す。'
+    + '3 つ以上のブロックにまたがると、入れ替えた盤がブロックの決まりを破ることがあるので、2 つのブロックという条件が要る。\n\n'
+    + 'BUG+1 は、候補が 3 つのマスが 1 つだけで、ほかの空きマスが全部 2 つのときに使う。'
+    + 'そのマスの行・列・ブロックで候補に 3 回出てくる数を入れる。'
+    + '使う前に、余分な 1 つを除くと、どの組でもどの数も 0 回か 2 回になることを確かめる。\n\n'
+    + '総当たりは、入れられる数が一番少ない空きマスから試す。答えを 2 つ見つけた所で数えるのをやめる。'
+    + '問題を作るときは、乱数の順に数を消し、答えが 2 つ以上になったら戻す。'
+    + '探す処理は 50 ms ごとに scheduler.yield()（無いブラウザでは setTimeout）で画面に処理を返すので、探している間もボタンを押せる。',
+  refs: [
+    { title: "Cyrus Javan「Sudoku's Hidden Rule」（2026-11-29）", url: 'https://cyrusjavan.com/posts/solving-with-uniqueness/' },
+    { title: "Hacker News「Sudoku's Hidden Rule」", url: 'https://news.ycombinator.com/item?id=50695539' },
+    { title: 'SudokuWiki「BUG」（記事が挙げている BUG の解説）', url: 'https://www.sudokuwiki.org/BUG' },
+  ],
+  html: `<div class="wrap">
+  <p class="lead">数独の問題には「答えはちょうど 1 つ」という書かれていない約束がある。それを使うと、基本の手では進めない所でもマスが決まる。</p>
+  <div class="bar ctl">
+    <label class="lab">問題 <select id="pick"></select></label>
+    <button type="button" id="genR">長方形の問題を作る</button>
+    <button type="button" id="genB">BUG+1 の問題を作る</button>
+  </div>
+  <div class="bar ctl">
+    <label class="chk"><input type="checkbox" id="useU" checked> 「答えは 1 つ」を使う</label>
+    <button type="button" id="next">1 手進む</button>
+    <button type="button" id="auto">自動で解く</button>
+    <button type="button" id="reset">最初から</button>
+  </div>
+  <div class="main">
+    <div id="board" class="board" role="group" aria-label="数独の盤"></div>
+    <div class="side">
+      <p id="kind" class="kind"></p>
+      <p id="msg" class="msg" aria-live="polite"></p>
+      <div class="ctl">
+        <button type="button" id="check" hidden>仮定を総当たりで確かめる</button>
+        <p id="checkOut" class="note"></p>
+      </div>
+      <table class="stats">
+        <thead><tr><th>使った手</th><th>回数</th></tr></thead>
+        <tbody id="stats"></tbody>
+      </table>
+      <p id="info" class="note"></p>
+      <p class="note legend ctl"><span><i class="k-hl"></i>手に使ったマス</span><span><i class="k-u"></i>見ている行・列・ブロック</span><span><i class="k-x"></i>消す候補</span><span><i class="k-ok"></i>入れる数</span></p>
+    </div>
+  </div>
+</div>`,
+  css: `
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0b0f15; color: #d6dee8; font: 14px/1.6 system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    .wrap { padding: 12px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .lead { margin: 0; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .lab, .chk { display: inline-flex; gap: 6px; align-items: center; }
+    select, button { font: inherit; padding: 5px 12px; border: 1px solid #4b5b70; border-radius: 4px; background: #1a2330; color: inherit; }
+    select { max-inline-size: 15em; }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { background: #243041; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+    input[type=checkbox] { accent-color: #ffb454; inline-size: 1.1em; block-size: 1.1em; margin: 0; }
+    .main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 14px; align-items: start; }
+    .board { container-type: inline-size; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: repeat(9, minmax(0, 1fr));
+      inline-size: 100%; max-inline-size: 32rem; aspect-ratio: 1; border: 2px solid #8a9bb0; background: #0f141b; box-sizing: border-box; }
+    .cell { position: relative; display: grid; min-inline-size: 0; min-block-size: 0; overflow: hidden;
+      border-inline-end: 1px solid #2a3443; border-block-end: 1px solid #2a3443; }
+    .cell.br { border-inline-end: 2px solid #8a9bb0; }
+    .cell.bb { border-block-end: 2px solid #8a9bb0; }
+    .cell:nth-child(9n) { border-inline-end: 0; }
+    .cell:nth-child(n+73) { border-block-end: 0; }
+    .cell.u { background: #142030; }
+    .cell.bv { background: #191a2c; }
+    .cell.hl { background: #33301a; }
+    .cell.tg { box-shadow: inset 0 0 0 2px #ff8a5c; }
+    .cell b { place-self: center; font-size: 6.6cqw; font-weight: 600; line-height: 1; color: #e8eef5; }
+    .cell b.s { color: #7cc4ff; font-weight: 500; }
+    .cand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+      font: 500 2.7cqw/1 ui-monospace, Consolas, monospace; color: #8496ab; padding: 0.3cqw; }
+    .cand span { display: grid; place-items: center; border-radius: 50%; }
+    .cand .x { color: #ff7b6b; text-decoration: line-through; font-weight: 700; }
+    .cand .ok { color: #08140d; background: #6fe3a0; font-weight: 700; }
+    .gh { position: absolute; inset: 0; display: grid; pointer-events: none; }
+    /* 長方形の 4 マスは「候補 → 入れ替え A → 入れ替え B」の 3 段を繰り返す */
+    .gh span { grid-area: 1 / 1; place-self: center; font-size: 6.6cqw; font-weight: 700; line-height: 1; color: #ffd479; opacity: 0; animation: ghA 3.6s steps(1) infinite; }
+    .gh span + span { animation-name: ghB; }
+    .cell.ghost .cand { animation: ghC 3.6s steps(1) infinite; }
+    @keyframes ghA { 0% { opacity: 0; } 33.3% { opacity: 1; } 66.6% { opacity: 0; } }
+    @keyframes ghB { 0% { opacity: 0; } 66.6% { opacity: 1; } }
+    @keyframes ghC { 0% { opacity: 1; } 33.3% { opacity: 0.18; } }
+    @media (prefers-reduced-motion: reduce) {
+      .gh { display: none; }
+      .cell.ghost .cand { animation: none; }
+    }
+    .side { display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
+    .kind { margin: 0; font-size: 15px; font-weight: 600; color: #ffd479; }
+    .kind.u { color: #ff9b6b; }
+    .kind.end { color: #6fe3a0; }
+    .msg { margin: 0; min-block-size: 6.4em; }
+    .note { margin: 0; font-size: 12.5px; color: #9fb0c2; }
+    #checkOut:empty { display: none; }
+    .stats { border-collapse: collapse; font-size: 13px; inline-size: 100%; max-inline-size: 22rem; }
+    .stats th, .stats td { border-block-end: 1px solid #263140; padding: 3px 8px; text-align: start; }
+    .stats th { color: #9fb0c2; font-weight: 500; }
+    .stats td + td, .stats th + th { text-align: end; font-family: ui-monospace, Consolas, monospace; }
+    .stats tr.u td:first-child { color: #ff9b6b; }
+    .stats tr.on td { background: #1f2a38; }
+    .stats tr.sum td { color: #e8eef5; border-block-end: 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+    .legend i { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 4px; border-radius: 2px; vertical-align: -1px; }
+    .k-hl { background: #33301a; outline: 1px solid #6b6430; }
+    .k-u { background: #142030; outline: 1px solid #2e4560; }
+    .k-x { background: #ff7b6b; }
+    .k-ok { background: #6fe3a0; }
+    /* 一覧の小窓では、盤と手の数だけを見せる */
+    .thumb .ctl, .thumb .lead, .thumb .msg, .thumb #info { display: none; }
+    .thumb .wrap { padding: 5px; }
+    .thumb .main { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+    .thumb .board { inline-size: calc(100vh - 14px); }
+    .thumb .kind { font-size: 13px; }
+    .thumb .stats { font-size: 11px; }
+    .thumb .stats th, .thumb .stats td { padding: 1px 3px; white-space: nowrap; }
+    .thumb .stats tr.sum { display: none; }
+  `,
+  core() {
+    // 盤は 81 個の数（0 は空き）。候補は 1〜9 のビット（1 << d）の集まりで持つ
+    const SDK_ALL = 0x3fe;
+    const SDK_R = [], SDK_C = [], SDK_B = [];
+    for (let i = 0; i < 81; i++) {
+      SDK_R[i] = (i / 9) | 0; SDK_C[i] = i % 9;
+      SDK_B[i] = ((SDK_R[i] / 3) | 0) * 3 + ((SDK_C[i] / 3) | 0);
+    }
+    // 0〜8 は行、9〜17 は列、18〜26 はブロック
+    const SDK_UNITS = [];
+    for (let k = 0; k < 27; k++) SDK_UNITS.push([]);
+    for (let i = 0; i < 81; i++) {
+      SDK_UNITS[SDK_R[i]].push(i); SDK_UNITS[9 + SDK_C[i]].push(i); SDK_UNITS[18 + SDK_B[i]].push(i);
+    }
+    const SDK_PEERS = [];
+    for (let i = 0; i < 81; i++) {
+      const s = new Set();
+      for (const u of [SDK_R[i], 9 + SDK_C[i], 18 + SDK_B[i]]) for (const j of SDK_UNITS[u]) if (j !== i) s.add(j);
+      SDK_PEERS.push([...s]);
+    }
+    const SDK_BOXNAME = ['左上', '上', '右上', '左', '中央', '右', '左下', '下', '右下'];
+
+    function sdkBits(m) {
+      const out = [];
+      for (let d = 1; d <= 9; d++) if (m & (1 << d)) out.push(d);
+      return out;
+    }
+    function sdkPop(m) {
+      let n = 0;
+      while (m) { m &= m - 1; n++; }
+      return n;
+    }
+    function sdkPos(i) { return (SDK_R[i] + 1) + '行' + (SDK_C[i] + 1) + '列'; }
+    function sdkUnitName(u) {
+      if (u < 9) return (u + 1) + '行目';
+      if (u < 18) return (u - 8) + '列目';
+      return SDK_BOXNAME[u - 18] + 'のブロック';
+    }
+    function sdkParse(str) {
+      const s = String(str).replace(/[^0-9.]/g, '');
+      if (s.length !== 81) throw new Error('81 マスではありません: ' + s.length);
+      return Array.from(s, (ch) => (ch === '.' ? 0 : +ch));
+    }
+    // 盤から候補を作る（入っている数と同じ行・列・ブロックの数を除く）
+    function sdkCands(g) {
+      const c = new Array(81).fill(0);
+      for (let i = 0; i < 81; i++) {
+        if (g[i]) continue;
+        let m = SDK_ALL;
+        for (const j of SDK_PEERS[i]) if (g[j]) m &= ~(1 << g[j]);
+        c[i] = m;
+      }
+      return c;
+    }
+    function sdkNew(str) {
+      const g = sdkParse(str);
+      return { g, c: sdkCands(g), given: g.map((v) => v > 0) };
+    }
+    function sdkCopy(s) { return { g: s.g.slice(), c: s.c.slice(), given: s.given }; }
+    function sdkPlace(s, i, d) {
+      s.g[i] = d; s.c[i] = 0;
+      for (const j of SDK_PEERS[i]) s.c[j] &= ~(1 << d);
+    }
+    function sdkApply(s, mv) {
+      for (const [i, d] of mv.place) sdkPlace(s, i, d);
+      for (const [i, d] of mv.remove) s.c[i] &= ~(1 << d);
+      return s;
+    }
+    function sdkDone(s) { return s.g.every((v) => v > 0); }
+    // 置いた数が同じ行・列・ブロックでぶつかっていないか、空きマスに候補が残っているか
+    function sdkBroken(s) {
+      for (let i = 0; i < 81; i++) {
+        if (!s.g[i]) { if (!s.c[i]) return true; continue; }
+        for (const j of SDK_PEERS[i]) if (s.g[j] === s.g[i]) return true;
+      }
+      return false;
+    }
+
+    // --- 基本の解き方 ---
+    function sdkNakedSingle(s) {
+      for (let i = 0; i < 81; i++) {
+        if (s.g[i] || sdkPop(s.c[i]) !== 1) continue;
+        const d = sdkBits(s.c[i])[0];
+        return { kind: 'single', name: '候補が 1 つ', place: [[i, d]], remove: [], cells: [i],
+          text: sdkPos(i) + ' に入れられる数は ' + d + ' だけ。' };
+      }
+      return null;
+    }
+    function sdkHiddenSingle(s) {
+      for (let u = 0; u < 27; u++) {
+        for (let d = 1; d <= 9; d++) {
+          const b = 1 << d;
+          let at = -1, n = 0;
+          for (const j of SDK_UNITS[u]) if (s.c[j] & b) { at = j; n++; }
+          if (n === 1) {
+            return { kind: 'hidden', name: '入る所が 1 つ', place: [[at, d]], remove: [], cells: [at], unit: u,
+              text: sdkUnitName(u) + 'で ' + d + ' を入れられるマスは ' + sdkPos(at) + ' だけ。' };
+          }
+        }
+      }
+      return null;
+    }
+    // ブロックの中の d が 1 行（1 列）にそろうと、その行（列）のブロックの外から d を消せる。逆も同じ
+    function sdkLocked(s) {
+      for (let bx = 0; bx < 9; bx++) {
+        for (let d = 1; d <= 9; d++) {
+          const b = 1 << d;
+          const cells = SDK_UNITS[18 + bx].filter((j) => s.c[j] & b);
+          if (cells.length < 2) continue;
+          for (const [key, base, label] of [[SDK_R, 0, '行'], [SDK_C, 9, '列']]) {
+            const line = key[cells[0]];
+            if (!cells.every((j) => key[j] === line)) continue;
+            const rm = SDK_UNITS[base + line].filter((j) => SDK_B[j] !== bx && (s.c[j] & b));
+            if (rm.length) {
+              return { kind: 'locked', name: 'ブロックの中で一列', place: [], remove: rm.map((j) => [j, d]), cells, unit: 18 + bx,
+                text: sdkUnitName(18 + bx) + 'の ' + d + ' は ' + sdkUnitName(base + line) + 'にしか入らない。'
+                  + 'だから同じ' + label + 'のほかのブロックから ' + d + ' を消す。' };
+            }
+          }
+        }
+      }
+      for (let u = 0; u < 18; u++) {
+        for (let d = 1; d <= 9; d++) {
+          const b = 1 << d;
+          const cells = SDK_UNITS[u].filter((j) => s.c[j] & b);
+          if (cells.length < 2) continue;
+          const bx = SDK_B[cells[0]];
+          if (!cells.every((j) => SDK_B[j] === bx)) continue;
+          const rm = SDK_UNITS[18 + bx].filter((j) => !SDK_UNITS[u].includes(j) && (s.c[j] & b));
+          if (rm.length) {
+            return { kind: 'locked', name: '一列がブロックの中', place: [], remove: rm.map((j) => [j, d]), cells, unit: u,
+              text: sdkUnitName(u) + 'の ' + d + ' は ' + sdkUnitName(18 + bx) + 'の中にしか入らない。'
+                + 'だからそのブロックのほかのマスから ' + d + ' を消す。' };
+          }
+        }
+      }
+      return null;
+    }
+    // 2〜3 マスの候補を合わせて 2〜3 個なら、その数は同じ行・列・ブロックのほかのマスに入らない
+    function sdkNakedSet(s) {
+      for (const size of [2, 3]) {
+        for (let u = 0; u < 27; u++) {
+          const open = SDK_UNITS[u].filter((j) => s.c[j] && sdkPop(s.c[j]) <= size);
+          const pick = (start, chosen, mask) => {
+            if (chosen.length === size) {
+              if (sdkPop(mask) !== size) return null;
+              const rm = [];
+              for (const j of SDK_UNITS[u]) {
+                if (chosen.includes(j) || !(s.c[j] & mask)) continue;
+                for (const d of sdkBits(s.c[j] & mask)) rm.push([j, d]);
+              }
+              return rm.length ? { chosen, mask, rm } : null;
+            }
+            for (let k = start; k < open.length; k++) {
+              const m = mask | s.c[open[k]];
+              if (sdkPop(m) > size) continue;
+              const r = pick(k + 1, chosen.concat(open[k]), m);
+              if (r) return r;
+            }
+            return null;
+          };
+          const r = pick(0, [], 0);
+          if (r) {
+            const ds = sdkBits(r.mask).join('・');
+            return { kind: 'naked', name: size + ' マスで ' + size + ' 個の数', place: [], remove: r.rm, cells: r.chosen, unit: u,
+              text: sdkUnitName(u) + 'の ' + size + ' マス（' + r.chosen.map(sdkPos).join('、') + '）は、候補が合わせて ' + ds + ' だけ。'
+                + 'この ' + size + ' 個の数はこの ' + size + ' マスで使い切るので、ほかのマスから消す。' };
+          }
+        }
+      }
+      return null;
+    }
+    // 2 つの数が同じ 2 マスにしか入らないなら、その 2 マスのほかの候補を消せる
+    function sdkHiddenPair(s) {
+      for (let u = 0; u < 27; u++) {
+        const where = [];
+        for (let d = 1; d <= 9; d++) where[d] = SDK_UNITS[u].filter((j) => s.c[j] & (1 << d));
+        for (let a = 1; a <= 9; a++) {
+          if (where[a].length !== 2) continue;
+          for (let b = a + 1; b <= 9; b++) {
+            if (where[b].length !== 2 || where[b][0] !== where[a][0] || where[b][1] !== where[a][1]) continue;
+            const keep = (1 << a) | (1 << b);
+            const rm = [];
+            for (const j of where[a]) for (const d of sdkBits(s.c[j] & ~keep)) rm.push([j, d]);
+            if (rm.length) {
+              return { kind: 'hiddenpair', name: '2 つの数が 2 マスだけ', place: [], remove: rm, cells: where[a], unit: u,
+                text: sdkUnitName(u) + 'で ' + a + ' と ' + b + ' が入るのは ' + where[a].map(sdkPos).join(' と ') + ' だけ。'
+                  + 'この 2 マスは ' + a + ' と ' + b + ' で埋まるので、ほかの候補を消す。' };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    // --- 「答えは 1 つ」を使う解き方 ---
+    // 2 行 × 2 列の長方形の 4 マスが 2 つのブロックにまたがり、4 マスとも候補が {a, b} だと、
+    // a と b を入れ替えても盤が成り立つので答えが 2 つになる（死の形）。3 マスが {a, b} だけなら、
+    // 残りの 1 マスは a でも b でもないと分かる（ユニーク長方形の 1 型）
+    function sdkRect(s) {
+      for (let r1 = 0; r1 < 9; r1++) for (let r2 = r1 + 1; r2 < 9; r2++) {
+        for (let c1 = 0; c1 < 9; c1++) for (let c2 = c1 + 1; c2 < 9; c2++) {
+          const cells = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+          if (cells.some((j) => s.g[j])) continue;
+          const boxes = new Set(cells.map((j) => SDK_B[j]));
+          if (boxes.size !== 2) continue;
+          const common = cells.reduce((m, j) => m & s.c[j], SDK_ALL);
+          if (sdkPop(common) < 2) continue;
+          const ds = sdkBits(common);
+          for (let x = 0; x < ds.length; x++) for (let y = x + 1; y < ds.length; y++) {
+            const pair = (1 << ds[x]) | (1 << ds[y]);
+            const extra = cells.filter((j) => s.c[j] !== pair);
+            if (extra.length !== 1) continue;
+            const t = extra[0], a = ds[x], b = ds[y];
+            const rest = cells.filter((j) => j !== t);
+            return { kind: 'rect', name: 'ユニーク長方形', unique: true, place: [], remove: [[t, a], [t, b]], cells, target: t, digits: [a, b],
+              text: '長方形の 4 マス（' + cells.map(sdkPos).join('、') + '）は 2 つのブロックにまたがる。'
+                + rest.map(sdkPos).join('・') + ' の候補は ' + a + ' と ' + b + ' だけ。'
+                + 'もし ' + sdkPos(t) + ' まで ' + a + ' か ' + b + ' なら、4 マスの ' + a + ' と ' + b + ' を入れ替えた盤も同じように成り立つ。'
+                + 'すると答えがちょうど 1 つにはならない（死の形）。答えは 1 つと決まっているので、' + sdkPos(t) + ' から ' + a + ' と ' + b + ' を消す。' };
+          }
+        }
+      }
+      return null;
+    }
+    // 空きマスの候補が全部 2 つずつだと、答えは 0 個か 2 個以上（BUG）。1 マスだけ 3 つのときは、
+    // そのマスに「同じ行・列・ブロックで 3 回出てくる数」を入れると BUG を避けられる（BUG+1）
+    function sdkBug(s) {
+      let t = -1;
+      for (let i = 0; i < 81; i++) {
+        if (s.g[i]) continue;
+        const n = sdkPop(s.c[i]);
+        if (n === 2) continue;
+        if (n !== 3 || t >= 0) return null;
+        t = i;
+      }
+      if (t < 0) return null;
+      let pick = 0;
+      for (const d of sdkBits(s.c[t])) {
+        const b = 1 << d;
+        const cnt = [SDK_R[t], 9 + SDK_C[t], 18 + SDK_B[t]].map((u) => SDK_UNITS[u].filter((j) => s.c[j] & b).length);
+        if (cnt.every((n) => n === 3)) { if (pick) return null; pick = d; }
+      }
+      if (!pick) return null;
+      // 余分な 1 つを除くと、どの行・列・ブロックでも各数がちょうど 2 回（または 0 回）になるか確かめる
+      for (let u = 0; u < 27; u++) {
+        for (let d = 1; d <= 9; d++) {
+          const b = 1 << d;
+          let n = 0;
+          for (const j of SDK_UNITS[u]) if (s.c[j] & b) n++;
+          if (d === pick && SDK_UNITS[u].includes(t)) n--;
+          if (n !== 0 && n !== 2) return null;
+        }
+      }
+      const others = sdkBits(s.c[t] & ~(1 << pick));
+      return { kind: 'bug', name: 'BUG+1', unique: true, place: [[t, pick]], remove: [], cells: [t], target: t, digits: others,
+        text: '空きマスの候補は ' + sdkPos(t) + ' を除いて全部 2 つずつ。もし ' + sdkPos(t) + ' も ' + others.join(' か ') + ' なら、'
+          + '全部の空きマスを「もう片方の候補」に替えた盤も成り立ち、答えがちょうど 1 つにはならない（BUG: Bivalue Universal Grave。空きマスの候補が全部 2 つずつの形）。'
+          + 'だから ' + sdkPos(t) + ' は残りの ' + pick + '。' + pick + ' は、このマスの行・列・ブロックのそれぞれで候補に 3 回出てくる数。' };
+    }
+
+    const SDK_BASIC = [sdkNakedSingle, sdkHiddenSingle, sdkLocked, sdkNakedSet, sdkHiddenPair];
+    const SDK_UNIQUE = [sdkRect, sdkBug];
+    function sdkNext(s, useUnique) {
+      for (const f of SDK_BASIC) { const mv = f(s); if (mv) return mv; }
+      if (useUnique) for (const f of SDK_UNIQUE) { const mv = f(s); if (mv) return mv; }
+      return null;
+    }
+    // 解けるところまで進め、使った手を並べる
+    function sdkRun(str, useUnique, max) {
+      const s = sdkNew(str), moves = [];
+      const limit = max || 400;
+      while (!sdkDone(s) && moves.length < limit) {
+        const mv = sdkNext(s, useUnique);
+        if (!mv) break;
+        moves.push(mv);
+        sdkApply(s, mv);
+      }
+      return { s, moves, solved: sdkDone(s), broken: sdkBroken(s) };
+    }
+
+    // 総当たりで答えを数える。allow があれば、空きマスの数をその候補の中に限る
+    function sdkSolutions(g, limit, allow) {
+      const a = g.slice(), R = new Array(9).fill(0), C = new Array(9).fill(0), B = new Array(9).fill(0);
+      for (let i = 0; i < 81; i++) {
+        if (!a[i]) continue;
+        const m = 1 << a[i];
+        if ((R[SDK_R[i]] | C[SDK_C[i]] | B[SDK_B[i]]) & m) return [];
+        R[SDK_R[i]] |= m; C[SDK_C[i]] |= m; B[SDK_B[i]] |= m;
+      }
+      const sols = [];
+      const rec = () => {
+        let best = -1, bm = 0, bc = 10;
+        for (let i = 0; i < 81; i++) {
+          if (a[i]) continue;
+          let m = ~(R[SDK_R[i]] | C[SDK_C[i]] | B[SDK_B[i]]) & SDK_ALL;
+          if (allow && allow[i]) m &= allow[i];
+          const k = sdkPop(m);
+          if (k < bc) { bc = k; best = i; bm = m; if (k <= 1) break; }
+        }
+        if (best < 0) { sols.push(a.slice()); return sols.length >= limit; }
+        if (bc === 0) return false;
+        const r = SDK_R[best], c = SDK_C[best], b = SDK_B[best];
+        for (const d of sdkBits(bm)) {
+          const m = 1 << d;
+          a[best] = d; R[r] |= m; C[c] |= m; B[b] |= m;
+          if (rec()) return true;
+          a[best] = 0; R[r] &= ~m; C[c] &= ~m; B[b] &= ~m;
+        }
+        return false;
+      };
+      rec();
+      return sols;
+    }
+    // 「答えは 1 つ」を使った手の仮定を確かめる。仮定どおりの候補に限って答えを 2 つまで探す
+    function sdkTryAssume(s, mv) {
+      const allow = s.c.slice();
+      if (mv.kind === 'rect') allow[mv.target] = (1 << mv.digits[0]) | (1 << mv.digits[1]);
+      else if (mv.kind === 'bug') allow[mv.target] = mv.digits.reduce((m, d) => m | (1 << d), 0);
+      else return null;
+      return sdkSolutions(s.g, 2, allow).length;
+    }
+
+    // --- 問題づくり（種が同じなら同じ問題） ---
+    function sdkRand(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function sdkShuffle(a, r) {
+      for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+    // 1 行目と中央のブロックを乱数で並べ、残りを総当たりで埋めて完成した盤を作る。
+    // そこから乱数の順に数を消し、答えが 1 つのままなら消したままにする
+    function sdkMake(seed, want) {
+      const r = sdkRand(seed), g = new Array(81).fill(0);
+      sdkShuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], r).forEach((d, k) => (g[k] = d));
+      const mid = [30, 31, 32, 39, 40, 41, 48, 49, 50];
+      sdkShuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], r).forEach((d, k) => (g[mid[k]] = d));
+      const first = sdkSolutions(g, 1);
+      if (!first.length) return null;
+      const sol = first[0], p = sol.slice();
+      for (const i of sdkShuffle([...Array(81).keys()], r)) {
+        const v = p[i];
+        p[i] = 0;
+        if (sdkSolutions(p, 2).length !== 1) p[i] = v;
+      }
+      const str = p.join('');
+      if (sdkRun(str, false).solved) return null;
+      const run = sdkRun(str, true);
+      if (!run.solved || run.broken || run.s.g.join('') !== sol.join('')) return null;
+      const kinds = run.moves.filter((m) => m.unique).map((m) => m.kind);
+      if (want && !kinds.includes(want)) return null;
+      return { str, sol, kinds };
+    }
+  },
+  js() {
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const PRESETS = [
+      { name: '長方形が 2 回要る問題', str: '000005000000007600370600120010000007063000900059304000030100040000070590004900001' },
+      { name: 'BUG+1 が要る問題', str: '002000000149005000000308000800010900600807000005006040000001680000053017000700002' },
+    ];
+    const KINDS = [
+      ['single', '候補が 1 つ'], ['hidden', '入る所が 1 つ'], ['locked', 'ブロックと一列'], ['naked', 'N マスで N 個'],
+      ['hiddenpair', '2 つの数が 2 マス'], ['rect', 'ユニーク長方形'], ['bug', 'BUG+1'],
+    ];
+    const el = (id) => document.getElementById(id);
+    const boardEl = el('board'), pickEl = el('pick'), useEl = el('useU'), msgEl = el('msg'), kindEl = el('kind');
+    const checkEl = el('check'), checkOutEl = el('checkOut'), statsEl = el('stats'), infoEl = el('info');
+    const nextEl = el('next'), autoEl = el('auto'), genR = el('genR'), genB = el('genB');
+
+    const cellEls = [];
+    for (let i = 0; i < 81; i++) {
+      const d = document.createElement('div');
+      d.className = 'cell' + (SDK_C[i] === 2 || SDK_C[i] === 5 ? ' br' : '') + (SDK_R[i] === 2 || SDK_R[i] === 5 ? ' bb' : '');
+      boardEl.append(d);
+      cellEls.push(d);
+    }
+    const options = PRESETS.slice();
+    function fillPick(sel) {
+      pickEl.replaceChildren(...options.map((o, k) => new Option(o.name, String(k))));
+      pickEl.value = String(sel);
+    }
+    fillPick(0);
+
+    let puzzle = PRESETS[0].str, st = null, pending = null, count = {}, removed = 0, steps = 0;
+    let autoTimer = 0, busy = false;
+
+    function reset() {
+      stopAuto();
+      st = sdkNew(puzzle);
+      count = {}; removed = 0; steps = 0;
+      checkOutEl.textContent = '';
+      think();
+      render();
+      const sols = sdkSolutions(st.g, 2).length;
+      infoEl.textContent = '最初の数 ' + st.given.filter(Boolean).length + ' 個。総当たりで数えた答えの数: ' + sols + ' 個。';
+    }
+    function think() {
+      pending = sdkDone(st) ? null : sdkNext(st, useEl.checked);
+    }
+    function stepOnce() {
+      if (!pending) return false;
+      sdkApply(st, pending);
+      count[pending.kind] = (count[pending.kind] || 0) + 1;
+      removed += pending.remove.length;
+      steps++;
+      checkOutEl.textContent = '';
+      think();
+      render();
+      return true;
+    }
+
+    function render() {
+      const mv = pending;
+      const hl = new Set(mv ? mv.cells : []);
+      const unit = new Set(mv && mv.unit !== undefined ? SDK_UNITS[mv.unit] : []);
+      const rmAt = new Map(), okAt = new Map();
+      if (mv) {
+        for (const [i, d] of mv.remove) { if (!rmAt.has(i)) rmAt.set(i, new Set()); rmAt.get(i).add(d); }
+        for (const [i, d] of mv.place) okAt.set(i, d);
+      }
+      // ユニーク長方形は、4 マスに 2 つの数を入れ替えた 2 通りを交互に重ねて見せる
+      const ghost = new Map();
+      if (mv && mv.kind === 'rect') {
+        const [a, b] = mv.digits;
+        mv.cells.forEach((i, k) => ghost.set(i, k === 0 || k === 3 ? [a, b] : [b, a]));
+      }
+      for (let i = 0; i < 81; i++) {
+        const c = cellEls[i];
+        c.className = 'cell' + (SDK_C[i] === 2 || SDK_C[i] === 5 ? ' br' : '') + (SDK_R[i] === 2 || SDK_R[i] === 5 ? ' bb' : '');
+        if (unit.has(i)) c.classList.add('u');
+        if (mv && mv.kind === 'bug' && !st.g[i]) c.classList.add('bv');
+        if (hl.has(i)) c.classList.add('hl');
+        if (mv && mv.target === i) c.classList.add('tg');
+        if (st.g[i]) {
+          c.innerHTML = '<b' + (st.given[i] ? '' : ' class="s"') + '>' + st.g[i] + '</b>';
+          continue;
+        }
+        let h = '<span class="cand">';
+        for (let d = 1; d <= 9; d++) {
+          if (!(st.c[i] & (1 << d))) { h += '<span></span>'; continue; }
+          const cls = okAt.get(i) === d ? ' class="ok"' : rmAt.has(i) && rmAt.get(i).has(d) ? ' class="x"' : '';
+          h += '<span' + cls + '>' + d + '</span>';
+        }
+        h += '</span>';
+        if (ghost.has(i)) {
+          c.classList.add('ghost');
+          const [p, q] = ghost.get(i);
+          h += '<span class="gh" aria-hidden="true"><span>' + p + '</span><span>' + q + '</span></span>';
+        }
+        c.innerHTML = h;
+      }
+      const left = st.g.filter((v) => !v).length;
+      kindEl.className = 'kind';
+      if (mv) {
+        kindEl.textContent = THUMB ? mv.name : '次の手: ' + mv.name + (mv.unique ? '（「答えは 1 つ」を使う）' : '');
+        if (mv.unique) kindEl.classList.add('u');
+        msgEl.textContent = mv.text;
+      } else if (!left) {
+        kindEl.textContent = '解けた';
+        kindEl.classList.add('end');
+        const u = (count.rect || 0) + (count.bug || 0);
+        msgEl.textContent = '全部で ' + steps + ' 手。そのうち「答えは 1 つ」を使った手は ' + u + ' 手。';
+      } else {
+        kindEl.textContent = '行き止まり';
+        msgEl.textContent = useEl.checked
+          ? 'この見本の手では、ここから先へ進めない（空きマス ' + left + '）。'
+          : '基本の 5 つの手では、ここから先へ進めない（空きマス ' + left + '）。'
+            + '残りを手で解くには、どこかに仮の数を入れて矛盾を探す試行錯誤が要る。「答えは 1 つ」を使う を入れると続きを解ける。';
+      }
+      checkEl.hidden = !(mv && mv.unique);
+      nextEl.disabled = !mv;
+      let rows = '';
+      for (const [k, name] of KINDS) {
+        const n = count[k] || 0;
+        const cls = [k === 'rect' || k === 'bug' ? 'u' : '', mv && mv.kind === k ? 'on' : ''].filter(Boolean).join(' ');
+        rows += '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + name + '</td><td>' + n + '</td></tr>';
+      }
+      rows += '<tr class="sum"><td>合計 / 消した候補 / 空きマス</td><td>' + steps + ' / ' + removed + ' / ' + left + '</td></tr>';
+      statsEl.innerHTML = rows;
+    }
+
+    // 自動で解く。基本の手は速く、「答えは 1 つ」を使う手の前では止まって見せる
+    function stopAuto() {
+      clearTimeout(autoTimer);
+      autoTimer = 0;
+      autoEl.textContent = '自動で解く';
+    }
+    function tick() {
+      const wasUnique = pending && pending.unique;
+      if (!stepOnce()) {
+        if (THUMB) { autoTimer = setTimeout(() => { reset(); startAuto(); }, 2600); return; }
+        stopAuto();
+        return;
+      }
+      const wait = pending && pending.unique ? 3800 : wasUnique ? 500 : (THUMB ? 110 : 160);
+      autoTimer = setTimeout(tick, wait);
+    }
+    function startAuto() {
+      autoEl.textContent = '止める';
+      autoTimer = setTimeout(tick, pending && pending.unique ? 3800 : 400);
+    }
+    autoEl.addEventListener('click', () => (autoTimer ? stopAuto() : startAuto()));
+    nextEl.addEventListener('click', () => { stopAuto(); stepOnce(); });
+    el('reset').addEventListener('click', reset);
+    pickEl.addEventListener('change', () => { puzzle = options[+pickEl.value].str; reset(); });
+    useEl.addEventListener('change', () => { checkOutEl.textContent = ''; think(); render(); });
+
+    checkEl.addEventListener('click', () => {
+      const mv = pending;
+      if (!mv || !mv.unique) return;
+      const t0 = performance.now();
+      const n = sdkTryAssume(st, mv);
+      const all = sdkSolutions(sdkParse(puzzle), 2).length;
+      const ms = performance.now() - t0;
+      const what = mv.kind === 'rect'
+        ? sdkPos(mv.target) + ' も ' + mv.digits.join(' か ')
+        : sdkPos(mv.target) + ' が ' + mv.digits.join(' か ');
+      checkOutEl.textContent = '仮定「' + what + '」のまま、今の候補の中で総当たりすると、答えは ' + n + ' 個'
+        + '（問題そのものの答えは ' + all + ' 個、' + ms.toFixed(1) + ' ms）。'
+        + (n === 0
+          ? '仮定はどこかで矛盾する。手で矛盾を探すと長くなるが、「答えは 1 つ」を使えば一手で同じ結論になる。'
+          : '仮定のままだと答えが 2 つ以上になり、問題の約束に合わない。');
+    });
+
+    // 問題を探す。50 ms ごとに画面へ処理を返し、探している間も操作できるようにする
+    const pause = () => ('scheduler' in window && 'yield' in window.scheduler
+      ? window.scheduler.yield()
+      : new Promise((res) => setTimeout(res, 0)));
+    async function generate(want, label) {
+      if (busy) return;
+      busy = true;
+      genR.disabled = genB.disabled = true;
+      stopAuto();
+      let seed = (Math.random() * 2147483647) >>> 0, tried = 0, found = null;
+      const t0 = performance.now();
+      let deadline = t0 + 50;
+      while (!found && performance.now() - t0 < 30000) {
+        found = sdkMake(seed, want);
+        tried++;
+        if (!found) seed++;
+        if (performance.now() >= deadline) {
+          kindEl.className = 'kind';
+          kindEl.textContent = '問題を探している';
+          msgEl.textContent = '乱数で作った盤 ' + tried + ' 枚を調べた。答えが 1 つで、基本の手だけでは止まり、' + label + ' を使うと解ける盤を探している。';
+          await pause();
+          deadline = performance.now() + 50;
+        }
+      }
+      const sec = ((performance.now() - t0) / 1000).toFixed(2);
+      busy = false;
+      genR.disabled = genB.disabled = false;
+      if (!found) {
+        msgEl.textContent = '30 秒探しても見つからなかった（' + tried + ' 枚）。';
+        return;
+      }
+      const opt = { name: '作った問題（' + label + '・種 ' + seed + '）', str: found.str };
+      if (options.length > PRESETS.length) options[PRESETS.length] = opt; else options.push(opt);
+      fillPick(PRESETS.length);
+      puzzle = found.str;
+      useEl.checked = true;
+      reset();
+      infoEl.textContent += ' 盤 ' + tried + ' 枚を調べて ' + sec + ' 秒で見つけた。';
+    }
+    genR.addEventListener('click', () => generate('rect', 'ユニーク長方形'));
+    genB.addEventListener('click', () => generate('bug', 'BUG+1'));
+
+    reset();
+    if (THUMB) startAuto();
+  },
+});
