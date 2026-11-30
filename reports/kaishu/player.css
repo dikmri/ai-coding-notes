@@ -1,0 +1,228 @@
+/* 回収率レースの画面。暗い地の計器盤に、グラフ 2 枚と順位表を並べる。
+   部品の名前は site.css とぶつからないよう、すべて kr- で始める。
+   色はデータ（8 つのギャンブル）にだけ使い、操作の部品は白黒で作る。
+   ふだんは記事より少し広い幅で、画面の高さに収まる大きさ。「ページいっぱい」（.is-fit）と「全画面」（:fullscreen）では画面全体を使い、スクロールを出さない。 */
+.kr {
+  --k-bg: #0b0d0f;
+  --k-surface: #101214;
+  --k-panel: #14181c;
+  --k-line: #262d34;
+  --k-text: #e6ebf0;
+  --k-text2: #a9b3be;
+  --k-muted: #7f8994;
+  --k-hi: #f2f4f6;
+  --c-keiba: #3987e5; --c-keirin: #d95926; --c-boat: #199e70; --c-auto: #c98500;
+  --c-jumbo: #d55181; --c-toto: #0ca30c; --c-pachinko: #9085e9; --c-pachislot: #e66767;
+  --kr-w: min(calc(100vw - 2rem), 1360px);
+  container: kr / inline-size;
+  color-scheme: dark;
+  accent-color: var(--k-hi);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  inline-size: var(--kr-w);
+  margin: 1.5rem 0 1rem;
+  margin-inline: calc((100% - var(--kr-w)) / 2);
+  background: var(--k-bg);
+  color: var(--k-text);
+  border: 1px solid var(--k-line);
+  font: 500 12px/1.45 "JetBrains Mono", "IBM Plex Sans JP", ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.kr *, .kr *::before, .kr *::after { box-sizing: border-box; }
+.kr [hidden] { display: none !important; }
+/* 記事の CSS（.report figure・.report p・.report td など、詳細度が高い）をプレーヤーの中では打ち消す */
+.kr :is(p, ol, ul) { margin: 0; max-inline-size: none; }
+.kr figure.kr-fig { margin: 0; }
+.kr .kr-board :is(th, td) { vertical-align: middle; }
+.kr button {
+  font: inherit; font-weight: 700; color: var(--k-text);
+  background: transparent; border: 1px solid var(--k-line); border-radius: 2px;
+  padding: 3px 9px; min-block-size: 30px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.kr button:hover:not(:disabled) { border-color: var(--k-muted); }
+.kr button[aria-pressed="true"] { border-color: var(--k-hi); color: var(--k-hi); box-shadow: inset 0 -2px 0 var(--k-hi); }
+.kr button:disabled { opacity: 0.38; cursor: default; }
+.kr :is(button, input):focus-visible { outline: 2px solid var(--k-hi); outline-offset: 2px; }
+.kr button.kr-play { background: var(--k-hi); border-color: var(--k-hi); color: #0b0d0f; min-inline-size: 8.5em; }
+.kr button.kr-play:disabled { opacity: 0.5; }
+.kr-lab { color: var(--k-muted); font-weight: 700; letter-spacing: 0.04em; }
+.kr output { font-weight: 700; }
+
+/* 上の帯 */
+.kr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px; border-block-end: 1px solid var(--k-line); background: var(--k-panel); }
+.kr-title { font-weight: 700; white-space: nowrap; }
+.kr-title b { color: var(--k-hi); letter-spacing: 0.16em; margin-inline-end: 0.6em; }
+.kr-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.kr-group .kr-lab { margin-inline-end: 2px; }
+.kr-spacer { flex: 1 1 0; }
+.kr-seed { color: var(--k-muted); white-space: nowrap; }
+
+/* 本体: 左にグラフ 2 枚、右に順位表と予想 */
+.kr-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  block-size: clamp(540px, 52cqi, calc(100dvh - 110px));
+  min-block-size: 0;
+}
+.kr-charts { position: relative; display: grid; grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr); min-block-size: 0; border-inline-end: 1px solid var(--k-line); }
+.kr-fig { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; padding: 6px 4px 2px 8px; background: var(--k-surface); }
+.kr-fig + .kr-fig { border-block-start: 1px solid var(--k-line); }
+.kr-fig figcaption { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; color: var(--k-text2); margin: 0 0 2px; font-size: 11px; }
+.kr-fig figcaption b { color: var(--k-text); font-size: 12px; }
+.kr-cv { position: relative; min-block-size: 0; }
+.kr-cv canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; display: block; cursor: crosshair; touch-action: pan-y; }
+
+/* グラフの読み取り（十字線の値） */
+.kr-tip {
+  position: absolute; z-index: 3; pointer-events: none;
+  min-inline-size: 15em; padding: 6px 8px;
+  background: rgb(16 18 20 / 0.94); border: 1px solid var(--k-line); border-radius: 2px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+.kr-tip-head { color: var(--k-muted); margin-block-end: 3px; }
+.kr-tip-row { display: grid; grid-template-columns: 14px auto 1fr auto; gap: 6px; align-items: center; }
+.kr-tip-row i { block-size: 2px; background: var(--c); }
+.kr-tip-row b { color: var(--k-text); text-align: end; }
+.kr-tip-row span { color: var(--k-text2); }
+.kr-tip-row em { font-style: normal; color: var(--k-muted); text-align: end; min-inline-size: 4.5em; }
+
+/* スタート前の説明（グラフの上に重ねる） */
+.kr-hint { position: absolute; inset-inline: 0; inset-block-start: 26%; z-index: 2; text-align: center; pointer-events: none; color: var(--k-text2); line-height: 1.7; }
+.kr-hint::first-line { color: var(--k-text); font-weight: 700; }
+
+/* 右側 */
+.kr-side { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; }
+.kr-board-wrap { overflow-x: auto; overflow-y: hidden; border-block-end: 1px solid var(--k-line); container: krb / inline-size; }
+.kr-board { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+.kr-board caption { text-align: start; padding: 6px 10px 4px; color: var(--k-text2); font-size: 11px; }
+.kr-board caption b { color: var(--k-text); font-size: 12px; margin-inline-end: 0.6em; }
+.kr-board th, .kr-board td { padding: 4px 6px; border-block-end: 1px solid var(--k-line); text-align: end; white-space: nowrap; }
+.kr-board thead th { color: var(--k-muted); font-weight: 700; font-size: 11px; border-block-end-color: #3a434c; }
+.kr-board :is(th, td):first-child { padding-inline-start: 10px; text-align: center; inline-size: 2.2em; }
+.kr-board .kr-c-name { text-align: start; }
+.kr-board tbody th { font-weight: 700; color: var(--k-text); }
+.kr-board tbody th small { display: block; color: var(--k-muted); font-weight: 500; font-size: 10.5px; line-height: 1.1; }
+.kr-board tbody th label { display: grid; grid-template-columns: 14px auto; gap: 0 7px; align-items: center; cursor: pointer; }
+.kr-board tbody th label i { grid-row: span 2; block-size: 3px; background: var(--c); border-radius: 1px; }
+.kr-board input[type="radio"] { inline-size: 15px; block-size: 15px; margin: 0; cursor: pointer; }
+.kr-board input[type="radio"]:disabled { cursor: default; }
+.kr-board tr.is-lead td:nth-child(2) { color: #0b0d0f; background: var(--k-hi); font-weight: 800; }
+.kr-board tr.is-pick th { text-decoration: underline 2px; text-underline-offset: 3px; text-decoration-color: var(--c); }
+.kr-board tr.is-win { background: rgb(242 244 246 / 0.09); }
+.kr-board td.kr-neg { color: var(--k-text2); }
+.kr-board td.kr-pos { color: var(--k-hi); font-weight: 800; }
+.kr-board .kr-odds { font-weight: 800; color: var(--k-text); }
+.kr-board .kr-rank { font-weight: 800; inline-size: 2.4em; }
+@media (prefers-reduced-motion: no-preference) {
+  .kr-board tr.is-flash { animation: kr-flash 0.9s ease-out; }
+}
+@keyframes kr-flash { from { background: rgb(242 244 246 / 0.22); } to { background: transparent; } }
+
+/* 回収率の計器: 0〜150%。白い縦線は 100%、色の短い線は元の回収率 */
+.kr-rate-cell { display: grid; grid-template-columns: auto 64px; gap: 6px; align-items: center; justify-content: end; }
+.kr-meter { position: relative; block-size: 8px; background: #1b2026; border-radius: 1px; overflow: hidden; }
+.kr-meter .kr-fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 0; background: var(--c); opacity: 0.9; }
+.kr-meter .kr-mark { position: absolute; inset-block: -1px; inline-size: 2px; background: var(--k-hi); }
+.kr-meter .kr-100 { position: absolute; inset-block: 0; inset-inline-start: calc(100% / 1.5); inline-size: 1px; background: var(--k-muted); }
+
+/* 予想とポイント */
+.kr-bet { display: grid; align-content: start; gap: 6px; padding: 8px 10px; min-block-size: 0; overflow: hidden; }
+.kr-bet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.kr-points { display: flex; align-items: baseline; gap: 6px; }
+.kr-points output { font-size: 20px; color: var(--k-hi); }
+.kr-betline { color: var(--k-text2); }
+.kr-betline b { color: var(--k-text); }
+.kr-result { min-block-size: 1.45em; font-weight: 700; }
+.kr-result.is-hit { color: var(--k-hi); }
+.kr-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; color: var(--k-text2); font-size: 11px; }
+.kr-hist li { display: grid; grid-template-columns: 1.4em 6.5em 1fr auto; gap: 6px; }
+.kr-hist li b { color: var(--k-text); }
+.kr-note { color: var(--k-muted); font-size: 11px; }
+
+/* 首位にいた割合 */
+/* 欄の高さが足りないときは中身ごと隠す（一部だけ見せない。空の枠も残さない） */
+.kr-share { container: krsh / size; min-block-size: 0; overflow: hidden; }
+.kr-share-in { display: grid; align-content: start; gap: 3px; padding: 8px 10px; border-block-start: 1px solid var(--k-line); }
+@container krsh (block-size < 200px) { .kr-share-in { display: none; } }
+.kr-share-cap { color: var(--k-text2); font-size: 11px; margin-block-end: 3px !important; }
+.kr-share-cap b { color: var(--k-text); font-size: 12px; margin-inline-end: 0.6em; }
+.kr-share-rows { display: grid; gap: 3px; }
+.kr-share-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 4.2em; gap: 8px; align-items: center; }
+.kr-share-row span { color: var(--k-text2); }
+.kr-share-row b { text-align: end; }
+.kr-share-bar { position: relative; block-size: 10px; background: #1b2026; border-radius: 1px; overflow: hidden; }
+.kr-share-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 0; background: var(--c); }
+.kr-share-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 50%; inline-size: 1px; background: #2c343c; }
+
+/* 下の帯 */
+.kr-foot { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px 0; border-block-start: 1px solid var(--k-line); background: var(--k-panel); }
+.kr-foot > * { padding: 6px 10px; }
+.kr-prog { display: grid; grid-template-columns: auto auto minmax(80px, 1fr) auto; gap: 8px; align-items: center; border-inline-end: 1px solid var(--k-line); }
+.kr-prog progress { inline-size: 100%; block-size: 8px; }
+.kr-prog output { white-space: nowrap; }
+.kr-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-inline-size: 0; }
+.kr-ticker { list-style: none; margin: 0; padding: 0; flex: 1 1 14em; min-inline-size: 0; display: grid; }
+.kr-ticker li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--k-text2); }
+.kr-ticker li:first-child { color: var(--k-text); }
+.kr-ticker li b { color: var(--k-hi); }
+.kr-ticker li i { display: inline-block; inline-size: 10px; block-size: 3px; background: var(--c); vertical-align: middle; margin-inline-end: 5px; }
+
+/* ページいっぱい・全画面 */
+.kr.is-fit, .kr:fullscreen {
+  position: fixed; inset: 0; z-index: 2147483000; margin: 0;
+  inline-size: 100%; block-size: 100dvh; border: 0;
+}
+.kr:fullscreen { block-size: 100%; }
+.kr::backdrop { background: #000; }
+.kr.is-fit .kr-main, .kr:fullscreen .kr-main { block-size: auto; }
+html.kr-fit-open { overflow: hidden; }
+
+/* 順位表が狭いときは、優先度の低い列から隠す（最大の 1 回 → 元の回収率 → 勝つ確率） */
+@container krb (inline-size < 600px) {
+  .kr-board .kr-c-best { display: none; }
+}
+@container krb (inline-size < 520px) {
+  .kr-board .kr-c-base { display: none; }
+  .kr-rate-cell { grid-template-columns: auto 44px; }
+}
+@container krb (inline-size < 420px) {
+  .kr-board .kr-c-prob { display: none; }
+  .kr-board th, .kr-board td { padding-inline: 4px; }
+  .kr-rate-cell { grid-template-columns: auto 32px; gap: 4px; }
+}
+
+/* 中くらいの幅: グラフと順位表の比を近づける */
+@container kr (900px <= inline-size < 1200px) {
+  .kr-main, .kr-foot { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .kr-seed { display: none; }
+}
+
+/* 狭いとき: グラフを上、順位表と予想を下に */
+@container kr (inline-size < 900px) {
+  .kr-main { grid-template-columns: 1fr; grid-template-rows: auto auto; block-size: auto; }
+  .kr-charts { border-inline-end: 0; block-size: min(64dvh, 110cqi); }
+  .kr-side { grid-template-rows: auto auto; }
+  .kr-share { display: none; }
+  .kr-foot { grid-template-columns: 1fr; }
+  .kr-prog { border-inline-end: 0; }
+  .kr.is-fit .kr-main, .kr:fullscreen .kr-main { grid-template-rows: minmax(0, 1fr) auto; min-block-size: 0; }
+  .kr.is-fit .kr-charts, .kr:fullscreen .kr-charts { block-size: auto; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
+  .kr.is-fit .kr-fig-rate, .kr:fullscreen .kr-fig-rate { display: none; }
+  .kr.is-fit :is(.kr-hist, .kr-note, .kr-board caption), .kr:fullscreen :is(.kr-hist, .kr-note, .kr-board caption) { display: none; }
+  .kr.is-fit .kr-ticker li + li, .kr:fullscreen .kr-ticker li + li { display: none; }
+}
+@container kr (inline-size < 560px) {
+  .kr-top { gap: 4px 6px; padding: 5px 8px; }
+  .kr button { padding: 2px 7px; min-block-size: 28px; }
+  .kr button.kr-play { min-inline-size: 6.5em; }
+  .kr-title span, .kr-top .kr-lab, .kr-seed { display: none; }
+  .kr-prog { grid-template-columns: auto minmax(60px, 1fr) auto; }
+  .kr-prog .kr-lab { display: none; }
+  .kr-board tbody th small { display: none; }
+  .kr-board th, .kr-board td { padding-block: 3px; }
+  .kr.is-fit .kr-charts, .kr:fullscreen .kr-charts { min-block-size: 30dvh; }
+  .kr.is-fit .kr-betline, .kr:fullscreen .kr-betline { font-size: 11px; }
+  .kr.is-fit .kr-ticker, .kr:fullscreen .kr-ticker { display: none; }
+}
