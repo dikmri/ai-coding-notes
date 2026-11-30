@@ -71,6 +71,21 @@ const rows = GAMBLES.map((g, i) => {
   };
 });
 
+// 順位表の行は並びを変えず、transform で順位の位置へ動かす（CSS の transition で追いかけるので、デッドヒートでは上下し続ける）。
+// 置き場所は行の並びどおりの offsetTop（transform は offsetTop に影響しない）。大きさが変わったら測り直す
+let slots = null;
+new ResizeObserver(() => { slots = null; }).observe(el.body);
+function placeRows(rank) {
+  if (!slots || slots.some((v, i) => i > 0 && v <= slots[i - 1])) slots = rows.map((r) => r.tr.offsetTop);
+  rows.forEach((r, g) => {
+    const y = rank ? slots[rank[g] - 1] - slots[g] : 0;
+    if (r.y === y) return;
+    r.y = y;
+    r.tr.style.transform = y ? `translateY(${y}px)` : '';
+    r.tr.style.zIndex = rank ? String(20 - rank[g]) : '';
+  });
+}
+
 // 十字線の読み取り（行は 8 つ作っておき、値だけ書き換える）
 const tipHead = document.createElement('div');
 tipHead.className = 'kr-tip-head';
@@ -369,7 +384,9 @@ function updateBoard() {
   const order = [...Array(G).keys()].sort((a, b) => st.hist[b][n] - st.hist[a][n]);
   const rank = new Array(G);
   order.forEach((g, i) => { rank[g] = i + 1; });
+  placeRows(n ? rank : null);
   rows.forEach((r, g) => {
+    r.tr.dataset.rank = n ? String(rank[g]) : '';
     const paid = st.hist[g][n];
     const net = paid - invest;
     r.rank.textContent = n ? String(rank[g]) : '—';
@@ -464,6 +481,7 @@ el.lenBtns.forEach((b) => b.addEventListener('click', () => {
   el.lenBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   log('len.change', { len: L.id, ready: !!st.odds[L.id] });
   st.hist = null; st.lo = st.hi = 0;
+  placeRows(null);
   rows.forEach((r) => { r.tr.classList.remove('is-win', 'is-lead'); r.rank.textContent = '—'; r.net.textContent = '0 円'; r.rate.textContent = '—'; r.fill.style.inlineSize = '0'; r.best.textContent = '—'; });
   el.steps.textContent = `0 / ${L.steps.toLocaleString('ja-JP')} 回`; el.progress.value = 0; el.invest.textContent = '0 円';
   showOdds();

@@ -110,15 +110,19 @@
 .kr-board input[type="radio"]:disabled { cursor: default; }
 .kr-board tr.is-lead td:nth-child(2) { color: #0b0d0f; background: var(--k-hi); font-weight: 800; }
 .kr-board tr.is-pick th { text-decoration: underline 2px; text-underline-offset: 3px; text-decoration-color: var(--c); }
-.kr-board tr.is-win { background: rgb(242 244 246 / 0.09); }
+/* 行は順位の位置へ transform で動く。重なったときに下の行が透けないよう、行に地の色を塗る */
+.kr-board tbody tr { position: relative; background: var(--k-bg); }
+.kr-board tr.is-win { background: #1f2327; }
 .kr-board td.kr-neg { color: var(--k-text2); }
 .kr-board td.kr-pos { color: var(--k-hi); font-weight: 800; }
 .kr-board .kr-odds { font-weight: 800; color: var(--k-text); }
 .kr-board .kr-rank { font-weight: 800; inline-size: 2.4em; }
+/* 動きを減らす設定のときは、行は順位の位置へすぐ移る（並べ替えそのものは続ける） */
 @media (prefers-reduced-motion: no-preference) {
+  .kr-board tbody tr { transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.3, 1); }
   .kr-board tr.is-flash { animation: kr-flash 0.9s ease-out; }
 }
-@keyframes kr-flash { from { background: rgb(242 244 246 / 0.22); } to { background: transparent; } }
+@keyframes kr-flash { from { background: #3b4046; } to { background: var(--k-bg); } }
 
 /* 回収率の計器: 0〜150%。白い縦線は 100%、色の短い線は元の回収率 */
 .kr-rate-cell { display: grid; grid-template-columns: auto 64px; gap: 6px; align-items: center; justify-content: end; }

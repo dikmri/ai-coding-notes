@@ -144,6 +144,14 @@ try {
   await shot('05-long-running');
   await click('#kr-start'); // 一時停止
   ok('一時停止できる', (await ds('phase')) === 'paused');
+  await sleep(500);
+  const order = await page.evaluate(`(() => { const tr = [...document.querySelectorAll('#kr-board tbody tr')];
+    const vis = tr.map((t) => ({ rank: +t.dataset.rank, top: t.getBoundingClientRect().top, name: t.querySelector('label span').textContent })).sort((a, b) => a.top - b.top);
+    const st = window.__kaishu.st, n = st.n;
+    const byPaid = st.hist.map((h, g) => g).sort((a, b) => st.hist[b][n] - st.hist[a][n]).map((g) => tr[g].querySelector('label span').textContent);
+    return { ranks: vis.map((v) => v.rank), names: vis.map((v) => v.name), byPaid, moved: tr.filter((t) => t.style.transform).length };
+  })()`);
+  ok('順位表の行が、上から 1 位・2 位…の順に並ぶ', JSON.stringify(order.ranks) === '[1,2,3,4,5,6,7,8]' && JSON.stringify(order.names) === JSON.stringify(order.byPaid), `${order.names.join(' ')}（動いた行 ${order.moved}）`);
 
   // ---------------- 画面の大きさ
   for (const [w, h, mobile, name] of [[1920, 1080, false, 'fhd'], [1280, 800, false, 'pc'], [1024, 768, false, 'small'], [390, 844, true, 'phone']]) {
