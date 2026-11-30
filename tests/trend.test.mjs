@@ -4282,3 +4282,102 @@ test('家族の TOTP: QR コードの目印と形式情報が決まりどおり�
   assert.equal(q.penalties[q.mask], Math.min(...q.penalties));
   assert.throws(() => F.faQr('x'.repeat(214)));
 });
+
+// ---- 準惑星の候補の探し方（tr-20261130-precovery-orbits） ----
+const PRECOV = 'tr-20261130-precovery-orbits';
+const PRECOV_NAMES = ['AS', 'DEG', 'C_AU', 'KMS', 'ARCH', 'orbitFromElements', 'orbitFromState', 'stateAt', 'posAt', 'observe', 'truthOrbit',
+  'describe', 'makeSky', 'rhoRange', 'rhodOf', 'tryOrbit', 'confirmOrbit', 'lookup', 'pointsNear', 'ymd', 'yearOf'];
+
+test('準惑星の候補: 位置と速さから作り直した軌道は、元の軌道と同じ所を通る', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  const o = X.orbitFromElements(30, 0.3, 0.4, 1.1, 2.3, 0.7, 2020);
+  const s = X.stateAt(o, 2021.5);
+  const o2 = X.orbitFromState([s[0], s[1], s[2]], [s[3], s[4], s[5]], 2021.5);
+  assert.ok(Math.abs(o2.a - 30) < 1e-9 && Math.abs(o2.e - 0.3) < 1e-9);
+  for (const t of [1990, 2000.3, 2021.5, 2050]) {
+    const p = X.posAt(o, t), q = X.posAt(o2, t);
+    assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 1e-8, String(t));
+  }
+  // 楕円の上: 太陽からの距離は a(1 − e) と a(1 + e) の間
+  for (let t = 2000; t < 2170; t += 3.7) {
+    const r = Math.hypot(...X.posAt(o, t));
+    assert.ok(r > 21 - 1e-9 && r < 39 + 1e-9);
+  }
+  // 双曲線（太陽から離れていく）は null
+  assert.equal(X.orbitFromState([50, 0, 0], [0, 2, 0], 2000), null);
+});
+
+test('準惑星の候補: 答えの軌道は記事の数字（32〜79 au・12°・約 410 年）で、光は約 11 時間かかる', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  const T = X.truthOrbit(), d = X.describe(T, 2025.3);
+  assert.ok(Math.abs(d.q - 32.19) < 0.01 && Math.abs(d.Q - 78.81) < 0.01);
+  assert.ok(Math.abs(d.i - 12) < 1e-9);
+  assert.ok(d.period > 405 && d.period < 420);
+  const ob = X.observe(T, 2025.3), hours = ob[2] / X.C_AU * 365.25 * 24;
+  assert.ok(hours > 10.4 && hours < 11.2, String(hours));
+  assert.equal(X.ymd(X.yearOf(2025, 4, 8)), '2025-04-08');
+});
+
+test('準惑星の候補: 同じ種なら同じ空、違う種なら違う空になり、本物の天体は画像の中にある', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  const a = X.makeSky(5), b = X.makeSky(5), c = X.makeSky(6);
+  assert.equal(a.obs[3].l, b.obs[3].l);
+  assert.equal(a.imgs[7].xs.length, b.imgs[7].xs.length);
+  assert.notEqual(a.obs[3].l, c.obs[3].l);
+  assert.equal(a.imgs.length, X.ARCH.length);
+  a.imgs.forEach((im, k) => {
+    // 本物の天体の位置を聞くと、本物（番号は点の数と同じ）が返る
+    assert.equal(X.lookup(a, k, im.obj[0], im.obj[1], 0.5), im.xs.length);
+    assert.ok(X.pointsNear(a, k, im.obj[0], im.obj[1], 5).some((p) => p.real));
+    // 画像の外は -2
+    assert.equal(X.lookup(a, k, im.rad * 1.5, 0, 3), -2);
+  });
+});
+
+test('準惑星の候補: 2025 年の観測だけで距離は 1 au より狭く絞れ、その中に本当の距離がある', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  const sky = X.makeSky(2), R = X.rhoRange(sky, 0.15);
+  const t0 = sky.t0, rho = X.observe(sky.truth, t0)[2];
+  assert.ok(R.lo < rho && rho < R.hi, `${R.lo} ${rho} ${R.hi}`);
+  assert.ok(R.hi - R.lo < 1);
+  assert.ok(R.rmsBest < 0.12);
+});
+
+// 本当の距離のまわりだけを細かく試し、最も多く当たった軌道を確かめる
+function precovSearch(X, sky, shift, wSpan, nr, nw) {
+  const R = X.rhoRange(sky, 0.15), span = R.hi - R.lo;
+  let best = null;
+  for (let i = 0; i < nr; i++) for (let j = 0; j < nw; j++) {
+    const rho = R.lo - span * 0.25 + span * 1.5 * (i + 0.5) / nr, w = -wSpan + 2 * wSpan * (j + 0.5) / nw;
+    const q = X.tryOrbit(sky, rho, w, shift, 3, 0.15);
+    if (q.bound && q.hits >= 0 && (!best || q.hits > best.hits || (q.hits === best.hits && q.rms < best.rms))) best = q;
+  }
+  const hits = [];
+  best.hit.forEach((j, k) => {
+    if (j < 0) return;
+    const im = sky.imgs[k], real = j === im.xs.length;
+    hits.push({ k, x: real ? im.obj[0] : im.xs[j], y: real ? im.obj[1] : im.ys[j], real });
+  });
+  return { best, C: X.confirmOrbit(sky, { o: best.o, hits }, shift, 1) };
+}
+
+test('準惑星の候補: 総当たりで当たった軌道を合わせ直すと、13 枚の全部が本物で、ずれは 0.15″ より小さい', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  for (const seed of [1, 3]) {
+    const sky = X.makeSky(seed), { best, C } = precovSearch(X, sky, 0, 0.12, 40, 80);
+    assert.ok(best.hits >= 6, `種 ${seed}: ${best.hits}`);
+    assert.equal(C.ok, true);
+    assert.equal(C.hits.length, 13);
+    assert.ok(C.hits.every((h) => h.real));
+    assert.ok(C.fit.rms < 0.15, String(C.fit.rms));
+    const d = X.describe(C.o, 2025.3);
+    assert.ok(Math.abs(d.Q - 78.81) < 0.05 && Math.abs(d.q - 32.19) < 0.2);
+  }
+});
+
+test('準惑星の候補: 昔の画像の時刻を 0.5 日ずらすと、本物と言える軌道が見つからない', () => {
+  const X = trendCore(PRECOV, PRECOV_NAMES);
+  const sky = X.makeSky(1), { best, C } = precovSearch(X, sky, 0.5 / 365.25, 0.9, 50, 240);
+  assert.ok(best.hits < 9, String(best.hits));
+  assert.equal(C.ok, false);
+});

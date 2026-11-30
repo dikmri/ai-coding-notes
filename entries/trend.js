@@ -29417,3 +29417,1031 @@ button:disabled { cursor: default; opacity: 0.6; }
     setInterval(tick, 250);
   },
 });
+dekiru.add({
+  id: 'tr-20261130-precovery-orbits', c: 'trend', lv: 3, date: '2026-11-30',
+  t: '2025 年に 52 日だけ写った遠い天体の軌道を約 10 万本作り、2013〜2019 年の昔の画像 13 枚から同じ天体を見つけ出す（準惑星の候補の探し方）',
+  y: 'にせんにじゅうごねんに ごじゅうににち だけ うつった とおい てんたいの きどうを やく じゅうまんぼん つくり むかしの がぞう じゅうさんまいから おなじ てんたいを みつけだす じゅんわくせいの こうほの さがしかた',
+  tags: ['Claude と準惑星の候補', 'Rubin 天文台', 'ケプラーの方程式', '軌道の総当たり', 'プリカバリー（昔の画像での再発見）', 'Canvas', 'scheduler.yield()'],
+  d: 'Joshua Wolk さんの記事「Claude and I Found a Dwarf Planet Candidate」（2026-11-11）が、2026-11-29 の Hacker News で上位に入った（取得時 172 点・82 件のコメント）。同じ日に Scientific American も取り上げた。'
+    + 'Wolk さんたちは Claude と書いたプログラムで、Rubin 天文台の 2025 年 4〜5 月の画像から、天の川の混んだ所にある遠い天体の跡を見つけた。ただ、昔の観測には見当たらず、1 週間ほど裏付けが取れなかった。'
+    + '途中で出た Fable 5.2 が軌道の計算の誤りを見つけ、直してから、2025 年の観測に合う約 500 億本の軌道を昔の公開画像と照らし合わせると、1 本だけ当たった。'
+    + '2013〜2019 年の DECam と CFHT の画像 13 枚に写っていて、12 年分の位置の全部に 1 本の軌道が 0.08 秒角以内で合う。直径は約 590 km と見積もられ、準惑星の候補になった。\n\n'
+    + 'この見本は、この「短い観測から軌道を総当たりで作り、昔の画像で確かめる」流れを、ブラウザの中だけで作り直したもの。'
+    + '2025 年の 9 回の観測から、見かけの位置と動きを求める。地球からの距離 160 段 × 太陽に対して遠ざかる速さ 600 段の 96,000 通りについて、ケプラーの方程式で動く楕円の軌道を作る。'
+    + '各軌道は 2025 年の観測に合うよう少し直し、合わないもの（ずれが 0.15″ を超える）と太陽から離れていくものを外す。'
+    + '残った軌道を 2013〜2019 年の 13 枚の時刻へたどり、予想の位置から 3″ 以内に点があるかを数える。'
+    + '最も多く当たった軌道は、当たった点と 2025 年の観測の全部に合わせ直し（ガウス・ニュートン法で 6 つの数を直す）、1″ の幅で全部の画像を探し直して確かめる。'
+    + '手元の試しでは、8 通りの空のすべてで 13 枚中 13 枚が見つかり、ずれは平均 0.09〜0.11″ だった。\n\n'
+    + '「昔の画像の時刻を 0.5 日ずらす」を付けると、軌道の計算に誤りを入れた状態になる（JD と MJD の 0.5 日の差を取り違えた、という想定の例。記事は誤りの中身を書いていない）。'
+    + 'すると、最も多く当たる軌道でも 5〜6 枚で、その中には偶然そこにあった別の点が混ざる。合わせ直すと、ずれが 0.3″ 以上残るか、点のある画像が数枚に減り、本物とは言えなくなる。\n\n'
+    + '再現できていない所: 天体・2025 年の観測・昔の画像の点は、記事の数字（太陽からの距離 32〜79 au、傾き 12°、周期 約 410 年）に合わせて作った作り物で、本物の画像は使っていない。'
+    + '地球の軌道は円とし、惑星の引力・大気で光が曲がること・画像のゆがみは入れていない。'
+    + '試す軌道は約 10 万本で、記事の約 500 億本よりずっと少ない（変えるのは 2 つの数だけで、残りの 4 つは 2025 年の観測から求めるため）。',
+  p: '短い観測で決まる数と決まらない数: 52 日の観測でも、見える向きとその変わる速さ（4 つの数）はよく分かる。'
+    + '距離は、地球が動いて見える向きが少し変わる（年周視差）ので、0.3 au ほどの幅まで絞れる。'
+    + '一方、近づくか遠ざかるかの速さはほとんど決まらず、0.01 au/年（約 0.05 km/s）違うだけで 2013 年の予想の位置が約 30″ ずれる。'
+    + 'だから、この 2 つの数を網の目のように並べて軌道を作る。天体の位置 = 地球の位置 + 距離 × 向き、天体の速さ = 地球の速さ + 遠ざかる速さ × 向き + 距離 × 向きの変わる速さ。\n\n'
+    + '軌道の計算: 位置と速さから、楕円の大きさ a・つぶれ具合 e・向きを求める。ケプラーの方程式 E − e sin E = M をニュートン法で解くと、どの時刻の位置も出る。'
+    + '光が届くのに約 11 時間かかるので、その分だけ前の位置を見る。\n\n'
+    + '偶然の当たりと本物の見分け: 1 枚の画像には、動かない星を引いた後にも点がたくさん残る（この見本では 1 平方度に約 1 万 3 千個）。'
+    + '3″ の円に偶然点が入る割合は、1 枚あたり約 3%。13 枚のうち 6 枚以上が偶然当たる軌道はほとんど無いが、それでも合わせ直して確かめる。'
+    + '本物なら全部の位置に測る誤差（0.1″ ほど）で合い、偶然の点の集まりなら合わない。\n\n'
+    + '速さの工夫: 1 本の軌道は 8 マイクロ秒ほどで試せる。昔の画像の点は区画ごとに並べた索引で引き、予想の位置のまわり 9 区画だけを調べる。'
+    + '約 30 ミリ秒ごとに scheduler.yield() で画面へ処理を返し（無いブラウザでは setTimeout）、進み具合を progress 要素に出す。',
+  refs: [
+    { title: 'Claude and I Found a Dwarf Planet Candidate（Joshua Wolk、2026-11-11）', url: 'https://www.joshuawolk.com/writing/claude-and-i-found-a-dwarf-planet-candidate' },
+    { title: 'Hacker News: Claude and I found a dwarf planet candidate（2026-11-29）', url: 'https://news.ycombinator.com/item?id=50693649' },
+    { title: 'Amateur astronomers and AI spot a potential dwarf planet（Scientific American、2026-11-29）', url: 'https://www.scientificamerican.com/article/amateur-astronomers-and-ai-spot-a-potential-dwarf-planet/' },
+    { title: 'Precovery（Wikipedia）', url: 'https://en.wikipedia.org/wiki/Precovery' },
+    { title: 'Kepler\'s equation（Wikipedia）', url: 'https://en.wikipedia.org/wiki/Kepler%27s_equation' },
+  ],
+  html: `<div class="wrap">
+  <p class="lead side">2025 年の 4〜5 月に 9 回だけ写った遠い天体があります。この短い観測に合う軌道を、距離と遠ざかる速さの組み合わせで約 10 万本作り、2013〜2019 年の昔の画像 13 枚へたどって、予想の位置に点があるかを数えます。</p>
+  <div class="bar side">
+    <button type="button" id="go">もう一度探す</button>
+    <button type="button" id="reseed">別の空で試す</button>
+    <label class="chk"><input type="checkbox" id="bug"> 昔の画像の時刻を 0.5 日ずらす（わざと誤りを入れる）</label>
+  </div>
+  <div class="prog side">
+    <progress id="prog" max="1" value="0" aria-label="試した軌道の割合"></progress>
+    <span id="count" class="mono"></span>
+  </div>
+  <p id="status" class="status side" role="status" aria-live="polite"></p>
+  <div class="views">
+    <figure class="view">
+      <canvas id="grid" tabindex="0" role="img" aria-label="試した軌道の図。横は太陽に対して遠ざかる速さ、縦は地球からの距離。色は点があった画像の枚数。"></canvas>
+      <figcaption class="side">試した軌道。1 つの点が 1 本の軌道で、色は「予想の位置に点があった昔の画像の枚数」。押すとその軌道を選べます（矢印キーでも動きます）。</figcaption>
+      <p class="legend side" aria-hidden="true"><i class="c-un"></i>太陽から離れていく <i class="c-nf"></i>2025 年の観測に合わない <i class="c-0"></i>0 枚 <i class="c-1"></i>1 <i class="c-2"></i>2 <i class="c-3"></i>3〜5 <i class="c-6"></i>6〜9 <i class="c-10"></i>10 枚以上</p>
+    </figure>
+    <figure class="view">
+      <canvas id="sky" role="img" aria-label="空の地図。2025 年の観測の位置、昔の画像の写る範囲、各年の予想の位置の広がり、選んだ軌道の道筋。"></canvas>
+      <figcaption class="side">空の地図（黄道の経度と緯度、左が東）。色の帯は、2025 年の観測に合う全部の軌道が予想した各年の位置。丸は昔の画像の写る範囲、線は選んだ軌道の 2013〜2025 年の道筋です。</figcaption>
+    </figure>
+  </div>
+  <p id="pick" class="pick side mono"></p>
+  <section class="side" aria-labelledby="hStamp">
+    <h3 id="hStamp">昔の画像の切り抜き（円の中心が、選んだ軌道の予想した位置。まわり 32″ 四方、動かない星を引いた後）</h3>
+    <div class="stamps" id="stamps"></div>
+  </section>
+  <section class="side" aria-labelledby="hRes">
+    <h3 id="hRes">見つかった軌道</h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th scope="col">項目</th><th scope="col">見つかった軌道</th><th scope="col">答え</th></tr></thead>
+        <tbody id="res"></tbody>
+      </table>
+    </div>
+    <p class="note">答えは、この見本の中で天体を動かした軌道です。記事の数字（太陽からの距離 32〜79 au、傾き 12°、1 周 約 410 年、今は最も遠い所の近く）に合わせて作りました。2025 年の観測と昔の画像の点は、この軌道と乱数から作った作り物です。</p>
+  </section>
+</div>
+`,
+  css: `
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0a0e14; color: #d6dee8; font: 14px/1.6 system-ui, sans-serif; }
+    .wrap { padding: 12px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .lead { margin: 0; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    button { font: inherit; padding: 5px 14px; border: 1px solid #4b5b70; border-radius: 4px; background: #1a2330; color: inherit; cursor: pointer; }
+    button:hover { background: #243041; }
+    button:focus-visible, canvas:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+    .chk { display: inline-flex; gap: 6px; align-items: center; }
+    input[type=checkbox] { accent-color: #ff8a5c; inline-size: 1.1em; block-size: 1.1em; }
+    .prog { display: flex; gap: 10px; align-items: center; }
+    progress { flex: 1; inline-size: 100%; accent-color: #7cc4ff; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+    .status { margin: 0; min-block-size: 3.2em; }
+    .status b { color: #ffd479; font-weight: 600; }
+    .status .ng { color: #ff9b85; }
+    .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px; }
+    .view { margin: 0; display: grid; gap: 4px; }
+    .view canvas { inline-size: 100%; aspect-ratio: 16 / 9; display: block; background: #05080c; border: 1px solid #232d3a; border-radius: 4px; }
+    #grid { cursor: crosshair; touch-action: pan-y; }
+    figcaption { font-size: 12.5px; color: #9fb0c2; }
+    .legend { margin: 0; font-size: 12px; color: #9fb0c2; display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+    .legend i { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 3px; vertical-align: -1px; border-radius: 2px; }
+    .c-un { background: #14171c; outline: 1px solid #2a2f37; }
+    .c-nf { background: #262b33; }
+    .c-0 { background: #1b3654; }
+    .c-1 { background: #2b6493; }
+    .c-2 { background: #3a9ab8; }
+    .c-3 { background: #74c9a0; }
+    .c-6 { background: #f2c94c; }
+    .c-10 { background: #ff7043; }
+    .pick { margin: 0; color: #c6d3e0; min-block-size: 1.6em; }
+    h3 { font-size: 14px; margin: 6px 0; font-weight: 600; }
+    .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 8px; }
+    .stamp { margin: 0; display: grid; gap: 2px; }
+    .stamp canvas { inline-size: 100%; aspect-ratio: 1; display: block; image-rendering: pixelated; border: 2px solid #2a3442; border-radius: 3px; background: #000; }
+    .stamp.hit canvas { border-color: #f2c94c; }
+    .stamp.real canvas { border-color: #6fe3a0; }
+    .stamp figcaption { font-size: 11.5px; line-height: 1.35; color: #aebdcc; }
+    .stamp .r { display: block; font-weight: 600; }
+    .stamp.hit .r { color: #f2c94c; }
+    .stamp.real .r { color: #6fe3a0; }
+    .stamp.out .r { color: #7d8a99; }
+    .tbl { overflow-x: auto; }
+    table { border-collapse: collapse; font-size: 13px; min-inline-size: 100%; }
+    th, td { border-bottom: 1px solid #263140; padding: 4px 10px; text-align: start; white-space: nowrap; }
+    td:nth-child(n+2) { font-family: ui-monospace, Consolas, monospace; text-align: end; }
+    th { color: #9fb0c2; font-weight: 500; }
+    .note { font-size: 12.5px; color: #9fb0c2; margin: 6px 0 0; }
+    /* 一覧の小窓では、動く図だけを見せる */
+    .thumb .side { display: none; }
+    .thumb .wrap { padding: 6px; gap: 6px; }
+    .thumb .views { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .thumb .view canvas { aspect-ratio: auto; block-size: calc(100vh - 14px); }
+  `,
+  core() {
+    // 単位: 長さは au（太陽と地球の距離）、時間は年、角度はラジアン
+    const TAU = Math.PI * 2;
+    const GM = 4 * Math.PI * Math.PI;          // 太陽の重力の強さ（au³/年²）
+    const C_AU = 63241.077;                    // 光の速さ（au/年）
+    const AS = Math.PI / 648000;               // 1 秒角
+    const DEG = Math.PI / 180;
+    const KMS = 4.740470;                      // 1 au/年 = 4.74 km/s
+
+    // 年（2025.3 など）と日付の文字
+    function ymd(t) {
+      const y = Math.floor(t), d0 = Date.UTC(y, 0, 1), d1 = Date.UTC(y + 1, 0, 1);
+      const d = new Date(d0 + (t - y) * (d1 - d0));
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    }
+    function yearOf(y, m, day) {
+      const d0 = Date.UTC(y, 0, 1), d1 = Date.UTC(y + 1, 0, 1);
+      return y + (Date.UTC(y, m - 1, day) - d0) / (d1 - d0);
+    }
+
+    // 地球: 円の軌道とみなす（春分の頃に太陽から見た経度 180°）
+    function earth(t) {
+      const L = Math.PI + TAU * (t - 2000.215);
+      const c = Math.cos(L), s = Math.sin(L);
+      return [c, s, 0, -TAU * s, TAU * c, 0];
+    }
+
+    // 位置と速さから楕円の軌道を作る（双曲線や放物線は null）
+    function orbitFromState(r, v, t0) {
+      const rr = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+      const v2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+      const inv = 2 / rr - v2 / GM;
+      if (!(inv > 1e-9)) return null;
+      const a = 1 / inv;
+      const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]];
+      const hh = Math.sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+      const rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+      // 離心率のベクトル e = (v × h)/GM − r/|r|
+      const ev = [
+        (v[1] * h[2] - v[2] * h[1]) / GM - r[0] / rr,
+        (v[2] * h[0] - v[0] * h[2]) / GM - r[1] / rr,
+        (v[0] * h[1] - v[1] * h[0]) / GM - r[2] / rr,
+      ];
+      const e = Math.sqrt(ev[0] * ev[0] + ev[1] * ev[1] + ev[2] * ev[2]);
+      if (!(e < 0.995) || e < 1e-7 || !(hh > 0)) return null;
+      const P = [ev[0] / e, ev[1] / e, ev[2] / e];
+      const Q = [(h[1] * P[2] - h[2] * P[1]) / hh, (h[2] * P[0] - h[0] * P[2]) / hh, (h[0] * P[1] - h[1] * P[0]) / hh];
+      const cosE = (1 - rr / a) / e, sinE = rv / (e * Math.sqrt(GM * a));
+      const E = Math.atan2(sinE, cosE);
+      return { a, e, b: a * Math.sqrt(1 - e * e), n: Math.sqrt(GM / (a * a * a)), M0: E - e * Math.sin(E), t0, P, Q, i: Math.acos(Math.max(-1, Math.min(1, h[2] / hh))) };
+    }
+
+    // 軌道の要素（a・e・傾き・昇交点・近日点の向き・平均近点角）から作る
+    function orbitFromElements(a, e, inc, node, peri, M, t0) {
+      const cO = Math.cos(node), sO = Math.sin(node), ci = Math.cos(inc), si = Math.sin(inc), cw = Math.cos(peri), sw = Math.sin(peri);
+      const P = [cO * cw - sO * sw * ci, sO * cw + cO * sw * ci, sw * si];
+      const Q = [-cO * sw - sO * cw * ci, -sO * sw + cO * cw * ci, cw * si];
+      return { a, e, b: a * Math.sqrt(1 - e * e), n: Math.sqrt(GM / (a * a * a)), M0: M, t0, P, Q, i: inc };
+    }
+
+    // ケプラーの方程式 E − e sin E = M を解き、時刻 t の位置を返す
+    // 同じ軌道で近い時刻を続けて聞かれることが多いので、前の答えから始めて回数を減らす
+    function posAt(o, t) {
+      const M = o.M0 + o.n * (t - o.t0), e = o.e;
+      let E;
+      if (o.wE !== undefined) E = o.wE + (M - o.wM) / (1 - e * Math.cos(o.wE));
+      else E = e < 0.8 ? M + e * Math.sin(M) : M + 0.85 * e * Math.sign(Math.sin(M) || 1);
+      for (let k = 0; k < 40; k++) {
+        const s = Math.sin(E), c = Math.cos(E), d = (E - e * s - M) / (1 - e * c);
+        E -= d;
+        if (Math.abs(d) < 1e-9) break;   // ニュートン法は 1 回ごとに桁が倍になるので、ここで止めても 1e-16 ほど
+      }
+      o.wE = E; o.wM = M;
+      const x = o.a * (Math.cos(E) - e), y = o.b * Math.sin(E);
+      return [x * o.P[0] + y * o.Q[0], x * o.P[1] + y * o.Q[1], x * o.P[2] + y * o.Q[2]];
+    }
+
+    // 地球から見た向き（経度 λ・緯度 β）。光が届くまでの時間を引いた位置を見る
+    // tau0: 光の届く時間の見込み（年）。渡すと位置の計算が 1 回で済む（総当たり用）
+    function observe(o, t, tau0) {
+      const E = earth(t);
+      let tau = tau0 || 0, d = null;
+      // 見込みが無いときは 2 回（3 回目との差は 0.001 秒角より小さい）
+      for (let k = tau0 ? 1 : 0; k < 2; k++) {
+        const p = posAt(o, t - tau);
+        d = [p[0] - E[0], p[1] - E[1], p[2] - E[2]];
+        tau = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / C_AU;
+      }
+      return [Math.atan2(d[1], d[0]), Math.atan2(d[2], Math.sqrt(d[0] * d[0] + d[1] * d[1])), tau * C_AU];
+    }
+
+    function wrapPi(x) { x %= TAU; return x > Math.PI ? x - TAU : x < -Math.PI ? x + TAU : x; }
+
+    // 見かけの位置と動き（λ, β, λ', β'）に、距離 ρ と遠ざかる速さ ρ' を足して軌道にする
+    function orbitFromAttr(A, t0, rho, rhod) {
+      const cb = Math.cos(A[1]), sb = Math.sin(A[1]), cl = Math.cos(A[0]), sl = Math.sin(A[0]);
+      const u = [cb * cl, cb * sl, sb], ul = [-cb * sl, cb * cl, 0], ub = [-sb * cl, -sb * sl, cb];
+      const E = earth(t0);
+      const r = [E[0] + rho * u[0], E[1] + rho * u[1], E[2] + rho * u[2]];
+      const v = [];
+      for (let k = 0; k < 3; k++) v.push(E[k + 3] + rhod * u[k] + rho * (A[2] * ul[k] + A[3] * ub[k]));
+      return orbitFromState(r, v, t0 - rho / C_AU);
+    }
+
+    // 2 乗の最小: y ≈ c0 + c1·x（+ c2·x²）の係数
+    function polyFit(xs, ys, deg) {
+      const m = deg + 1, N = [], b = new Array(m).fill(0);
+      for (let i = 0; i < m; i++) N.push(new Array(m).fill(0));
+      for (let k = 0; k < xs.length; k++) {
+        const p = [1];
+        for (let i = 1; i < m; i++) p.push(p[i - 1] * xs[k]);
+        for (let i = 0; i < m; i++) { b[i] += p[i] * ys[k]; for (let j = 0; j < m; j++) N[i][j] += p[i] * p[j]; }
+      }
+      return solveLin(N, b);
+    }
+    // 小さな連立一次方程式（部分ピボットのガウスの消去法）
+    function solveLin(A, b) {
+      const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
+      for (let c = 0; c < n; c++) {
+        let p = c;
+        for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+        if (!(Math.abs(M[p][c]) > 1e-300)) return null;
+        [M[c], M[p]] = [M[p], M[c]];
+        for (let r = 0; r < n; r++) if (r !== c) {
+          const f = M[r][c] / M[c][c];
+          for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+        }
+      }
+      return M.map((r, i) => r[n] / r[i]);
+    }
+
+    // 2025 年の観測から、見かけの位置と動き（λ, β, λ', β'）を求める
+    function attrFromObs(obs, t0) {
+      const xs = obs.map((o) => o.t - t0), l0 = obs[0].l;
+      const ls = obs.map((o) => l0 + wrapPi(o.l - l0)), bs = obs.map((o) => o.b);
+      const cl = polyFit(xs, ls, 2), cb = polyFit(xs, bs, 2);
+      return [cl[0], cb[0], cl[1], cb[1]];
+    }
+
+    // 距離と遠ざかる速さを決めたとき、2025 年の観測に最もよく合う軌道を作る。
+    // 見かけの位置と動きの 4 つを、残りのずれが 1 次式で消えるように 2 回直す。
+    function fitArc(obs, A0, t0, rho, rhod, fast) {
+      const A = A0.slice();
+      let o = null, rms = Infinity;
+      const xs = obs.map((q) => q.t - t0);
+      const n = obs.length;
+      let Sx = 0, Sxx = 0;
+      for (let k = 0; k < n; k++) { Sx += xs[k]; Sxx += xs[k] * xs[k]; }
+      const den = n * Sxx - Sx * Sx;
+      for (let it = 0; it < 2; it++) {
+        o = orbitFromAttr(A, t0, rho, rhod);
+        if (!o) return null;
+        let ss = 0, Sl = 0, Sxl = 0, Sb = 0, Sxb = 0;
+        for (let k = 0; k < n; k++) {
+          const p = observe(o, obs[k].t, fast ? rho / C_AU : 0);
+          const a = wrapPi(obs[k].l - p[0]), b = obs[k].b - p[1], c = Math.cos(obs[k].b);
+          Sl += a; Sxl += xs[k] * a; Sb += b; Sxb += xs[k] * b;
+          ss += a * a * c * c + b * b;
+        }
+        rms = Math.sqrt(ss / n) / AS;
+        if (it === 1) break;
+        // ずれを a + b·(t − t0) で表し、その分だけ位置と動きを直す
+        const bl = (n * Sxl - Sx * Sl) / den, bb = (n * Sxb - Sx * Sb) / den;
+        A[0] += (Sl - bl * Sx) / n; A[2] += bl; A[1] += (Sb - bb * Sx) / n; A[3] += bb;
+      }
+      return { o, rms, A };
+    }
+
+    // 決まった種から作る、再現できる乱数（32 ビットの混ぜ合わせ）
+    function mix32(x) {
+      x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+      x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+      return (x ^ (x >>> 16)) >>> 0;
+    }
+    function rng(seed) {
+      let s = mix32(seed >>> 0) || 1;
+      return () => { s = mix32(s + 0x9e3779b9 >>> 0); return s / 4294967296; };
+    }
+    function gauss(r) { return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(TAU * r()); }
+
+    // 画像の中心からの位置（秒角）。接平面に写す（心射図法）
+    function toPlane(c, l, b) {
+      const cb = Math.cos(b), sb = Math.sin(b), cb0 = Math.cos(c.b), sb0 = Math.sin(c.b), dl = l - c.l;
+      const cosc = sb0 * sb + cb0 * cb * Math.cos(dl);
+      if (cosc <= 0.5) return null;
+      return [cb * Math.sin(dl) / cosc / AS, (cb0 * sb - sb0 * cb * Math.cos(dl)) / cosc / AS];
+    }
+
+    // ---- 見本の空を作る ----
+    // 2025 年 4〜5 月の観測 9 回と、2013〜2019 年の昔の画像 13 枚（DECam と CFHT）
+    const ARCH = [
+      [2013, 7, 8, 'DECam'], [2013, 8, 2, 'DECam'], [2014, 7, 20, 'CFHT'], [2014, 8, 16, 'DECam'],
+      [2015, 6, 30, 'DECam'], [2015, 7, 28, 'CFHT'], [2015, 9, 3, 'DECam'], [2017, 7, 24, 'CFHT'],
+      [2017, 8, 21, 'DECam'], [2018, 7, 15, 'DECam'], [2018, 9, 6, 'CFHT'], [2019, 7, 27, 'DECam'], [2019, 8, 14, 'DECam'],
+    ];
+    const OBS25 = [[4, 8], [4, 12], [4, 20], [4, 27], [5, 3], [5, 10], [5, 16], [5, 24], [5, 30]];
+
+    // 記事の数字（近日点 32 au・遠日点 79 au・傾き 12°・周期 約 410 年、今は遠日点の近く）に合わせた軌道
+    function truthOrbit() {
+      const a = 55.5, e = 0.42, inc = 12 * DEG, tE = 2025.3, M = 168 * DEG;
+      let E = M;
+      for (let k = 0; k < 50; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      const f = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
+      const u = Math.PI - Math.asin(Math.sin(-7 * DEG) / Math.sin(inc));
+      const node = 262 * DEG - Math.atan2(Math.cos(inc) * Math.sin(u), Math.cos(u));
+      return orbitFromElements(a, e, inc, node, u - f, M, tE);
+    }
+
+    function makeSky(seed, opt) {
+      opt = opt || {};
+      const r = rng(seed), truth = truthOrbit();
+      const sig = (opt.sig25 || 0.05) * AS, sigA = (opt.sigArch || 0.08) * AS;
+      const obs = OBS25.map(([m, d]) => {
+        const t = yearOf(2025, m, d) + (0.15 + 0.2 * r()) / 365.25;
+        const o = observe(truth, t);
+        return { t, l: o[0] + gauss(r) * sig / Math.cos(o[1]), b: o[1] + gauss(r) * sig };
+      });
+      const t0 = obs.reduce((s, o) => s + o.t, 0) / obs.length;
+      const A0 = attrFromObs(obs, t0);
+      const dens = opt.dens || 1e-3;            // 残った点の多さ（1 平方秒角あたり。1 平方度で約 1 万 3 千個）
+      const cell = opt.cell || 8;               // 点を探す区画の大きさ（秒角）
+      const imgs = ARCH.map(([y, m, d, tel], k) => {
+        const t = yearOf(y, m, d) + (0.1 + 0.25 * r()) / 365.25;
+        const o = observe(truth, t);
+        const rad = (tel === 'DECam' ? 1.05 : 0.5) * 3600;
+        // 画像の中心は、天体の位置から少しずれた所
+        const ang = TAU * r(), off = rad * 0.55 * Math.sqrt(r()) * AS;
+        const c = { l: o[0] + off * Math.cos(ang) / Math.cos(o[1]), b: o[1] + off * Math.sin(ang) };
+        const obj0 = toPlane(c, o[0], o[1]);
+        const obj = [obj0[0] + gauss(r) * sigA / AS, obj0[1] + gauss(r) * sigA / AS];
+        // 動かない星を引いた後に残った点（ほかの小惑星・雑音・宇宙線など）
+        const n = Math.round(dens * Math.PI * rad * rad * (0.9 + 0.2 * r()));
+        const xs = new Float32Array(n), ys = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const rr = rad * Math.sqrt(r()), th = TAU * r();
+          xs[i] = rr * Math.cos(th); ys[i] = rr * Math.sin(th);
+        }
+        // 区画ごとの索引（区画の番号で並べ替えた順番）
+        const W = Math.ceil(2 * rad / cell) + 2, key = new Int32Array(n), ord = new Int32Array(n);
+        for (let i = 0; i < n; i++) { key[i] = Math.floor((ys[i] + rad) / cell) * W + Math.floor((xs[i] + rad) / cell); ord[i] = i; }
+        ord.sort((p, q) => key[p] - key[q]);
+        const start = new Int32Array(W * W + 1);
+        for (let i = 0; i < n; i++) start[key[i] + 1]++;
+        for (let i = 0; i < W * W; i++) start[i + 1] += start[i];
+        return { t, tel, y, c, rad, obj, xs, ys, ord, start, W };
+      });
+      return { seed, truth, obs, t0, A0, imgs, cell, dens };
+    }
+
+    // 予想の位置の近く（tol 秒角以内）で最も近い点。画像の外なら out
+    function lookup(sky, k, xi, eta, tol) {
+      const im = sky.imgs[k];
+      if (xi * xi + eta * eta > im.rad * im.rad) return -2;
+      const cell = sky.cell, W = im.W;
+      const cx = Math.floor((xi + im.rad) / cell), cy = Math.floor((eta + im.rad) / cell);
+      let best = -1, bd = tol * tol;
+      for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
+        if (gx < 0 || gy < 0 || gx >= W || gy >= W) continue;
+        const key = gy * W + gx;
+        for (let j = im.start[key]; j < im.start[key + 1]; j++) {
+          const i = im.ord[j], dx = im.xs[i] - xi, dy = im.ys[i] - eta, d = dx * dx + dy * dy;
+          if (d < bd) { bd = d; best = i; }
+        }
+      }
+      const ox = im.obj[0] - xi, oy = im.obj[1] - eta;
+      if (ox * ox + oy * oy < bd) best = im.xs.length;   // 本物の天体（番号は点の数と同じ）
+      return best;
+    }
+
+    // 太陽に対して遠ざかる速さ w（au/年）を、地球から見た遠ざかる速さに直す
+    function rhodOf(sky, w) {
+      const A = sky.A0, cb = Math.cos(A[1]), E = earth(sky.t0);
+      const u = [cb * Math.cos(A[0]), cb * Math.sin(A[0]), Math.sin(A[1])];
+      return w - (E[3] * u[0] + E[4] * u[1] + E[5] * u[2]);
+    }
+
+    // 1 本の軌道を試す: 2025 年の観測に合わせ、昔の画像の位置を予想し、点があるか数える
+    function tryOrbit(sky, rho, w, shift, tol, maxRms) {
+      const F = fitArc(sky.obs, sky.A0, sky.t0, rho, rhodOf(sky, w), true);
+      if (!F) return { bound: false };
+      if (maxRms && F.rms > maxRms) return { bound: true, rms: F.rms, o: F.o, hits: -1 };
+      const pred = [], hit = [], ll = [];
+      let hits = 0, inField = 0;
+      for (let k = 0; k < sky.imgs.length; k++) {
+        const im = sky.imgs[k], p = observe(F.o, im.t + (shift || 0), rho / C_AU), q = toPlane(im.c, p[0], p[1]);
+        pred.push(q); ll.push(p[0], p[1]);
+        const j = q ? lookup(sky, k, q[0], q[1], tol) : -2;
+        hit.push(j);
+        if (j !== -2) inField++;
+        if (j >= 0) hits++;
+      }
+      return { bound: true, rms: F.rms, o: F.o, pred, hit, hits, inField, ll };
+    }
+
+    // 2025 年の観測に合う距離の範囲（遠ざかる速さ 0 で、ずれが maxRms 秒角より小さい所）を探す
+    function rhoRange(sky, maxRms) {
+      const rd = rhodOf(sky, 0);
+      const f = (r) => { const F = fitArc(sky.obs, sky.A0, sky.t0, r, rd, true); return F ? F.rms : Infinity; };
+      let best = 0, bv = Infinity;
+      for (let r = 5; r <= 300; r *= 1.01) { const v = f(r); if (v < bv) { bv = v; best = r; } }
+      // 最も合う所を細かく探す（黄金分割）
+      let lo = best / 1.01, hi = best * 1.01;
+      for (let k = 0; k < 60; k++) {
+        const m1 = hi - (hi - lo) * 0.618, m2 = lo + (hi - lo) * 0.618;
+        if (f(m1) < f(m2)) hi = m2; else lo = m1;
+      }
+      best = (lo + hi) / 2;
+      const edge = (dir) => {
+        let a = best, step = best * 0.001;
+        while (f(a + dir * step) < maxRms && step < best) { a += dir * step; step *= 2; }
+        let b = a + dir * step;
+        for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (f(m) < maxRms) a = m; else b = m; }
+        return a;
+      };
+      return { best, rmsBest: f(best), lo: edge(-1), hi: edge(1) };
+    }
+
+    // 軌道の位置と速さ（時刻 t）
+    function stateAt(o, t) {
+      const p = posAt(o, t), E = o.wE, s = Math.sin(E), c = Math.cos(E);
+      const k = o.n * o.a / (1 - o.e * c), q = Math.sqrt(1 - o.e * o.e);
+      const v = [0, 1, 2].map((i) => k * (-s * o.P[i] + q * c * o.Q[i]));
+      return [p[0], p[1], p[2], v[0], v[1], v[2]];
+    }
+
+    // 2025 年の観測と、昔の画像で当たった点の全部に合うように、軌道の 6 つの数を直す（ガウス・ニュートン法）
+    // hits: [{ k: 画像の番号, x, y: 画像の中の位置（秒角） }]
+    function refine(sky, o0, hits, shift) {
+      const te = sky.t0;
+      let X = stateAt(o0, te);
+      const resid = (S) => {
+        const o = orbitFromState(S.slice(0, 3), S.slice(3), te);
+        if (!o) return null;
+        const r = [];
+        for (const q of sky.obs) {
+          const p = observe(o, q.t);
+          r.push(wrapPi(q.l - p[0]) * Math.cos(q.b) / AS, (q.b - p[1]) / AS);
+        }
+        for (const h of hits) {
+          const im = sky.imgs[h.k], p = observe(o, im.t + (shift || 0)), pl = toPlane(im.c, p[0], p[1]);
+          if (!pl) return null;
+          r.push(h.x - pl[0], h.y - pl[1]);
+        }
+        return r;
+      };
+      let R = resid(X);
+      if (!R) return null;
+      const ss = (v) => v.reduce((s, x) => s + x * x, 0);
+      for (let it = 0; it < 12; it++) {
+        const J = [];
+        for (let j = 0; j < 6; j++) {
+          const h = j < 3 ? 1e-6 : 1e-7, S = X.slice();
+          S[j] += h;
+          const R2 = resid(S);
+          if (!R2) return null;
+          J.push(R2.map((v, i) => (R[i] - v) / h));
+        }
+        // 正規方程式 (JᵀJ) dx = Jᵀ r
+        const N = [], b = [];
+        for (let a = 0; a < 6; a++) {
+          N.push([]);
+          b.push(J[a].reduce((s, v, i) => s + v * R[i], 0));
+          for (let c = 0; c < 6; c++) N[a].push(J[a].reduce((s, v, i) => s + v * J[c][i], 0));
+        }
+        const dx = solveLin(N, b);
+        if (!dx) return null;
+        let lam = 1, ok = false;
+        for (let t = 0; t < 8; t++) {
+          const S = X.map((v, i) => v + lam * dx[i]), R2 = resid(S);
+          if (R2 && ss(R2) < ss(R)) { X = S; R = R2; ok = true; break; }
+          lam /= 2;
+        }
+        if (!ok) break;
+      }
+      const o = orbitFromState(X.slice(0, 3), X.slice(3), te);
+      const n = R.length / 2;
+      let mx = 0;
+      for (let i = 0; i < n; i++) mx = Math.max(mx, Math.hypot(R[2 * i], R[2 * i + 1]));
+      return { o, rms: Math.sqrt(ss(R) / n), max: mx, n };
+    }
+
+    // 軌道の数字（近日点・遠日点の距離、傾き、周期）
+    function describe(o, t) {
+      const p = posAt(o, t);
+      return { a: o.a, e: o.e, q: o.a * (1 - o.e), Q: o.a * (1 + o.e), i: o.i / DEG, period: Math.pow(o.a, 1.5), r: Math.hypot(p[0], p[1], p[2]) };
+    }
+
+    // 軌道から昔の画像の位置を細かく予想し、近く（tol 秒角以内）の点を集める
+    function follow(sky, o, shift, tol) {
+      const hits = [];
+      sky.imgs.forEach((im, k) => {
+        const p = observe(o, im.t + (shift || 0)), q = toPlane(im.c, p[0], p[1]);
+        if (!q) return;
+        const j = lookup(sky, k, q[0], q[1], tol);
+        if (j >= 0) {
+          const real = j === im.xs.length;
+          hits.push({ k, x: real ? im.obj[0] : im.xs[j], y: real ? im.obj[1] : im.ys[j], real });
+        }
+      });
+      return hits;
+    }
+
+    // 候補の軌道を確かめる: 当たった点で合わせ直し、全部の画像を探し直す、を繰り返す
+    function confirmOrbit(sky, cand, shift, tol) {
+      let hits = cand.hits, o = cand.o, F = null;
+      for (let round = 0; round < 4; round++) {
+        F = refine(sky, o, hits, shift);
+        if (!F || !F.o) return { ok: false, hits, fit: null };
+        o = F.o;
+        const next = follow(sky, o, shift, tol);
+        const same = next.length === hits.length && next.every((h, i) => h.k === hits[i].k && h.x === hits[i].x);
+        if (same) break;
+        if (next.length < 3) break;
+        hits = next;
+      }
+      return { ok: F.rms < 0.3 && hits.length >= 6, hits, fit: F, o };
+    }
+
+    // 画像の中で、ある位置のまわり（半分の幅 r 秒角の四角）にある点。本物の天体は real が true
+    function pointsNear(sky, k, xi, eta, r) {
+      const im = sky.imgs[k], cell = sky.cell, W = im.W, out = [];
+      const x0 = Math.max(0, Math.floor((xi - r + im.rad) / cell)), x1 = Math.min(W - 1, Math.floor((xi + r + im.rad) / cell));
+      const y0 = Math.max(0, Math.floor((eta - r + im.rad) / cell)), y1 = Math.min(W - 1, Math.floor((eta + r + im.rad) / cell));
+      for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
+        const key = gy * W + gx;
+        for (let j = im.start[key]; j < im.start[key + 1]; j++) {
+          const i = im.ord[j];
+          if (Math.abs(im.xs[i] - xi) <= r && Math.abs(im.ys[i] - eta) <= r) out.push({ x: im.xs[i], y: im.ys[i], i, real: false });
+        }
+      }
+      if (Math.abs(im.obj[0] - xi) <= r && Math.abs(im.obj[1] - eta) <= r) out.push({ x: im.obj[0], y: im.obj[1], i: -1, real: true });
+      return out;
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    // 網の目: 縦（距離）NR 段 × 横（遠ざかる速さ）NW 列
+    const NR = THUMB ? 56 : 160, NW = THUMB ? 180 : 600;
+    const TOL = 3, FTOL = 1, MAXRMS = 0.15, WMAX = 0.9, BUG = 0.5 / 365.25;
+    const NI = ARCH.length;
+    const nf = new Intl.NumberFormat('ja-JP');
+    const gridCv = $('grid'), skyCv = $('sky');
+    const off = document.createElement('canvas');
+    off.width = NW; off.height = NR;
+    const offCtx = off.getContext('2d'), offImg = offCtx.createImageData(NW, NR);
+    // 年ごとの色（2013 年は青、2019 年は橙）
+    const YC = ARCH.map((a) => {
+      const t = (a[0] - 2013) / 6;
+      return [Math.round(90 + 165 * t), Math.round(150 + 50 * Math.sin(Math.PI * t)), Math.round(255 - 175 * t)];
+    });
+    const HC = [[27, 54, 84], [43, 100, 147], [58, 154, 184], [116, 201, 160], [116, 201, 160], [116, 201, 160],
+      [242, 201, 76], [242, 201, 76], [242, 201, 76], [242, 201, 76], [255, 112, 67], [255, 112, 67], [255, 112, 67], [255, 112, 67]];
+    let seed = 1, sky = null, S = null, run = 0, sel = null, view = null, anim = 0;
+
+    const rhoAt = (i) => S.lo + (S.hi - S.lo) * (i + 0.5) / NR;
+    const wAt = (j) => -WMAX + 2 * WMAX * (j + 0.5) / NW;
+    const fx = (v, d) => v.toFixed(d);
+
+    async function yieldMain() {
+      if (globalThis.scheduler && 'yield' in globalThis.scheduler) await globalThis.scheduler.yield();
+      else await new Promise((r) => setTimeout(r, 0));
+    }
+
+    function paintCell(i, j, v) {
+      const c = v === -3 ? [20, 23, 28] : v === -2 ? [38, 43, 51] : v < 0 ? [5, 8, 12] : HC[Math.min(13, v)];
+      const p = ((NR - 1 - i) * NW + j) * 4, d = offImg.data;
+      d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+    }
+
+    // ---- 空の地図の見え方（2025 年の位置を中心に、昔の画像の全部が入る範囲） ----
+    function makeView() {
+      const l0 = sky.A0[0], b0 = sky.A0[1], cb = Math.cos(b0);
+      const P = (l, b) => [-wrapPi(l - l0) * cb / DEG, (b - b0) / DEG];
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      const add = (x, y, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
+      for (const im of sky.imgs) { const p = P(im.c.l, im.c.b); add(p[0], p[1], im.rad / 3600); }
+      for (const o of sky.obs) { const p = P(o.l, o.b); add(p[0], p[1], 0.3); }
+      return { P, x0: x0 - 0.2, x1: x1 + 0.2, y0: y0 - 0.25, y1: y1 + 0.25 };
+    }
+
+    // 予想の位置の雲（2025 年の観測に合う全部の軌道 × 13 枚）。度で持つ
+    function pushCloud(ll) {
+      if (S.nc + 26 > S.cloud.length) { const c = new Float32Array(S.cloud.length * 2); c.set(S.cloud); S.cloud = c; }
+      for (let k = 0; k < NI; k++) {
+        const p = view.P(ll[2 * k], ll[2 * k + 1]);
+        S.cloud[S.nc++] = p[0]; S.cloud[S.nc++] = p[1];
+      }
+    }
+
+    // ---- 大きさ ----
+    const dens = { cv: document.createElement('canvas'), acc: null, w: 1, h: 1, drawn: 0 };
+    function fit(cv) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
+      return false;
+    }
+    function skyGeom() {
+      const W = Math.max(1, skyCv.clientWidth), H = Math.max(1, skyCv.clientHeight);
+      const v = view, sc = Math.min(W / (v.x1 - v.x0), H / (v.y1 - v.y0));
+      const cx = W / 2, cy = H / 2, mx = (v.x0 + v.x1) / 2, my = (v.y0 + v.y1) / 2;
+      return { W, H, sc, X: (x) => cx + (x - mx) * sc, Y: (y) => cy - (y - my) * sc };
+    }
+    function resetDensity() {
+      const W = Math.max(1, Math.round(skyCv.clientWidth)), H = Math.max(1, Math.round(skyCv.clientHeight));
+      dens.w = W; dens.h = H; dens.cv.width = W; dens.cv.height = H;
+      dens.acc = new Float32Array(W * H * 4); dens.drawn = 0;
+    }
+    // 点が数万個重なっても白くならないよう、色は重なった点の平均、明るさは点の数の対数で決める
+    function updateDensity() {
+      if (!S || !view) return;
+      if (dens.w !== Math.max(1, Math.round(skyCv.clientWidth)) || dens.h !== Math.max(1, Math.round(skyCv.clientHeight))) resetDensity();
+      if (dens.drawn >= S.nc) return;
+      const g = skyGeom(), acc = dens.acc, W = dens.w, H = dens.h;
+      for (let p = dens.drawn; p < S.nc; p += 2) {
+        const X0 = Math.floor(g.X(S.cloud[p])), Y0 = Math.floor(g.Y(S.cloud[p + 1])), c = YC[(p >> 1) % NI];
+        // 線のように細く並ぶので、2×2 画素に置いて見えやすくする
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+          const X = X0 + dx, Y = Y0 + dy;
+          if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+          const q = (Y * W + X) * 4;
+          acc[q] += c[0]; acc[q + 1] += c[1]; acc[q + 2] += c[2]; acc[q + 3]++;
+        }
+      }
+      dens.drawn = S.nc;
+      const ctx = dens.cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+      for (let i = 0, n = W * H; i < n; i++) {
+        const m = acc[4 * i + 3];
+        if (!m) continue;
+        const k = Math.min(1, 0.3 + 0.22 * Math.log10(m)) / m;
+        d[4 * i] = acc[4 * i] * k; d[4 * i + 1] = acc[4 * i + 1] * k; d[4 * i + 2] = acc[4 * i + 2] * k; d[4 * i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // ---- 試した軌道の図 ----
+    const GM_ = { L: 60, R: 10, T: 10, B: 34 };
+    function gridGeom() {
+      const W = Math.max(1, gridCv.clientWidth), H = Math.max(1, gridCv.clientHeight);
+      const m = THUMB ? { L: 4, R: 4, T: 4, B: 4 } : GM_;
+      return { W, H, x: m.L, y: m.T, w: Math.max(1, W - m.L - m.R), h: Math.max(1, H - m.T - m.B) };
+    }
+    function drawGrid() {
+      fit(gridCv);
+      const g = gridGeom(), ctx = gridCv.getContext('2d'), k = gridCv.width / g.W;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, g.W, g.H);
+      if (!S) return;
+      offCtx.putImageData(offImg, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, g.x, g.y, g.w, g.h);
+      const cx = (j) => g.x + (j + 0.5) / NW * g.w, cy = (i) => g.y + (NR - 0.5 - i) / NR * g.h;
+      // 6 枚以上に点があった軌道は、小さくて見落とすので丸で囲む
+      ctx.lineWidth = 1.2;
+      for (const idx of S.hot) {
+        const i = Math.floor(idx / NW), j = idx % NW, v = S.cell[idx];
+        ctx.strokeStyle = v >= 10 ? '#ff7043' : '#f2c94c';
+        ctx.beginPath(); ctx.arc(cx(j), cy(i), THUMB ? 4 : 6, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (sel) {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+        const x = cx(sel.j), y = cy(sel.i);
+        ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x - 4, y); ctx.moveTo(x + 4, y); ctx.lineTo(x + 12, y);
+        ctx.moveTo(x, y - 12); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 12); ctx.stroke();
+      }
+      if (THUMB) return;
+      // 目盛り
+      ctx.fillStyle = '#9fb0c2'; ctx.strokeStyle = '#3a4656'; ctx.lineWidth = 1;
+      ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let kms = -4; kms <= 4; kms += 2) {
+        const x = g.x + (kms / KMS + WMAX) / (2 * WMAX) * g.w;
+        ctx.beginPath(); ctx.moveTo(x, g.y + g.h); ctx.lineTo(x, g.y + g.h + 4); ctx.stroke();
+        ctx.fillText((kms > 0 ? '+' : '') + kms, x, g.y + g.h + 6);
+      }
+      ctx.fillText('太陽に対して遠ざかる速さ（km/s）', g.x + g.w / 2, g.y + g.h + 19);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      const span = S.hi - S.lo, step = span > 0.8 ? 0.2 : span > 0.3 ? 0.1 : 0.05;
+      for (let v = Math.ceil(S.lo / step) * step; v <= S.hi; v += step) {
+        const y = g.y + (1 - (v - S.lo) / span) * g.h;
+        ctx.beginPath(); ctx.moveTo(g.x - 4, y); ctx.lineTo(g.x, y); ctx.stroke();
+        ctx.fillText(fx(v, 2), g.x - 6, y);
+      }
+      ctx.save(); ctx.translate(10, g.y + g.h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center';
+      ctx.fillText('地球からの距離（au）', 0, 0); ctx.restore();
+    }
+
+    // ---- 空の地図 ----
+    function drawSky(tDot) {
+      fit(skyCv);
+      const ctx = skyCv.getContext('2d');
+      if (!view) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#04070b'; ctx.fillRect(0, 0, skyCv.width, skyCv.height); return; }
+      const g = skyGeom(), k = skyCv.width / g.W;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.fillStyle = '#04070b'; ctx.fillRect(0, 0, g.W, g.H);
+      // 1° ごとの線
+      ctx.strokeStyle = '#141c26'; ctx.lineWidth = 1; ctx.fillStyle = '#5d6d80'; ctx.font = '10px system-ui, sans-serif';
+      const l0 = sky.A0[0] / DEG, b0 = sky.A0[1] / DEG, cb = Math.cos(sky.A0[1]);
+      for (let L = Math.floor(l0) - 8; L <= Math.ceil(l0) + 8; L++) {
+        const x = g.X(-(L - l0) * cb);
+        if (x < 0 || x > g.W) continue;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, g.H); ctx.stroke();
+        if (!THUMB) { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(((L % 360) + 360) % 360 + '°', x, g.H - 2); }
+      }
+      for (let B = Math.floor(b0) - 5; B <= Math.ceil(b0) + 5; B++) {
+        const y = g.Y(B - b0);
+        if (y < 0 || y > g.H) continue;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.W, y); ctx.stroke();
+        if (!THUMB) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(B + '°', 3, y); }
+      }
+      // 予想の位置の雲
+      updateDensity();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(dens.cv, 0, 0, g.W, g.H);
+      ctx.globalCompositeOperation = 'source-over';
+      // 昔の画像の写る範囲
+      ctx.lineWidth = 1;
+      sky.imgs.forEach((im, i) => {
+        const p = view.P(im.c.l, im.c.b), c = YC[i];
+        ctx.strokeStyle = `rgb(${c[0]} ${c[1]} ${c[2]} / 0.55)`;
+        ctx.beginPath(); ctx.arc(g.X(p[0]), g.Y(p[1]), Math.max(1, im.rad / 3600 * g.sc), 0, Math.PI * 2); ctx.stroke();
+      });
+      if (!THUMB) {
+        ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        const years = [...new Set(ARCH.map((a) => a[0]))], placed = [];
+        for (const y of years) {
+          const ks = ARCH.map((a, i) => (a[0] === y ? i : -1)).filter((i) => i >= 0);
+          let sx = 0, top = Infinity;
+          for (const i of ks) { const p = view.P(sky.imgs[i].c.l, sky.imgs[i].c.b); sx += g.X(p[0]); top = Math.min(top, g.Y(p[1]) - sky.imgs[i].rad / 3600 * g.sc); }
+          const c = YC[ks[0]], x = sx / ks.length, w = ctx.measureText(String(y)).width + 4;
+          let yy = Math.max(12, top - 2);
+          // ほかの年の文字と重なるときは、上へずらす
+          for (let t = 0; t < 6 && placed.some((r) => Math.abs(r[0] - x) < (r[1] + w) / 2 && Math.abs(r[2] - yy) < 12); t++) yy = Math.max(12, yy - 12);
+          placed.push([x, w, yy]);
+          ctx.fillStyle = `rgb(${c[0]} ${c[1]} ${c[2]})`;
+          ctx.fillText(String(y), x, yy);
+        }
+      }
+      // 2025 年の観測
+      ctx.fillStyle = '#ffffff';
+      for (const o of sky.obs) { const p = view.P(o.l, o.b); ctx.beginPath(); ctx.arc(g.X(p[0]), g.Y(p[1]), 2.2, 0, Math.PI * 2); ctx.fill(); }
+      if (!THUMB) {
+        const p = view.P(sky.obs[0].l, sky.obs[0].b);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('2025', g.X(p[0]) + 6, g.Y(p[1]) + 4);
+      }
+      // 選んだ軌道の道筋（地球が回るので、1 年ごとに小さな輪を描く）
+      if (sel && sel.path) {
+        ctx.strokeStyle = 'rgb(255 255 255 / 0.5)'; ctx.lineWidth = 1; ctx.beginPath();
+        sel.path.forEach((p, i) => { const x = g.X(p[0]), y = g.Y(p[1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+        sel.marks.forEach((m) => {
+          if (!m) return;
+          ctx.strokeStyle = m.st === 'real' ? '#6fe3a0' : m.st === 'hit' ? '#f2c94c' : m.st === 'out' ? '#7d8a99' : '#ff6b6b';
+          ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(g.X(m.p[0]), g.Y(m.p[1]), 4, 0, Math.PI * 2); ctx.stroke();
+        });
+        if (tDot !== undefined && sel.path.length) {
+          const p = sel.path[Math.max(0, Math.min(sel.path.length - 1, Math.floor(tDot * sel.path.length)))];
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(g.X(p[0]), g.Y(p[1]), 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // ---- 昔の画像の切り抜き ----
+    const stamps = [];
+    function buildStamps() {
+      const box = $('stamps');
+      box.textContent = '';
+      stamps.length = 0;
+      ARCH.forEach((a, k) => {
+        const f = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption');
+        f.className = 'stamp';
+        cv.width = 96; cv.height = 96;
+        cv.setAttribute('role', 'img');
+        const r = document.createElement('span');
+        r.className = 'r';
+        cap.append(ymd(sky.imgs[k].t) + ' ' + a[3], r);
+        f.append(cv, cap);
+        box.append(f);
+        stamps.push({ f, cv, r });
+      });
+    }
+    // 1 画素 = 1/3 秒角。雑音は空の位置に結び付けて作るので、軌道を変えても同じ所は同じ模様になる
+    function drawStamp(k, q, j) {
+      const s = stamps[k], N = 96, px = 1 / 3, ctx = s.cv.getContext('2d'), img = ctx.createImageData(N, N), d = img.data;
+      const im = sky.imgs[k];
+      let st = 'out', label = '写っていない';
+      if (q && j !== -2) {
+        const real = j === im.xs.length;
+        st = j >= 0 ? (real ? 'real' : 'hit') : 'miss';
+        label = j >= 0 ? (real ? '本物の天体' : '別の点（偶然）') : '点なし';
+      }
+      s.f.className = 'stamp ' + st;
+      s.r.textContent = label;
+      s.cv.setAttribute('aria-label', ymd(im.t) + ' の画像。' + label);
+      const pts = q ? pointsNear(sky, k, q[0], q[1], N * px / 2 + 3) : [];
+      const sd = 0.55;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const p = (y * N + x) * 4;
+        if (!q || st === 'out' && (q[0] * q[0] + q[1] * q[1] > im.rad * im.rad + 400)) { d[p] = 22; d[p + 1] = 26; d[p + 2] = 32; d[p + 3] = 255; continue; }
+        const xi = q[0] - (x + 0.5 - N / 2) * px, eta = q[1] - (y + 0.5 - N / 2) * px;
+        let v;
+        if (xi * xi + eta * eta > im.rad * im.rad) v = 0.03;
+        else {
+          let h = mix32(sky.seed * 7919 ^ mix32(k * 0x9e3779b1 ^ mix32(Math.floor(xi * 3) * 73856093 ^ mix32(Math.floor(eta * 3) * 19349663))));
+          const u1 = (h & 1023) / 1023, u2 = ((h >>> 10) & 1023) / 1023, u3 = ((h >>> 20) & 1023) / 1023;
+          v = 0.11 + 0.05 * (u1 + u2 + u3 - 1.5) * 2;
+          for (const t of pts) {
+            const dx = t.x - xi, dy = t.y - eta, r2 = dx * dx + dy * dy;
+            if (r2 > 9) continue;
+            const amp = t.real ? 0.62 : 0.3 + 0.6 * (mix32(t.i ^ (k << 20) ^ sky.seed) / 4294967296);
+            v += amp * Math.exp(-r2 / (2 * sd * sd));
+          }
+        }
+        v = Math.max(0, Math.min(1, v));
+        d[p] = 235 * v; d[p + 1] = 244 * v; d[p + 2] = 255 * v; d[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      if (q && st !== 'out') {
+        // 予想の位置（許すずれの円）
+        ctx.strokeStyle = st === 'real' ? '#6fe3a0' : st === 'hit' ? '#f2c94c' : '#ff6b6b';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(N / 2, N / 2, Math.max(2.5, sel && sel.tol || TOL) / px, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // ---- 軌道を選ぶ ----
+    function predictFor(o, tol) {
+      const pred = [], hit = [], marks = [];
+      sky.imgs.forEach((im, k) => {
+        const p = observe(o, im.t + S.shift), q = toPlane(im.c, p[0], p[1]);
+        const j = q ? lookup(sky, k, q[0], q[1], tol) : -2;
+        pred.push(q); hit.push(j);
+        const st = j === -2 ? 'out' : j < 0 ? 'miss' : j === im.xs.length ? 'real' : 'hit';
+        marks.push({ p: view.P(p[0], p[1]), st });
+      });
+      return { pred, hit, marks };
+    }
+    function pathOf(o) {
+      const out = [];
+      for (let t = 2012.9; t <= 2025.5; t += 0.02) { const p = observe(o, t + S.shift); out.push(view.P(p[0], p[1])); }
+      return out;
+    }
+    function showOrbit(o, tol) {
+      const r = predictFor(o, tol);
+      sel.path = pathOf(o); sel.marks = r.marks; sel.tol = tol;
+      if (!THUMB) for (let k = 0; k < NI; k++) drawStamp(k, r.pred[k], r.hit[k]);
+      return r;
+    }
+    function selectCell(i, j) {
+      if (!S) return;
+      i = Math.max(0, Math.min(NR - 1, i)); j = Math.max(0, Math.min(NW - 1, j));
+      const rho = rhoAt(i), w = wAt(j), q = tryOrbit(sky, rho, w, S.shift, TOL, 0);
+      sel = { i, j, path: null, marks: [] };
+      const head = `距離 ${fx(rho, 3)} au・遠ざかる速さ ${w * KMS >= 0 ? '+' : ''}${fx(w * KMS, 2)} km/s`;
+      let text;
+      if (!q.bound) {
+        text = head + ' → 太陽から離れていく速さなので、回る軌道になりません。';
+        if (!THUMB) for (let k = 0; k < NI; k++) drawStamp(k, null, -2);
+      } else {
+        const r = showOrbit(q.o, TOL), n = r.hit.filter((v) => v >= 0).length, inF = r.hit.filter((v) => v !== -2).length;
+        text = `${head} → 2025 年の観測とのずれ ${fx(q.rms, 2)}″${q.rms > MAXRMS ? '（合わない）' : ''}・点があった画像 ${n} / ${inF} 枚（写る範囲に入ったのは ${inF} 枚）`;
+      }
+      $('pick').textContent = text;
+      gridCv.setAttribute('aria-label', '試した軌道の図。選んだ軌道: ' + text);
+      drawGrid(); drawSky();
+    }
+
+    // ---- 総当たり ----
+    async function start(fresh) {
+      const my = ++run;
+      cancelAnimationFrame(anim);
+      if (fresh || !sky) { sky = makeSky(seed); view = makeView(); if (!THUMB) buildStamps(); }
+      const R = rhoRange(sky, MAXRMS), span = R.hi - R.lo;
+      S = { lo: R.lo - span * 0.25, hi: R.hi + span * 0.25, R, shift: $('bug').checked ? BUG : 0, cell: new Int8Array(NR * NW).fill(-1),
+        fit: 0, best: null, hot: [], cloud: new Float32Array(1 << 18), nc: 0, ms: 0 };
+      offImg.data.fill(0);
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NW; j++) paintCell(i, j, -1);
+      sel = null;
+      resetDensity();
+      $('res').textContent = '';
+      $('pick').textContent = '';
+      $('prog').value = 0;
+      $('status').textContent = `2025 年の 9 回の観測に合う距離は ${fx(R.lo, 2)}〜${fx(R.hi, 2)} au だけです（地球が動くと見える向きが少し変わるので、距離が分かります）。遠ざかる速さは 52 日の観測ではほとんど決まらないので、全部の組み合わせを試しています。`;
+      let seg = performance.now(), deadline = seg + 30;
+      for (let i = 0; i < NR; i++) {
+        const rho = rhoAt(i);
+        for (let j = 0; j < NW; j++) {
+          const w = wAt(j), q = tryOrbit(sky, rho, w, S.shift, TOL, MAXRMS), idx = i * NW + j;
+          let v;
+          if (!q.bound) v = -3;
+          else if (q.hits < 0) v = -2;
+          else {
+            v = q.hits; S.fit++;
+            pushCloud(q.ll);
+            if (v >= 6 && S.hot.length < 300) S.hot.push(idx);
+            const b = S.best;
+            if (!b || v > b.hits || (v === b.hits && q.rms < b.rms)) S.best = { i, j, rho, w, hits: v, rms: q.rms, o: q.o, hit: q.hit, pred: q.pred };
+          }
+          S.cell[idx] = v;
+          paintCell(i, j, v);
+        }
+        if (performance.now() >= deadline || i === NR - 1) {
+          S.ms += performance.now() - seg;
+          const done = (i + 1) * NW;
+          $('prog').value = done / (NR * NW);
+          $('count').textContent = `${nf.format(done)} / ${nf.format(NR * NW)} 本`;
+          drawGrid(); drawSky();
+          await yieldMain();
+          if (my !== run) return;
+          seg = performance.now(); deadline = seg + 30;
+        }
+      }
+      finish();
+    }
+
+    function finish() {
+      const b = S.best, total = NR * NW;
+      let msg = `${nf.format(total)} 本の軌道を ${fx(S.ms / 1000, 1)} 秒で試しました。2025 年の観測に合うのは ${nf.format(S.fit)} 本。`;
+      if (!b) { $('status').textContent = msg + '合う軌道がありませんでした。'; return; }
+      msg += `最も多くの画像に点があったのは <b>${b.hits} 枚</b>の軌道です。`;
+      // 候補を確かめる: 当たった点で 6 つの数を合わせ直し、全部の画像を 1″ の幅で探し直す
+      const hits = [];
+      b.hit.forEach((j, k) => {
+        if (j < 0) return;
+        const im = sky.imgs[k], real = j === im.xs.length;
+        hits.push({ k, x: real ? im.obj[0] : im.xs[j], y: real ? im.obj[1] : im.ys[j], real });
+      });
+      const C = confirmOrbit(sky, { o: b.o, hits }, S.shift, FTOL);
+      sel = { i: b.i, j: b.j, path: null, marks: [] };
+      const o = C.o || b.o;
+      showOrbit(o, C.ok ? FTOL : TOL);
+      const nObs = sky.obs.length, nH = C.hits.length;
+      if (C.ok) {
+        msg += `その軌道を、2025 年の ${nObs} か所と昔の画像の ${nH} か所の全部に合わせ直すと、ずれは平均 <b>${fx(C.fit.rms, 2)}″</b> でした。${nH} 枚の画像の点は、同じ 1 つの天体です。`;
+      } else {
+        msg += '<span class="ng">' + (C.fit && C.fit.rms >= 0.3
+          ? `その軌道を当たった点に合わせ直しても、ずれが平均 ${fx(C.fit.rms, 2)}″ 残ります。測る誤差（約 0.1″）より大きいので、本物の天体とは言えません。`
+          : `その軌道を当たった点に合わせ直し、全部の画像を探し直すと、点があったのは ${nH} 枚だけでした。${NI} 枚のうち ${nH} 枚では偶然の点と見分けられないので、本物の天体とは言えません。`)
+          + (S.shift ? '時刻がずれた計算では、本物の天体の点があっても、1 本の軌道で全部の位置に合わせられません。時刻の誤りを外すと見つかります。' : '') + '</span>';
+      }
+      // 状態の文は、こちらで作った文字と数だけからなる
+      $('status').innerHTML = msg;
+      const tr = describe(truthOrbit(), sky.t0), f = C.o ? describe(C.o, sky.t0) : null;
+      const rows = [
+        ['点があった昔の画像', `${nH} / ${NI} 枚`, `${NI} 枚に写っている`],
+        ['全部の位置とのずれ（平均）', C.fit ? fx(C.fit.rms, 3) + '″' : '—', '測る誤差は 0.05〜0.08″'],
+        ['太陽に最も近い所', f ? fx(f.q, 2) + ' au' : '—', fx(tr.q, 2) + ' au'],
+        ['太陽から最も遠い所', f ? fx(f.Q, 2) + ' au' : '—', fx(tr.Q, 2) + ' au'],
+        ['軌道の傾き', f ? fx(f.i, 2) + '°' : '—', fx(tr.i, 2) + '°'],
+        ['1 周の年数', f ? fx(f.period, 0) + ' 年' : '—', fx(tr.period, 0) + ' 年'],
+        ['2025 年 5 月の太陽からの距離', f ? fx(f.r, 2) + ' au' : '—', fx(tr.r, 2) + ' au'],
+      ];
+      const tb = $('res');
+      tb.textContent = '';
+      for (const r of rows) {
+        const trEl = document.createElement('tr');
+        r.forEach((c, i) => { const el = document.createElement(i ? 'td' : 'th'); if (!i) el.scope = 'row'; el.textContent = c; trEl.append(el); });
+        tb.append(trEl);
+      }
+      $('pick').textContent = `選んだ軌道: 最も多くの画像に点があった軌道を、全部の点に合わせ直したもの（距離 ${fx(b.rho, 3)} au 付近）`;
+      drawGrid(); drawSky();
+      if (THUMB) {
+        // 小窓では、選んだ軌道の上を 2013 年から 2025 年へ点が動く
+        const t0 = performance.now();
+        const loop = (now) => { drawSky((Math.max(0, now - t0) / 6000) % 1); anim = requestAnimationFrame(loop); };
+        anim = requestAnimationFrame(loop);
+      }
+    }
+
+    // ---- 操作 ----
+    $('go').addEventListener('click', () => start(false));
+    $('reseed').addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 1e6); start(true); });
+    $('bug').addEventListener('change', () => start(false));
+    function cellAt(e) {
+      const r = gridCv.getBoundingClientRect(), g = gridGeom();
+      const x = e.clientX - r.left - g.x, y = e.clientY - r.top - g.y;
+      if (x < 0 || y < 0 || x > g.w || y > g.h) return null;
+      return [NR - 1 - Math.floor(y / g.h * NR), Math.floor(x / g.w * NW)];
+    }
+    gridCv.addEventListener('pointerdown', (e) => { const c = cellAt(e); if (c) selectCell(c[0], c[1]); });
+    gridCv.addEventListener('pointermove', (e) => { if (e.buttons & 1) { const c = cellAt(e); if (c) selectCell(c[0], c[1]); } });
+    gridCv.addEventListener('keydown', (e) => {
+      const m = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      if (!m || !S) return;
+      e.preventDefault();
+      const s = e.shiftKey ? 10 : 1, cur = sel || S.best || { i: NR >> 1, j: NW >> 1 };
+      selectCell(cur.i + m[0] * s, cur.j + m[1] * s);
+    });
+    new ResizeObserver(() => { drawGrid(); drawSky(); }).observe(skyCv);
+    new ResizeObserver(() => drawGrid()).observe(gridCv);
+    setTimeout(() => start(true), 60);
+  },
+});
