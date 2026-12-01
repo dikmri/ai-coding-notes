@@ -4723,3 +4723,125 @@ test('格子暗号: 短い基底で四捨五入すると元の点に戻り、一
   }
   assert.ok(miss > 20, String(miss));
 });
+
+// ---- 12 台の PC で 1 つの言語モデルを育てる（CrowdGPT） ----
+const CROWD = 'tr-20261201-crowd-train';
+const CROWD_NAMES = ['cgRng', 'cgVocab', 'cgShard', 'cgPairs', 'cgModel', 'cgInit', 'cgGrad', 'cgLocalTrain', 'cgEval', 'cgStartProbs',
+  'cgSample', 'cgNorm', 'cgDist', 'cgCrossCheck', 'cgMerge', 'cgFlip', 'cgBias'];
+
+test('みんなで学習: 文の塊は課題の番号で決まり、汚した塊は主語が全部ロボット', () => {
+  const { cgVocab, cgShard, cgPairs } = trendCore(CROWD, CROWD_NAMES);
+  const vocab = Array.from(cgVocab());
+  assert.equal(vocab[0], '^');
+  assert.equal(new Set(vocab).size, vocab.length);
+  const a = Array.from(cgShard(5, 40, false)), b = Array.from(cgShard(5, 40, false)), c = Array.from(cgShard(6, 40, false));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  for (const s of a) {
+    assert.ok(s.endsWith('。'), s);
+    for (const ch of s) assert.ok(vocab.includes(ch), ch);
+  }
+  // 普通の塊には 6 種類の主語が出て、汚した塊はロボットだけ
+  const firsts = new Set(Array.from(cgShard(1, 300, false), (s) => s[0]));
+  assert.equal(firsts.size, 6);
+  for (const s of Array.from(cgShard(1, 50, true))) assert.ok(s.startsWith('ロボット'), s);
+  // 組の数は文字の数と同じで、各文の最初の文脈は ^^^（0, 0, 0）
+  const d = cgPairs(['ねこ。', 'いぬ。'], vocab);
+  assert.equal(d.n, 6);
+  assert.deepEqual(Array.from(d.ctx.slice(0, 3)), [0, 0, 0]);
+  assert.deepEqual(Array.from(d.ctx.slice(9, 12)), [0, 0, 0]);
+  assert.equal(vocab[d.tgt[2]], '。');
+  assert.throws(() => cgPairs(['xyz'], vocab));
+});
+
+test('みんなで学習: 勾配は損失を少しずらした差と合う', () => {
+  const { cgVocab, cgShard, cgPairs, cgModel, cgInit, cgGrad } = trendCore(CROWD, CROWD_NAMES);
+  const vocab = cgVocab();
+  const m = cgModel(vocab.length, 3, 5);
+  const w = cgInit(m, 3);
+  const data = cgPairs(cgShard(2, 4, false), vocab);
+  const idx = [0, 3, 5, 8, 11];
+  const g = new Float64Array(m.size);
+  cgGrad(m, w, data, idx, g);
+  const at = (ww) => cgGrad(m, ww, data, idx, new Float64Array(m.size));
+  const pick = [m.oE + 2, m.oE + 3 * 5 + 1, m.oW1 + 7, m.oB1 + 2, m.oW2 + 11, m.oB2 + 4];
+  for (const i of pick) {
+    const e = 1e-6, wp = Float64Array.from(w), wm = Float64Array.from(w);
+    wp[i] += e; wm[i] -= e;
+    const num = (at(wp) - at(wm)) / (2 * e);
+    assert.ok(Math.abs(num - g[i]) < 1e-6 + 1e-4 * Math.abs(num), `i=${i} 数値 ${num} 勾配 ${g[i]}`);
+  }
+});
+
+test('みんなで学習: 手元の学習は損失を下げ、同じ種なら同じ差分、誤差があると少しだけずれる', () => {
+  const { cgVocab, cgShard, cgPairs, cgModel, cgInit, cgLocalTrain, cgEval, cgDist, cgNorm } = trendCore(CROWD, CROWD_NAMES);
+  const vocab = cgVocab();
+  const m = cgModel(vocab.length, 4, 12);
+  const w0 = cgInit(m, 7);
+  const data = cgPairs(cgShard(3, 30, false), vocab);
+  const o = { steps: 12, batch: 16, lr: 0.01, jitter: 0, taskSeed: 9, hwSeed: 1 };
+  const a = cgLocalTrain(m, w0, data, o).delta, b = cgLocalTrain(m, w0, data, o).delta;
+  assert.equal(cgDist(a, b), 0);
+  const w1 = Float64Array.from(w0, (x, i) => x + a[i]);
+  assert.ok(cgEval(m, w1, data) < cgEval(m, w0, data) - 0.3);
+  const j1 = cgLocalTrain(m, w0, data, Object.assign({}, o, { jitter: 0.3, hwSeed: 2 })).delta;
+  const j2 = cgLocalTrain(m, w0, data, Object.assign({}, o, { jitter: 0.3, hwSeed: 3 })).delta;
+  const rel = cgDist(j1, j2) / cgNorm(j1);
+  assert.ok(rel > 0.01 && rel < 0.5, String(rel));
+});
+
+test('みんなで学習: 照合はいちばん近い 2 つの距離を基準にし、倍率より離れた差分だけを外す', () => {
+  const { cgCrossCheck } = trendCore(CROWD, CROWD_NAMES);
+  const h1 = [1, 0, 0, 0], h2 = [1.1, 0, 0, 0], bad = [1, 0.5, 0, 0];
+  let c = cgCrossCheck([h1, h2, bad], 3);
+  assert.deepEqual(Array.from(c.keep), [true, true, false]);
+  assert.ok(Math.abs(c.base - 0.1) < 1e-12);
+  assert.ok(Math.abs(c.rel[0] - 1) < 1e-12 && Math.abs(c.rel[1] - 1) < 1e-12);
+  assert.ok(Math.abs(c.rel[2] - 5) < 1e-9, String(c.rel[2]));
+  // 倍率を 5 より大きくすると通る
+  c = cgCrossCheck([h1, h2, bad], 5.5);
+  assert.deepEqual(Array.from(c.keep), [true, true, true]);
+  // 悪い 2 台が近いと、正直な 1 台の方が外れて見える（多数の側が勝つ）
+  c = cgCrossCheck([[-3, 0, 0, 0], [-3.1, 0, 0, 0], [1, 0, 0, 0]], 5);
+  assert.deepEqual(Array.from(c.keep), [true, true, false]);
+});
+
+test('みんなで学習: 合流は学習量で重みを付けて平均し、申告は中央値の cap 倍で抑える', () => {
+  const { cgMerge, cgFlip, cgBias, cgDist, cgNorm } = trendCore(CROWD, CROWD_NAMES);
+  let w = new Float64Array([0, 0]);
+  cgMerge(w, [[1, 0], [2, 0], [10, 1]], [1, 1, 100], [true, true, true], 0.5, 3);
+  // 申告は 1・1・3 に抑えられ、(1 + 2 + 30) / 5 = 6.6、その半分
+  assert.ok(Math.abs(w[0] - 3.3) < 1e-12 && Math.abs(w[1] - 0.3) < 1e-12, String(Array.from(w)));
+  w = new Float64Array([0, 0]);
+  const n = cgMerge(w, [[1, 0], [3, 0], [100, 100]], [1, 1, 1], [true, true, false], 1, 3);
+  assert.deepEqual(Array.from(w), [2, 0]);
+  assert.equal(n, 2);
+  w = new Float64Array([5]);
+  assert.equal(cgMerge(w, [[1]], [1], [false], 1, 3), 0);
+  assert.equal(w[0], 5);
+  // 壊す攻撃は逆向きの a 倍
+  assert.deepEqual(Array.from(cgFlip([1, -2], 3)), [-3, 6]);
+  // 偏らせる攻撃は、h から p の方へ「h と h2 の距離 × k」だけ寄せる
+  const h = [1, 0, 0], h2 = [1, 0.1, 0], p = [1, 0, 2];
+  const out = cgBias(h, h2, p, 4);
+  assert.ok(Math.abs(cgDist(out, h) - 0.4) < 1e-12);
+  assert.ok(Math.abs(out[2] - 0.4) < 1e-12 && out[1] === 0);
+  assert.ok(Math.abs(cgNorm(cgBias(h, h, p, 4)) - 1) < 1e-12);
+});
+
+test('みんなで学習: 書かせた文は ^ を含まず、。で終わるか長さの上限で止まる', () => {
+  const { cgRng, cgVocab, cgModel, cgInit, cgSample, cgStartProbs } = trendCore(CROWD, CROWD_NAMES);
+  const vocab = cgVocab();
+  const m = cgModel(vocab.length, 4, 8);
+  const w = cgInit(m, 1);
+  const r = cgRng(4);
+  for (let k = 0; k < 20; k++) {
+    const s = cgSample(m, w, vocab, r, 12);
+    assert.ok(!s.includes('^'), s);
+    assert.ok(s.endsWith('。') || [...s].length === 12, s);
+  }
+  const p = cgStartProbs(m, w);
+  let sum = 0;
+  for (const x of p) sum += x;
+  assert.ok(Math.abs(sum - 1) < 1e-12);
+});

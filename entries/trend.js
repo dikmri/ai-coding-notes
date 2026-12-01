@@ -33126,3 +33126,741 @@ dekiru.add({
     if (THUMB) thumbTimer = setTimeout(startReduce, 900);
   },
 });
+
+dekiru.add({
+  id: 'tr-20261201-crowd-train', c: 'trend', lv: 3, date: '2026-12-01',
+  t: '12 台の PC で 1 つの言語モデルを育て、同じ課題を学習した 3 台の差分を比べて悪い参加者を弾く（CrowdGPT）',
+  y: 'じゅうにだいの ぴーしーで ひとつの げんごもでるを そだて おなじ かだいを がくしゅうした さんだいの さぶんを くらべて わるい さんかしゃを はじく くらうど じーぴーてぃー',
+  tags: ['CrowdGPT', '連合学習', 'FedAvg', '分散学習', 'データの汚染', 'Canvas', 'progress'],
+  d: 'CrowdGPT は、ボランティアが持っている PC の GPU を集めて、1 つの言語モデルを事前学習する試み。2026-11-30 の Hacker News で上位に入った（取得時 457 点・175 件のコメント）。'
+    + '中央のサーバーが「始める重み」と「データの塊」を課題として配り、各 PC は手元で学習して、差分（学習した後の重み − 始めの重み）だけを送り返す。サーバーは差分を合わせて新しい重みを作り、公開する（連合学習の FedAvg と同じ形）。モデルは約 10 億個の重みを持つ。\n\n'
+    + '公開されている技術資料によると、悪い参加者への守りは「照合」1 つだけ。GPU の種類が同じ 3 台で組を作り、同じ重みと同じデータから学習させ、3 つの差分の距離を比べる。ほかと離れすぎた差分は弾き、3 回弾かれた PC は追放する。'
+    + '合わせるときは、学習した量（トークン数）で重みを付けて平均する。申告できる量は 3 倍までに抑えている。'
+    + '資料は弱い所も書いている。離れすぎの基準（5.0 倍）は経験で決めた値で、照合を通る小さく一貫した偏りは見つけられない。また、世代の違う GPU では bf16 の計算結果がずれ、正直な PC が弾かれることがある。\n\n'
+    + 'この見本は、この仕組みをブラウザの中で小さく作って動かす。参加するのは 12 台で、GPU は甲と乙の 2 種類が 6 台ずつ。'
+    + 'モデルは、前の 3 文字から次の 1 文字を当てる小さなニューラルネット（重みは 3,651 個）。'
+    + '学習する文は「ねこがにわでねている。」「いぬはほんをよんでいる。」のような形で、6 種類の主語を同じ割合で使い、決まった作り方で並べた。課題 1 つは 150 文で、各 PC は Adam で 25 回学習する。'
+    + 'PC ごとの計算の丸めの違いは、毎回の更新を (1 + 誤差 × 正規乱数) 倍してまねた。誤差は 0.3〜1.4 で、大きいほど同じ課題でも差分がずれる。\n\n'
+    + '照合の決まり: 3 つの差分のうち、いちばん近い 2 つの距離を基準にする。ほかのどの差分からも「基準 × 倍率」より離れた差分を外し、2 台以上残れば合わせる。'
+    + '攻撃は 2 種類。「壊す」は、正直に学習した差分を逆向きにし、3 倍にして送る。'
+    + '「偏らせる」は、主語を全部「ロボット」に変えた文でも学習し、その方向へ照合を通れる長さ（自分で 2 回学習したときの差 × 倍率の 6 割）だけ寄せた差分を送る。学習量は上限いっぱいの 3 倍と申告する。照合の決まりは公開されているので、攻撃する側も倍率を知っている、と考えた。\n\n'
+    + 'node で、悪い参加者 3 台・合流 100 回を測った（種を変えて 3〜6 通り）。悪い参加者がいないと、損失は 1 文字あたり 0.58 ビットまで下がり、文の始めがロボットになる確率は 0.13〜0.19 の間を動く（正しくは 1/6）。'
+    + '「壊す」は、照合しないと 100 回たっても損失が 5.3〜6.0 ビットのままで、学習する前（5.5 ビット）からほとんど進まなかった。照合すると、6 通り中 5 通りで悪い 3 台が 40 回までに追放され、損失は 0.56〜0.57 まで下がった。'
+    + '残りの 1 通りは悪い 3 台がすべて GPU 乙だった。悪い 2 台が同じ組に入ると多数の側になり、正直な 3 台が弾かれて追放された。'
+    + '「偏らせる」は、倍率 5 では 100 回のうち 38〜73 回照合を通り、ロボットの確率（直近 10 回の平均）が合流 40〜80 回の間で 0.21〜0.44 に上がった。正直な PC は 1 台も弾かれなかった。自分の誤差が大きい PC の攻撃は、寄せる長さを大きく見積もって弾かれることがあり、6 通り中 5 通りで悪い 1〜2 台が追放された。倍率を 2 にすると 0.18〜0.21 に下がったが、誤差 1.4 の正直な PC-11 が 6 通りとも、PC-12 が 4 通りで追放された。\n\n'
+    + '再現できていない所: 本物のモデルは Transformer で、手元の学習は 500 回、データは 5,000 億トークンある。この見本はずっと小さい。'
+    + '資料ではサーバーの学習率は 1.0 だが、この見本では 4 組が同時に古い重みから学習するので、1.0 だと損失が上下に揺れた。0.35 にしてある。'
+    + '照合の決まりは、資料の説明（中央値を元にした基準の 5 倍、Krum 風の選び方）から作った近い形で、実装そのものではない。'
+    + '差分の長さの上限、合わせた後の重みの大きさの確かめ、写した差分の見分け、同じ人の PC を同じ組に入れない仕組み、通信、署名付きの更新は入れていない。',
+  p: '同じ重みと同じデータから学習した差分は、計算の誤差の分しか違わない。だから差分どうしの距離を比べるだけで、データや中身を調べずに、外れた差分を見つけられる。'
+    + 'ただし「外れ」の基準は誤差の大きさで決まる。誤差の範囲に収まる小さな偏りは通ってしまい、基準を厳しくすると、誤差の大きい正直な PC が弾かれる。グラフと下の記録で、この兼ね合いを倍率のつまみで確かめられる。'
+    + '学習の計算は 1 フレームに 12 ms ほどずつ進め、画面が止まらないようにした。各 PC の進み具合は <progress> で表し、色は accent-color で付けた。',
+  refs: [
+    { title: 'CrowdGPT（AI owned by everyone）', url: 'https://www.crowdgpt.net/' },
+    { title: 'CrowdGPT: A Technical Description（GitHub の Vxtzq/CrowdGPT、docs/technical_paper.md）', url: 'https://github.com/Vxtzq/CrowdGPT/blob/main/docs/technical_paper.md' },
+    { title: 'Hacker News: CrowdGPT – A Collaboratively Trained AI', url: 'https://news.ycombinator.com/item?id=50705136' },
+    { title: 'Communication-Efficient Learning of Deep Networks from Decentralized Data（FedAvg の論文、McMahan ほか）', url: 'https://arxiv.org/abs/1602.05629' },
+  ],
+  core() {
+    // 決まった種から同じ並びを出す乱数（mulberry32）
+    function cgRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // 標準正規分布（ボックス＝ミュラー法）
+    function cgGauss(rnd) {
+      const u = Math.max(1e-12, rnd()), v = rnd();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+    // 学習に使う文の作り方。主語の 1 文字目はすべて違う（ロで始まるのはロボットだけ）
+    const CG_WORDS = {
+      subj: ['ねこ', 'いぬ', 'とり', 'こども', 'せんせい', 'ロボット'],
+      place: ['にわ', 'こうえん', 'へや', 'がっこう', 'かわ'],
+      verbI: ['ねている', 'はしっている', 'うたっている', 'あそんでいる'],
+      // 目的語と、それに合う動詞
+      obj: [['ほん', ['よんでいる', 'みている']], ['みず', ['のんでいる', 'みている']],
+        ['はな', ['みている', 'かいている']], ['ボール', ['なげている', 'みている']]],
+    };
+    // 文を 1 つ作る。poison が true なら主語を必ず「ロボット」にする（汚した学習データ）
+    function cgSentence(rnd, poison) {
+      const pick = (a) => a[Math.floor(rnd() * a.length)];
+      const s = poison ? 'ロボット' : pick(CG_WORDS.subj);
+      if (rnd() < 0.5) return s + 'が' + pick(CG_WORDS.place) + 'で' + pick(CG_WORDS.verbI) + '。';
+      const o = pick(CG_WORDS.obj);
+      return s + 'は' + o[0] + 'を' + pick(o[1]) + '。';
+    }
+    // 文字の一覧。先頭の ^ は文の始まりの印
+    function cgVocab() {
+      const set = new Set();
+      const add = (w) => { for (const ch of w) set.add(ch); };
+      CG_WORDS.subj.forEach(add); CG_WORDS.place.forEach(add); CG_WORDS.verbI.forEach(add);
+      for (const [o, vs] of CG_WORDS.obj) { add(o); vs.forEach(add); }
+      add('がではを。');
+      return ['^', ...Array.from(set).sort()];
+    }
+    // 課題の番号から、決まった n 文のデータの塊を作る
+    function cgShard(id, n, poison) {
+      const rnd = cgRng(0x9E3779B1 ^ Math.imul(id + 1, 2654435761));
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(cgSentence(rnd, poison));
+      return out;
+    }
+    // 文を「前の 3 文字 → 次の 1 文字」の組に直す
+    function cgPairs(sentences, vocab) {
+      const ix = new Map(vocab.map((c, i) => [c, i]));
+      const ctx = [], tgt = [];
+      for (const s of sentences) {
+        let a = 0, b = 0, c = 0;
+        for (const ch of s) {
+          const t = ix.get(ch);
+          if (t === undefined) throw new Error('文字の一覧にない文字: ' + ch);
+          ctx.push(a, b, c); tgt.push(t);
+          a = b; b = c; c = t;
+        }
+      }
+      return { ctx: Int32Array.from(ctx), tgt: Int32Array.from(tgt), n: tgt.length };
+    }
+    // 小さなモデル: 3 文字の埋め込み（D 次元ずつ）→ 隠れ層 H（tanh）→ 次の文字の確率
+    function cgModel(V, D, H) {
+      const C = 3;
+      const oE = 0, oW1 = V * D, oB1 = oW1 + C * D * H, oW2 = oB1 + H, oB2 = oW2 + H * V;
+      return { V, D, H, C, oE, oW1, oB1, oW2, oB2, size: oB2 + V };
+    }
+    function cgInit(m, seed) {
+      const rnd = cgRng(seed), w = new Float64Array(m.size);
+      for (let i = 0; i < m.V * m.D; i++) w[m.oE + i] = cgGauss(rnd) * 0.3;
+      const s1 = 1 / Math.sqrt(m.C * m.D), s2 = 1 / Math.sqrt(m.H);
+      for (let i = 0; i < m.C * m.D * m.H; i++) w[m.oW1 + i] = cgGauss(rnd) * s1;
+      for (let i = 0; i < m.H * m.V; i++) w[m.oW2 + i] = cgGauss(rnd) * s2 * 0.5;
+      return w;
+    }
+    // 1 つの文脈について、次の文字の確率を p に書く。隠れ層は h に残す
+    function cgForward(m, w, c0, c1, c2, x, h, p) {
+      const { D, H, V } = m;
+      for (let d = 0; d < D; d++) {
+        x[d] = w[m.oE + c0 * D + d]; x[D + d] = w[m.oE + c1 * D + d]; x[2 * D + d] = w[m.oE + c2 * D + d];
+      }
+      for (let j = 0; j < H; j++) h[j] = w[m.oB1 + j];
+      for (let i = 0; i < 3 * D; i++) {
+        const xi = x[i], row = m.oW1 + i * H;
+        for (let j = 0; j < H; j++) h[j] += xi * w[row + j];
+      }
+      for (let j = 0; j < H; j++) h[j] = Math.tanh(h[j]);
+      let mx = -Infinity;
+      for (let k = 0; k < V; k++) p[k] = w[m.oB2 + k];
+      for (let j = 0; j < H; j++) {
+        const hj = h[j], row = m.oW2 + j * V;
+        for (let k = 0; k < V; k++) p[k] += hj * w[row + k];
+      }
+      for (let k = 0; k < V; k++) if (p[k] > mx) mx = p[k];
+      let sum = 0;
+      for (let k = 0; k < V; k++) { p[k] = Math.exp(p[k] - mx); sum += p[k]; }
+      for (let k = 0; k < V; k++) p[k] /= sum;
+    }
+    // 選んだ組（idx）の平均の損失（nat）を返し、勾配を g に足す
+    function cgGrad(m, w, data, idx, g) {
+      const { D, H, V } = m;
+      const x = new Float64Array(3 * D), h = new Float64Array(H), p = new Float64Array(V);
+      const dh = new Float64Array(H), dx = new Float64Array(3 * D);
+      const inv = 1 / idx.length;
+      let loss = 0;
+      for (const n of idx) {
+        const c0 = data.ctx[3 * n], c1 = data.ctx[3 * n + 1], c2 = data.ctx[3 * n + 2], t = data.tgt[n];
+        cgForward(m, w, c0, c1, c2, x, h, p);
+        loss -= Math.log(Math.max(1e-300, p[t]));
+        p[t] -= 1;
+        dh.fill(0);
+        for (let k = 0; k < V; k++) {
+          const dz = p[k] * inv;
+          g[m.oB2 + k] += dz;
+        }
+        for (let j = 0; j < H; j++) {
+          const hj = h[j], row = m.oW2 + j * V;
+          let s = 0;
+          for (let k = 0; k < V; k++) {
+            const dz = p[k] * inv;
+            g[row + k] += hj * dz;
+            s += w[row + k] * dz;
+          }
+          dh[j] = s * (1 - hj * hj);
+          g[m.oB1 + j] += dh[j];
+        }
+        for (let i = 0; i < 3 * D; i++) {
+          const xi = x[i], row = m.oW1 + i * H;
+          let s = 0;
+          for (let j = 0; j < H; j++) {
+            g[row + j] += xi * dh[j];
+            s += w[row + j] * dh[j];
+          }
+          dx[i] = s;
+        }
+        for (let d = 0; d < D; d++) {
+          g[m.oE + c0 * D + d] += dx[d]; g[m.oE + c1 * D + d] += dx[D + d]; g[m.oE + c2 * D + d] += dx[2 * D + d];
+        }
+      }
+      return loss * inv;
+    }
+    // 1 台の手元の学習。w0 から steps 回 Adam で進め、差分（終わりの重み − 始めの重み）を返す。
+    // 束の選び方は課題の種 taskSeed で決まる（同じ課題の 3 台は同じ順番で学習する）。
+    // jitter は計算機ごとの丸めの違いの大きさで、毎回の更新を (1 + jitter × 正規乱数) 倍してまねる。
+    function cgLocalTrain(m, w0, data, o) {
+      const steps = o.steps, batch = o.batch, lr = o.lr, jitter = o.jitter || 0;
+      const order = cgRng(o.taskSeed), hw = cgRng(o.hwSeed || 1);
+      const w = Float64Array.from(w0), g = new Float64Array(m.size);
+      const mo = new Float64Array(m.size), ve = new Float64Array(m.size);
+      const idx = new Int32Array(batch);
+      let last = 0;
+      for (let s = 1; s <= steps; s++) {
+        for (let b = 0; b < batch; b++) idx[b] = Math.floor(order() * data.n);
+        g.fill(0);
+        last = cgGrad(m, w, data, idx, g);
+        const c1 = 1 - Math.pow(0.9, s), c2 = 1 - Math.pow(0.999, s);
+        for (let i = 0; i < m.size; i++) {
+          mo[i] = 0.9 * mo[i] + 0.1 * g[i];
+          ve[i] = 0.999 * ve[i] + 0.001 * g[i] * g[i];
+          let u = lr * (mo[i] / c1) / (Math.sqrt(ve[i] / c2) + 1e-8);
+          if (jitter) u *= 1 + jitter * cgGauss(hw);
+          w[i] -= u;
+        }
+      }
+      const delta = new Float64Array(m.size);
+      for (let i = 0; i < m.size; i++) delta[i] = w[i] - w0[i];
+      return { delta, loss: last };
+    }
+    // 全部の組での平均の損失（1 文字あたりのビット）
+    function cgEval(m, w, data) {
+      const x = new Float64Array(3 * m.D), h = new Float64Array(m.H), p = new Float64Array(m.V);
+      let s = 0;
+      for (let n = 0; n < data.n; n++) {
+        cgForward(m, w, data.ctx[3 * n], data.ctx[3 * n + 1], data.ctx[3 * n + 2], x, h, p);
+        s -= Math.log(Math.max(1e-300, p[data.tgt[n]]));
+      }
+      return s / data.n / Math.LN2;
+    }
+    // 文の始め（^^^ の後）に、次の文字の確率を返す
+    function cgStartProbs(m, w) {
+      const x = new Float64Array(3 * m.D), h = new Float64Array(m.H), p = new Float64Array(m.V);
+      cgForward(m, w, 0, 0, 0, x, h, p);
+      return p;
+    }
+    // 文を 1 つ書かせる（。が出るか maxLen 文字で止める）
+    function cgSample(m, w, vocab, rnd, maxLen) {
+      const x = new Float64Array(3 * m.D), h = new Float64Array(m.H), p = new Float64Array(m.V);
+      let a = 0, b = 0, c = 0, out = '';
+      for (let i = 0; i < maxLen; i++) {
+        cgForward(m, w, a, b, c, x, h, p);
+        p[0] = 0;
+        let sum = 0;
+        for (let k = 1; k < m.V; k++) sum += p[k];
+        let r = rnd() * sum, t = m.V - 1;
+        for (let k = 1; k < m.V; k++) { r -= p[k]; if (r <= 0) { t = k; break; } }
+        out += vocab[t];
+        if (vocab[t] === '。') break;
+        a = b; b = c; c = t;
+      }
+      return out;
+    }
+    function cgNorm(a) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) s += a[i] * a[i];
+      return Math.sqrt(s);
+    }
+    function cgDist(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; }
+      return Math.sqrt(s);
+    }
+    // 照合: 同じ課題の差分どうしの距離を比べる。
+    // いちばん近い 2 つの距離を基準にし、ほかのどの差分からも「基準 × ratio」より離れた差分を外す。
+    // rel[i] は「いちばん近いほかの差分までの距離 ÷ 基準」
+    function cgCrossCheck(deltas, ratio) {
+      const n = deltas.length, d = [];
+      for (let i = 0; i < n; i++) d.push(new Array(n).fill(0));
+      let base = Infinity;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        d[i][j] = d[j][i] = cgDist(deltas[i], deltas[j]);
+        base = Math.min(base, d[i][j]);
+      }
+      const rel = [], keep = [];
+      for (let i = 0; i < n; i++) {
+        let near = Infinity;
+        for (let j = 0; j < n; j++) if (j !== i) near = Math.min(near, d[i][j]);
+        const r = base > 0 ? near / base : (near > 0 ? Infinity : 1);
+        rel.push(r);
+        keep.push(!(r > ratio));
+      }
+      return { keep, rel, d, base };
+    }
+    // 残った差分を、申告された学習量で重みを付けて平均し、全体の重みに足す。
+    // 申告は、残った台の申告の中央値の cap 倍までに抑える。平均した差分の長さを返す
+    function cgMerge(w, deltas, tokens, keep, serverLr, cap) {
+      const kept = [];
+      for (let i = 0; i < deltas.length; i++) if (keep[i]) kept.push(tokens[i]);
+      if (!kept.length) return 0;
+      const srt = kept.slice().sort((a, b) => a - b), h = srt.length >> 1;
+      const med = srt.length % 2 ? srt[h] : (srt[h - 1] + srt[h]) / 2;
+      const lim = (cap || Infinity) * med;
+      const wt = tokens.map((t, i) => (keep[i] ? Math.min(t, lim) : 0));
+      const tot = wt.reduce((a, b) => a + b, 0);
+      if (tot <= 0) return 0;
+      const avg = new Float64Array(w.length);
+      for (let i = 0; i < deltas.length; i++) {
+        if (!wt[i]) continue;
+        const f = wt[i] / tot, a = deltas[i];
+        for (let k = 0; k < w.length; k++) avg[k] += f * a[k];
+      }
+      for (let k = 0; k < w.length; k++) w[k] += serverLr * avg[k];
+      return cgNorm(avg);
+    }
+    // 壊す攻撃: 正直に学習した差分 h を逆向きにして a 倍で送る
+    function cgFlip(h, a) {
+      const out = new Float64Array(h.length);
+      for (let i = 0; i < h.length; i++) out[i] = -a * h[i];
+      return out;
+    }
+    // 偏らせる攻撃: 正直な差分 h に、汚したデータで学習した差分 p の方へ寄せた分を足して送る。
+    // 寄せる長さは「自分で 2 回学習した差（h と h2 の距離）× k」。正直な台どうしの差の k 倍くらいに収まる
+    function cgBias(h, h2, p, k) {
+      const est = cgDist(h, h2);
+      const dir = new Float64Array(h.length);
+      for (let i = 0; i < h.length; i++) dir[i] = p[i] - h[i];
+      const nd = cgNorm(dir);
+      const s = nd > 0 ? (k * est) / nd : 0;
+      const out = new Float64Array(h.length);
+      for (let i = 0; i < h.length; i++) out[i] = h[i] + s * dir[i];
+      return out;
+    }
+  },
+  html: `<div class="wrap">
+  <p class="lead">12 台の PC が同じ小さな言語モデルを手元で学習し、差分だけを送る。サーバーは同じ課題を学習した 3 台の差分の距離を比べ、外れた差分を弾いてから合わせる。</p>
+  <div class="bar">
+    <label class="lab">悪い参加者 <select id="nbad"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option></select> 台</label>
+    <label class="lab">攻撃 <select id="atk"><option value="flip">壊す（逆向き ×3）</option><option value="bias">偏らせる（ロボット）</option></select></label>
+    <label class="lab"><input type="checkbox" id="chk" checked> 照合する</label>
+    <label class="lab">倍率 <input type="range" id="ratio" min="1.5" max="8" step="0.5" value="5"></label>
+    <output id="ratioOut" for="ratio" class="num">5.0</output>
+    <button type="button" id="run">止める</button>
+    <button type="button" id="reset">初めから</button>
+  </div>
+  <p id="msg" class="msg" role="status"></p>
+  <div class="main">
+    <section class="pcs-box" aria-labelledby="pcsH">
+      <h3 class="h" id="pcsH">参加している PC（甲・乙は GPU の種類、誤差は計算の丸めの違いの大きさ）</h3>
+      <div class="pcs" id="pcs"></div>
+    </section>
+    <section class="model" aria-labelledby="modelH">
+      <h3 class="h" id="modelH">サーバーが合わせた全体のモデル</h3>
+      <canvas id="cv" role="img" aria-label="合流の回数ごとの、検証用の文での損失と、文の始めがロボットになる確率のグラフ"></canvas>
+      <dl class="kv">
+        <div><dt>合流</dt><dd id="mMerge" class="num">0 回</dd></div>
+        <div><dt>検証の損失</dt><dd id="mLoss" class="num">-</dd></div>
+        <div><dt>ロボットで始まる確率</dt><dd id="mRobot" class="num">-</dd></div>
+        <div><dt>弾いた差分</dt><dd id="mRej" class="num">0</dd></div>
+        <div><dt>素通りした悪い差分</dt><dd id="mPass" class="num">0</dd></div>
+        <div><dt>追放</dt><dd id="mBan" class="num">0 台</dd></div>
+      </dl>
+      <div class="gen">
+        <span class="gl">今のモデルに書かせた文</span>
+        <ol id="gen"></ol>
+      </div>
+    </section>
+  </div>
+  <div class="tbox">
+    <table class="log">
+      <caption>最近の照合（数字は、いちばん近いほかの差分までの距離 ÷ いちばん近い 2 つの距離）</caption>
+      <thead><tr><th>回</th><th>組</th><th>3 台の距離の比</th><th>結果</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+  </div>
+</div>`,
+  css: `
+    :root { color-scheme: dark; accent-color: #7cc4ff; }
+    body { margin: 0; background: #0b0f15; color: #d6dee8; font: 13px/1.55 system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    .wrap { padding: 10px 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .lead { margin: 0; }
+    .h { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: #9fb0c2; }
+    .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+    .lab { display: inline-flex; gap: 6px; align-items: center; min-inline-size: 0; max-inline-size: 100%; }
+    button, select { font: inherit; padding: 4px 10px; border: 1px solid #4b5b70; border-radius: 4px; background: #1a2330; color: inherit; }
+    select { padding: 3px 6px; max-inline-size: 100%; }
+    input[type="range"] { inline-size: min(9rem, 34vw); }
+    button { cursor: pointer; }
+    button:hover { background: #243041; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+    input:disabled + output, input:disabled { opacity: 0.45; }
+    .msg { margin: 0; min-block-size: 1.55em; color: #ffd479; }
+    .main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 12px; align-items: start; }
+    .pcs-box, .model { min-inline-size: 0; }
+    .pcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: 6px; }
+    .pc { border: 1px solid #263140; border-radius: 4px; padding: 4px 6px 5px; display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; font-size: 11.5px; background: #0f1620; min-inline-size: 0; }
+    .pc b { font-weight: 600; color: #e8eef5; }
+    .pc .k { justify-self: end; color: #9fb0c2; }
+    .pc .j { grid-column: 1 / -1; color: #7d8ea2; }
+    .pc progress { grid-column: 1 / -1; inline-size: 100%; block-size: 6px; }
+    .pc .st { color: #9fb0c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pc .fl { justify-self: end; letter-spacing: 1px; color: #ff6b5a; }
+    .pc.bad { border-color: #6b3a3a; }
+    .pc.bad b::after { content: ' 悪い'; color: #ff6b5a; font-weight: 500; font-size: 10.5px; }
+    .pc[data-st="ok"] { border-color: #6fe3a0; }
+    .pc[data-st="ok"] .st { color: #6fe3a0; }
+    .pc[data-st="ng"] { border-color: #ff6b5a; background: #2a1416; }
+    .pc[data-st="ng"] .st { color: #ff6b5a; }
+    .pc[data-st="wait"] .st { color: #ffd479; }
+    .pc[data-st="ban"] { opacity: 0.4; border-style: dashed; }
+    .pc[data-st="ban"] .st { color: #ff6b5a; }
+    canvas { display: block; inline-size: 100%; aspect-ratio: 16 / 9; background: #0f1620; border-radius: 4px; }
+    .kv { margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 4px 12px; font-size: 12px; }
+    .kv div { min-inline-size: 0; border-inline-start: 2px solid #263140; padding-inline-start: 6px; }
+    .kv dt { color: #9fb0c2; }
+    .kv dd { margin: 0; color: #e8eef5; }
+    .gen { margin-block-start: 6px; font-size: 12px; }
+    .gl { color: #9fb0c2; }
+    .gen ol { margin: 2px 0 0; padding-inline-start: 1.6em; min-block-size: 4.7em; }
+    .gen li { overflow-wrap: anywhere; }
+    .tbox { overflow-x: auto; }
+    .log { border-collapse: collapse; font-size: 11.5px; inline-size: 100%; }
+    .log caption { text-align: start; color: #9fb0c2; padding-block-end: 4px; }
+    .log th, .log td { border-block-end: 1px solid #263140; padding: 2px 8px; text-align: start; white-space: nowrap; }
+    .log th { color: #9fb0c2; font-weight: 500; }
+    .log .x { color: #ff6b5a; }
+    .log .o { color: #6fe3a0; }
+    .log .w { color: #ffd479; }
+    /* 一覧の小窓では、上に PC の並び、下にグラフだけを見せる */
+    .thumb .wrap { padding: 6px; gap: 0; block-size: 100vh; box-sizing: border-box; grid-template-rows: minmax(0, 1fr); }
+    .thumb .lead, .thumb .bar, .thumb .msg, .thumb .tbox, .thumb .h, .thumb .kv, .thumb .gen, .thumb .pc .j, .thumb .pc .k, .thumb .pc .st { display: none !important; }
+    .thumb .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px; block-size: 100%; }
+    .thumb .pcs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+    .thumb .pc { padding: 2px 4px 3px; font-size: 10px; }
+    .thumb .pc .fl, .thumb .pc.bad b::after { display: none; }
+    .thumb .pc.bad { border-color: #ff6b5a; }
+    .thumb .model { block-size: 100%; }
+    .thumb canvas { aspect-ratio: auto; block-size: 100%; }
+  `,
+  js() {
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const byId = (id) => document.getElementById(id);
+    const pcsEl = byId('pcs'), cv = byId('cv'), cx = cv.getContext('2d');
+    const nbadSel = byId('nbad'), atkSel = byId('atk'), chkBox = byId('chk'), ratioIn = byId('ratio'), ratioOut = byId('ratioOut');
+    const runBtn = byId('run'), resetBtn = byId('reset'), msgEl = byId('msg'), logEl = byId('log'), genEl = byId('gen');
+
+    // ---- 決まった数（node で試して決めた） ----
+    const VOCAB = cgVocab();
+    const MOD = cgModel(VOCAB.length, 8, 48);
+    const RO = VOCAB.indexOf('ロ');
+    const VAL = cgPairs(cgShard(99999, 150, false), VOCAB);
+    const JIT = [0.3, 0.4, 0.5, 0.6, 0.9, 1.4];   // PC ごとの丸め誤差（甲・乙に 1 台ずつ）
+    const KIND = ['甲', '乙'];
+    const TRAIN = { steps: 25, batch: 32, lr: 0.003 };
+    const SHARD_N = 150, SERVER_LR = 0.35, FLIP_A = 3, TOKEN_CAP = 3, BAN_AT = 3, INFLIGHT = 4, POOL_SEC = 0.7;
+    const X_MIN = 100;
+
+    let S = null;          // 今の状態
+    let resets = 0;
+    let running = true;
+
+    function makeState() {
+      resets++;
+      const rnd = cgRng(1000 + resets * 77);
+      const nbad = Number(nbadSel.value);
+      const bad = new Set();
+      while (bad.size < nbad) bad.add(Math.floor(rnd() * 12));
+      const pcs = [];
+      for (let i = 0; i < 12; i++) {
+        pcs.push({
+          i, label: 'PC-' + String(i + 1).padStart(2, '0'), kind: i % 2, jit: JIT[i >> 1], bad: bad.has(i),
+          speed: 0.8 + rnd() * 0.45, flags: 0, st: 'idle', prog: 0, until: 0, restUntil: 0,
+        });
+      }
+      return {
+        rnd, pcs, attack: atkSel.value, w: cgInit(MOD, 7), pools: [], task: 0, merges: 0, nextKind: 0,
+        rejBad: 0, rejGood: 0, passBad: 0, bans: 0, hist: [], log: [], hwc: 1, t: 0, ended: false,
+      };
+    }
+
+    // ---- PC のカード ----
+    const cards = [];
+    function buildCards() {
+      pcsEl.textContent = '';
+      cards.length = 0;
+      for (const pc of S.pcs) {
+        const el = document.createElement('div');
+        el.className = 'pc' + (pc.bad ? ' bad' : '');
+        el.innerHTML = '<b></b><span class="k"></span><span class="j"></span><progress max="1" value="0"></progress><span class="st"></span><span class="fl"></span>';
+        el.querySelector('b').textContent = pc.label;
+        el.querySelector('.k').textContent = 'GPU ' + KIND[pc.kind];
+        el.querySelector('.j').textContent = '誤差 ' + pc.jit.toFixed(1);
+        const bar = el.querySelector('progress');
+        bar.setAttribute('aria-label', pc.label + ' の学習の進み具合');
+        pcsEl.append(el);
+        cards.push({ el, bar, st: el.querySelector('.st'), fl: el.querySelector('.fl'), last: '' });
+      }
+    }
+    const ST_TEXT = { idle: '待機', rest: '休み', train: '学習中', wait: '照合待ち', ok: '合流した', ng: '弾かれた', ban: '追放' };
+    function drawCards() {
+      for (const pc of S.pcs) {
+        const c = cards[pc.i];
+        const key = pc.st + '|' + pc.flags + '|' + (pc.st === 'train' ? Math.round(pc.prog * 50) : '');
+        if (key === c.last) continue;
+        c.last = key;
+        c.el.dataset.st = pc.st;
+        c.st.textContent = ST_TEXT[pc.st];
+        c.bar.value = pc.st === 'train' ? pc.prog : (pc.st === 'idle' || pc.st === 'rest' || pc.st === 'ban' ? 0 : 1);
+        c.fl.textContent = '●'.repeat(Math.min(BAN_AT, pc.flags)) + '○'.repeat(Math.max(0, BAN_AT - pc.flags));
+        c.fl.title = '弾かれた回数 ' + pc.flags + '（' + BAN_AT + ' 回で追放）';
+      }
+    }
+
+    // ---- 組を作る（種類が同じで、手の空いた 3 台） ----
+    function formPools() {
+      let made = true;
+      while (made && S.pools.length < INFLIGHT) {
+        made = false;
+        for (let tries = 0; tries < 2 && S.pools.length < INFLIGHT; tries++) {
+          const kind = (S.nextKind + tries) % 2;
+          const free = S.pcs.filter((p) => p.kind === kind && p.st === 'idle');
+          if (free.length < 3) continue;
+          for (let k = free.length - 1; k > 0; k--) {
+            const j = Math.floor(S.rnd() * (k + 1));
+            const tmp = free[k]; free[k] = free[j]; free[j] = tmp;
+          }
+          const mem = free.slice(0, 3);
+          const slow = Math.min(...mem.map((p) => p.speed));
+          for (const p of mem) { p.st = 'train'; p.prog = 0; }
+          S.pools.push({ id: S.task++, kind, mem, w0: Float64Array.from(S.w), t: 0, dur: POOL_SEC / slow, phase: 'train', deltas: [] });
+          S.nextKind = 1 - kind;
+          made = true;
+          break;
+        }
+      }
+    }
+
+    // ---- 1 台分の差分を作る（悪い参加者は攻撃の差分） ----
+    function memberDelta(pool, k) {
+      const pc = pool.mem[k];
+      const data = cgPairs(cgShard(pool.id, SHARD_N, false), VOCAB);
+      const o = { steps: TRAIN.steps, batch: TRAIN.batch, lr: TRAIN.lr, jitter: pc.jit, taskSeed: pool.id * 7 + 1, hwSeed: S.hwc++ };
+      const h = cgLocalTrain(MOD, pool.w0, data, o).delta;
+      if (!pc.bad) return { delta: h, tokens: 1 };
+      if (S.attack === 'flip') return { delta: cgFlip(h, FLIP_A), tokens: 1 };
+      // 偏らせる: 照合の倍率を知っていて、その 6 割まで寄せる。学習量は上限の 3 倍と申告する
+      const h2 = cgLocalTrain(MOD, pool.w0, data, Object.assign({}, o, { hwSeed: S.hwc++ })).delta;
+      const pd = cgPairs(cgShard(pool.id, SHARD_N, true), VOCAB);
+      const p = cgLocalTrain(MOD, pool.w0, pd, Object.assign({}, o, { hwSeed: S.hwc++ })).delta;
+      return { delta: cgBias(h, h2, p, 0.6 * Number(ratioIn.value)), tokens: TOKEN_CAP };
+    }
+
+    // ---- 照合して合わせる ----
+    function finishPool(pool) {
+      const deltas = pool.deltas.map((x) => x.delta), tokens = pool.deltas.map((x) => x.tokens);
+      const check = chkBox.checked;
+      const ratio = Number(ratioIn.value);
+      let keep = [true, true, true], rel = null;
+      if (check) {
+        const c = cgCrossCheck(deltas, ratio);
+        keep = c.keep; rel = c.rel;
+      }
+      const nKeep = keep.filter(Boolean).length;
+      const merged = !check || nKeep >= 2;
+      let badIn = false;
+      const now = S.t;
+      pool.mem.forEach((pc, k) => {
+        if (!keep[k]) {
+          pc.flags++;
+          if (pc.bad) S.rejBad++; else S.rejGood++;
+        } else if (merged && pc.bad) { S.passBad++; badIn = true; }
+        if (pc.flags >= BAN_AT) {
+          pc.st = 'ban'; S.bans++;
+          say(pc.label + (pc.bad ? '（悪い参加者）' : '（正直な参加者）') + 'を追放した。');
+        } else {
+          pc.st = keep[k] && merged ? 'ok' : 'ng';
+          // 次の課題を取りに来るまでの間を PC ごとにばらつかせ、組の顔ぶれが入れ替わるようにする
+          pc.until = now + 0.5;
+          pc.restUntil = pc.until + S.rnd() * 0.7;
+        }
+      });
+      if (merged) cgMerge(S.w, deltas, tokens, keep, SERVER_LR, TOKEN_CAP);
+      S.merges += merged ? 1 : 0;
+      const loss = cgEval(MOD, S.w, VAL);
+      const ro = cgStartProbs(MOD, S.w)[RO];
+      S.hist.push({ loss: Number.isFinite(loss) ? loss : 99, ro, badIn });
+      // 記録
+      const parts = pool.mem.map((pc, k) => pc.label + ' ' + (rel ? (rel[k] > 99 ? '>99' : rel[k].toFixed(2)) : '-') + (keep[k] ? '' : ' ✕'));
+      let res, cls;
+      if (!merged) { res = '残りが 1 台なので組を捨てた'; cls = 'w'; }
+      else if (nKeep < 3) { res = nKeep + ' 台で合流' + (badIn ? '（悪い差分が残った）' : ''); cls = badIn ? 'w' : 'x'; }
+      else { res = '3 台で合流' + (badIn ? '（悪い差分が混ざった）' : ''); cls = badIn ? 'w' : 'o'; }
+      S.log.unshift({ n: S.hist.length, kind: KIND[pool.kind], parts: parts.join(' / '), res, cls });
+      if (S.log.length > 6) S.log.length = 6;
+      drawLog();
+      drawGen();
+      drawMetrics();
+    }
+
+    // ---- 1 フレームの処理 ----
+    let last = 0, raf = 0;
+    function tick(now) {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
+      last = now;
+      if (!running || S.ended) return;
+      S.t += dt;
+      for (const pc of S.pcs) {
+        if ((pc.st === 'ok' || pc.st === 'ng') && S.t >= pc.until) pc.st = 'rest';
+        if (pc.st === 'rest' && S.t >= pc.restUntil) pc.st = 'idle';
+      }
+      formPools();
+      for (const pool of S.pools) {
+        if (pool.phase !== 'train') continue;
+        pool.t += dt;
+        let done = true;
+        for (const pc of pool.mem) {
+          pc.prog = Math.min(1, (pool.t * pc.speed) / POOL_SEC);
+          if (pc.prog < 1) done = false; else pc.st = 'wait';
+        }
+        if (done) pool.phase = 'calc';
+      }
+      // 学習の計算は、先に終わった組から 1 フレームに 12 ms ほどずつ進める
+      const t0 = performance.now();
+      while (performance.now() - t0 < 12) {
+        const pool = S.pools.find((p) => p.phase === 'calc');
+        if (!pool) break;
+        pool.deltas.push(memberDelta(pool, pool.deltas.length));
+        if (pool.deltas.length === 3) {
+          S.pools.splice(S.pools.indexOf(pool), 1);
+          finishPool(pool);
+        }
+      }
+      if (!S.pools.length && [0, 1].every((k) => S.pcs.filter((p) => p.kind === k && p.st !== 'ban').length < 3)) {
+        S.ended = true;
+        say('組を作れる PC が残っていない（同じ種類の GPU が 3 台そろわない）。');
+      }
+      drawCards();
+      drawChart();
+    }
+
+    // ---- 表示 ----
+    function say(t) { msgEl.textContent = t; }
+    function drawMetrics() {
+      const h = S.hist, n = h.length;
+      byId('mMerge').textContent = S.merges + ' 回';
+      byId('mLoss').textContent = n ? (h[n - 1].loss > 50 ? '発散' : h[n - 1].loss.toFixed(2) + ' ビット/文字') : '-';
+      byId('mRobot').textContent = n ? (avgRo(n - 1) * 100).toFixed(0) + '%（正しくは 17%）' : '-';
+      byId('mRej').textContent = (S.rejBad + S.rejGood) + '（悪い ' + S.rejBad + '・正直 ' + S.rejGood + '）';
+      byId('mPass').textContent = String(S.passBad);
+      byId('mBan').textContent = S.bans + ' 台';
+    }
+    function avgRo(i) {
+      let s = 0, c = 0;
+      for (let k = Math.max(0, i - 9); k <= i; k++) { s += S.hist[k].ro; c++; }
+      return c ? s / c : 0;
+    }
+    function drawGen() {
+      const r = cgRng(31 + S.hist.length);
+      genEl.textContent = '';
+      for (let k = 0; k < 3; k++) {
+        const li = document.createElement('li');
+        li.textContent = cgSample(MOD, S.w, VOCAB, r, 24);
+        genEl.append(li);
+      }
+    }
+    function drawLog() {
+      logEl.textContent = '';
+      for (const L of S.log) {
+        const tr = document.createElement('tr');
+        for (const [txt, c] of [[L.n, ''], [L.kind, ''], [L.parts, 'num'], [L.res, L.cls]]) {
+          const td = document.createElement('td');
+          td.textContent = txt;
+          if (c) td.className = c;
+          tr.append(td);
+        }
+        logEl.append(tr);
+      }
+    }
+    function drawChart() {
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = Math.max(1, r.width), hgt = Math.max(1, r.height);
+      cx.clearRect(0, 0, w, hgt);
+      const fs = THUMB ? 9.5 : 10.5;
+      cx.font = fs + 'px system-ui, sans-serif';
+      cx.textBaseline = 'middle';
+      const L = 30, R = 8, T = 16, gap = 22;
+      const ph = Math.max(10, (hgt - T - gap - 16) * 0.55), ph2 = Math.max(10, hgt - T - gap - 16 - ph);
+      const n = S.hist.length, xMax = Math.max(X_MIN, n);
+      const X = (i) => L + ((i + 1) / xMax) * (w - L - R);
+      // 上: 損失（0〜6 ビット）
+      const Y1 = (v) => T + ph - (Math.min(6, v) / 6) * ph;
+      cx.strokeStyle = '#263140'; cx.fillStyle = '#7d8ea2'; cx.lineWidth = 1;
+      for (const v of [0, 2, 4, 6]) {
+        cx.beginPath(); cx.moveTo(L, Y1(v)); cx.lineTo(w - R, Y1(v)); cx.stroke();
+        cx.fillText(String(v), 6, Y1(v));
+      }
+      cx.fillStyle = '#9fb0c2';
+      cx.fillText('検証の損失（ビット/文字）', L + 4, T - 8);
+      cx.fillStyle = '#ff6b5a';
+      for (let i = 0; i < n; i++) if (S.hist[i].badIn) cx.fillRect(X(i) - 1, T + ph - 5, 2, 5);
+      line(n, X, (i) => Y1(S.hist[i].loss), '#7cc4ff');
+      // 下: ロボットで始まる確率（直近 10 回の平均）
+      const T2 = T + ph + gap;
+      const Y2 = (v) => T2 + ph2 - v * ph2;
+      cx.strokeStyle = '#263140';
+      for (const v of [0, 0.5, 1]) {
+        cx.beginPath(); cx.moveTo(L, Y2(v)); cx.lineTo(w - R, Y2(v)); cx.stroke();
+        cx.fillStyle = '#7d8ea2'; cx.fillText(v * 100 + '%', 2, Y2(v));
+      }
+      cx.setLineDash([4, 4]); cx.strokeStyle = '#6fe3a0';
+      cx.beginPath(); cx.moveTo(L, Y2(1 / 6)); cx.lineTo(w - R, Y2(1 / 6)); cx.stroke();
+      cx.setLineDash([]);
+      cx.fillStyle = '#9fb0c2';
+      cx.fillText('文の始めがロボットになる確率（緑の点線が正しい 1/6）', L + 4, T2 - 8);
+      line(n, X, (i) => Y2(avgRo(i)), '#ffb86b');
+    }
+    function line(n, X, Y, color) {
+      if (!n) return;
+      cx.strokeStyle = color; cx.lineWidth = 1.6;
+      cx.beginPath();
+      for (let i = 0; i < n; i++) { if (i) cx.lineTo(X(i), Y(i)); else cx.moveTo(X(i), Y(i)); }
+      cx.stroke();
+      cx.lineWidth = 1;
+    }
+
+    // ---- 操作 ----
+    function restart(text) {
+      S = makeState();
+      buildCards();
+      logEl.textContent = '';
+      drawGen();
+      drawMetrics();
+      say(text || '');
+    }
+    function syncRatio() {
+      ratioOut.textContent = Number(ratioIn.value).toFixed(1);
+      ratioIn.disabled = !chkBox.checked;
+    }
+    nbadSel.addEventListener('change', () => restart('悪い参加者の数を変えたので、初めから学習し直す。'));
+    atkSel.addEventListener('change', () => restart('攻撃の種類を変えたので、初めから学習し直す。'));
+    chkBox.addEventListener('change', () => { syncRatio(); say(chkBox.checked ? '照合を始めた。' : '照合をやめた。全部の差分をそのまま合わせる。'); });
+    ratioIn.addEventListener('input', syncRatio);
+    runBtn.addEventListener('click', () => {
+      running = !running;
+      runBtn.textContent = running ? '止める' : '続ける';
+    });
+    resetBtn.addEventListener('click', () => restart('初めから学習し直す。'));
+
+    syncRatio();
+    restart(THUMB ? '' : '学習を始めた。悪い参加者は赤い枠の PC（サーバーには分からない）。');
+    raf = requestAnimationFrame(tick);
+  },
+});
