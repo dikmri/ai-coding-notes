@@ -33864,3 +33864,1339 @@ dekiru.add({
     raf = requestAnimationFrame(tick);
   },
 });
+
+dekiru.add({
+  id: 'tr-20261202-set-types', c: 'trend', lv: 3, date: '2026-12-02',
+  t: '型を「値の集合」として扱う小さな Python の型検査器を作り、絞り込みと誤りを打つそばから見せる（ty 1.0）',
+  y: 'かたを あたいの しゅうごう として あつかう ちいさな ぱいそんの かたけんさきを つくり しぼりこみと あやまりを うつ そばから みせる たい いってんぜろ',
+  tags: ['ty', 'Python', '型検査', '型の絞り込み', 'CSS Custom Highlight API', 'field-sizing'],
+  d: 'ty は、uv や Ruff を作った Astral の、Rust で書いた Python の型検査器と言語サーバー。2026-12-01 に 1.0 が出て、Hacker News の上位に入った（取得時 316 点・77 件のコメント）。'
+    + '作者の Charlie Marsh さんの X の告知によると、社内の何百万行ものコードに使って、検査が 24 倍速くなり、メモリの使用量が 73% 減った。Astral のブログでは、ty は OpenAI で標準の型検査器になっていると書いている。\n\n'
+    + 'ty の特徴の 1 つは、型を「値の集合」として扱うこと。`A & B`（両方に入る値）や `~A`（A に入らない値）を型として扱い、isinstance などによる絞り込みも、この共通部分と否定で表す。'
+    + '型が書かれていない値は Unknown として扱い、その値については誤りを報告しない。\n\n'
+    + 'この見本は、この考え方で動く小さな型検査器をブラウザの中に一から書いたもの。Python の一部（def・if/elif/else・for・while・return・代入・演算・関数とメソッドの呼び出し）を読み、行ごとに変数の型を求める。'
+    + 'isinstance・is None・if x: の絞り込みを共通部分と否定で行う。例えば object の値から int を除くと `object & ~int`、空でない str は `str & ~Literal[""]` になる。'
+    + 'どの値も入らない分岐（型が Never になる分岐）は届かない行として薄く表示する。リテラルの型を保つので、`1 + 2 * 3` は `Literal[7]` になる。ループは、型が変わらなくなるまで中身を繰り返して求める。\n\n'
+    + '見つける誤りは、None かもしれない値のメソッド呼び出し、型の合わない演算、つづりの間違い（近い名前を示す）、片方の分岐でしか代入していない変数、引数と戻り値の型の違い、最後まで進むと None を返す関数など。'
+    + '代入した変数の型は名前の後ろに小さく出し、reveal_type(x) で求めた型と誤りは、その行の下に出す。コードは書き換えられ、書くたびに検査し直す。手元の Chrome では、例の 10〜20 行を 1〜2 ms で検査した。\n\n'
+    + '再現できていない所: クラス・ジェネリクス・Protocol・TypedDict・import・キーワード引数・タプル・lambda・内包表記は読まない。組み込みの関数とメソッドは十数個だけ。'
+    + 'メッセージは日本語の独自の文で、ty の規則の名前や文面には合わせていない。int の値を真偽で絞ったときの書き方など、ty と表示が違う所もある。ty が速い理由（Rust と、変わった所だけを計算し直す仕組み）も再現していない。',
+  p: '型を値の集合とみなすと、絞り込みは集合の計算になる。isinstance(x, int) が真の分岐では x の型と int の共通部分、偽の分岐では x の型から int を除いた差を取る。差は「~int」という否定の型を足して表す。'
+    + '共通部分が空（Never）になった分岐には入る値が無いので、届かないと分かる。分岐が合流する所では和集合を取り、片方の分岐にしか無い変数には「無いかもしれない」と印を付ける。'
+    + '誤りの波線と文字の色分けは CSS Custom Highlight API で付けた。DOM を分けずに、Range で指した文字の範囲だけに線と色を付けられる。入力欄は field-sizing: content で中身の行数に合わせて伸びる。',
+  refs: [
+    { title: 'ty 1.0: an extremely fast Python type checker and language server（Astral のブログ、2026-12-01）', url: 'https://astral.sh/blog/ty-1.0' },
+    { title: 'Charlie Marsh さんの X の投稿（ty 1.0 の告知、2026-12-01）', url: 'https://x.com/charliermarsh/status/2127815087645671513' },
+    { title: 'Hacker News: Ty 1.0: Fast Python type checker and language server', url: 'https://news.ycombinator.com/item?id=50717444' },
+    { title: 'ty の文書: Type system（共通部分と否定の型、絞り込み）', url: 'https://docs.astral.sh/ty/features/type-system/' },
+  ],
+  html: `
+<div class="ty">
+  <div class="bar">
+    <label class="exl">例 <select id="ex"></select></label>
+    <output id="sum" for="src"></output>
+  </div>
+  <div class="panes">
+    <div class="ed">
+      <label for="src" class="cap">Python のコード（書き換えると、そのつど検査する）</label>
+      <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+      <p class="tip">Tab で 4 文字の字下げ。Esc のあとの Tab で次の欄へ移る。</p>
+    </div>
+    <section class="res" aria-labelledby="res-cap">
+      <div id="res-cap" class="cap">検査の結果（<span class="hint">: 型</span> は代入した変数の型）</div>
+      <div id="out" class="code"></div>
+    </section>
+  </div>
+</div>`,
+  css: `
+:root {
+  color-scheme: light dark;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "BIZ UDGothic", "Noto Sans Mono CJK JP", monospace;
+  --fg: light-dark(#1d232b, #e6e9ee);
+  --muted: light-dark(#5d6672, #9aa4b1);
+  --bg: light-dark(#fbfbfc, #14171c);
+  --panel: light-dark(#ffffff, #1b1f26);
+  --line: light-dark(#d6dbe1, #323844);
+  --err: light-dark(#c4262e, #ff6b6b);
+  --warn: light-dark(#9a6200, #f0b44c);
+  --type: light-dark(#1f5fbf, #7fb0ff);
+  --hint-fg: light-dark(#4a5563, #b4bdc9);
+  --hint-bg: light-dark(#eef1f5, #262c35);
+  --code-bg: light-dark(#eef1f5, #262c35);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.ty { container-type: inline-size; padding: 10px; display: grid; gap: 8px; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.bar select { font: inherit; max-inline-size: 100%; }
+.exl { display: flex; gap: 6px; align-items: center; min-inline-size: 0; }
+#sum { font-size: 13px; color: var(--muted); }
+.panes { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 780px) { .panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); } }
+.cap { display: block; font-size: 12px; color: var(--muted); margin-block-end: 3px; }
+.ed { display: grid; align-content: start; min-inline-size: 0; }
+textarea {
+  inline-size: 100%; block-size: auto; field-sizing: content; min-block-size: 12lh; max-block-size: 30lh;
+  font: 13px/1.6 var(--mono); tab-size: 4; padding: 8px 10px; resize: vertical; overflow: auto;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg);
+}
+.tip { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.res { min-inline-size: 0; }
+.code {
+  font: 13px/1.6 var(--mono); border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+  padding-block: 6px; overflow-x: auto;
+}
+.row { display: grid; grid-template-columns: 4.5ch max-content; inline-size: max-content; min-inline-size: 100%; padding-inline-end: 10px; }
+.no { color: var(--muted); text-align: end; padding-inline-end: 1.2ch; user-select: none; }
+.src { white-space: pre; min-block-size: 1lh; }
+.row[data-dead] .src { opacity: 0.45; }
+.hint { font-style: italic; font-size: 0.9em; color: var(--hint-fg); background: var(--hint-bg); border-radius: 3px; padding-inline: 0.25em; margin-inline: 0.1em; }
+.msg { display: grid; grid-template-columns: 4.5ch max-content minmax(0, 1fr); padding: 0 10px 3px 0; font: 12.5px/1.45 system-ui, sans-serif; }
+.msg .pad { font: 13px/1.45 var(--mono); white-space: pre; }
+.msg b { font-weight: 600; }
+.msg.error b { color: var(--err); }
+.msg.warn b { color: var(--warn); }
+.msg.type b { color: var(--type); }
+.msg.dead { color: var(--muted); }
+.msg code { font: 12px var(--mono); background: var(--code-bg); border-radius: 3px; padding-inline: 0.2em; overflow-wrap: anywhere; }
+/* Custom Highlight API が使えない時は、誤りのある行の文字に線を引く */
+.row.has-err .src { text-decoration: underline wavy var(--err); text-decoration-skip-ink: none; }
+.row.has-warn .src { text-decoration: underline wavy var(--warn); text-decoration-skip-ink: none; }
+@supports (selector(::highlight(x))) {
+  .row.has-err .src, .row.has-warn .src { text-decoration: none; }
+}
+::highlight(ty-kw) { color: #8a3ab9; }
+::highlight(ty-str) { color: #2f7d32; }
+::highlight(ty-num) { color: #b05a00; }
+::highlight(ty-com) { color: #6b7480; }
+::highlight(ty-err) { text-decoration: underline wavy #d0312d; text-decoration-skip-ink: none; text-underline-offset: 3px; }
+::highlight(ty-warn) { text-decoration: underline wavy #b07800; text-decoration-skip-ink: none; text-underline-offset: 3px; }
+::highlight(ty-type) { text-decoration: underline dotted #2a6fd6; text-underline-offset: 3px; }
+@media (prefers-color-scheme: dark) {
+  ::highlight(ty-kw) { color: #d19cff; }
+  ::highlight(ty-str) { color: #8fd48f; }
+  ::highlight(ty-num) { color: #ffb86b; }
+  ::highlight(ty-com) { color: #8b95a3; }
+  ::highlight(ty-err) { text-decoration-color: #ff6b6b; }
+  ::highlight(ty-warn) { text-decoration-color: #f0b44c; }
+  ::highlight(ty-type) { text-decoration-color: #7fb0ff; }
+}
+.thumb .ed, .thumb .exl { display: none; }
+.thumb .ty { padding: 8px; gap: 4px; }
+.thumb .code { font-size: 12px; }
+.thumb .msg { font-size: 11.5px; }`,
+  core() {
+    // ---- 1. 字句: 1 行を語に分ける ----
+    const TY_KW = new Set(['def', 'if', 'elif', 'else', 'for', 'while', 'in', 'return', 'pass', 'raise',
+      'not', 'and', 'or', 'is', 'None', 'True', 'False', 'break', 'continue', 'import', 'from', 'class',
+      'lambda', 'with', 'try', 'except', 'global', 'yield', 'async', 'await']);
+    function tyLex(text) {
+      const out = [];
+      let i = 0;
+      while (i < text.length) {
+        const ch = text[i];
+        if (ch === ' ' || ch === '\t') { i++; continue; }
+        if (ch === '#') { out.push({ k: 'com', v: text.slice(i), col: i, end: text.length }); break; }
+        const rest = text.slice(i);
+        let m = /^[fFrRbBuU]?(["'])/.exec(rest);
+        if (m) {
+          const q = m[1];
+          let j = i + m[0].length, s = '';
+          while (j < text.length && text[j] !== q) {
+            if (text[j] === '\\' && j + 1 < text.length) { s += text[j + 1]; j += 2; } else s += text[j++];
+          }
+          if (j >= text.length) { out.push({ k: 'bad', v: rest, col: i, end: text.length, msg: '文字列が閉じていない' }); break; }
+          out.push({ k: 'str', v: s, col: i, end: j + 1 });
+          i = j + 1;
+          continue;
+        }
+        m = /^\d[\d_]*(\.\d[\d_]*)?/.exec(rest);
+        if (m) {
+          out.push({ k: 'num', v: m[0].replace(/_/g, ''), fl: !!m[1], col: i, end: i + m[0].length });
+          i += m[0].length;
+          continue;
+        }
+        m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(rest);
+        if (m) {
+          out.push({ k: TY_KW.has(m[0]) ? 'kw' : 'name', v: m[0], col: i, end: i + m[0].length });
+          i += m[0].length;
+          continue;
+        }
+        m = /^(->|\/\/|\*\*|==|!=|<=|>=|\+=|-=|\*=|[-+*\/%<>=()[\],:.|])/.exec(rest);
+        if (m) {
+          out.push({ k: 'op', v: m[0], col: i, end: i + m[0].length });
+          i += m[0].length;
+          continue;
+        }
+        out.push({ k: 'bad', v: ch, col: i, end: i + 1, msg: '読めない文字 ' + JSON.stringify(ch) });
+        i++;
+      }
+      return out;
+    }
+
+    // ---- 2. 型: 「値の集合」として表す ----
+    // 型は要素（atom）の配列で、配列は和集合（|）を表す。空の配列は Never（値が 1 つも無い）。
+    // 要素: { k: 'unk' } = Unknown、{ k: 'lit', c, v } = Literal、
+    //       { k: 'inst', c, arg, neg } = クラス c の値から neg の部分を除いた集合（c & ~n1 & ~n2 …）
+    const TY_UP = { object: null, int: 'object', bool: 'int', float: 'object', str: 'object', None: 'object', list: 'object', range: 'object' };
+    const TY_UNK = { k: 'unk' };
+    function tySubC(a, b) {
+      for (let c = a; c; c = TY_UP[c]) if (c === b) return true;
+      return false;
+    }
+    function tyI(c, arg) { return { k: 'inst', c, arg: c === 'list' ? (arg || [TY_UNK]) : null, neg: [] }; }
+    function tyLit(c, v) { return { k: 'lit', c, v }; }
+    const T_INT = [tyI('int')], T_STR = [tyI('str')], T_FLOAT = [tyI('float')], T_BOOL = [tyI('bool')];
+    const T_NONE = [tyI('None')], T_OBJ = [tyI('object')], T_UNK = [TY_UNK];
+
+    // a ⊆ b か。grad が true なら Unknown はどちら向きにも通す（代入できるかの判定）
+    function tyAtomLe(a, b, grad) {
+      if (a.k === 'unk' || b.k === 'unk') return grad || (a.k === 'unk' && b.k === 'unk');
+      if (b.k === 'inst' && b.c === 'object' && !b.neg.length) return true;
+      if (a.k === 'fn' || b.k === 'fn') return a.k === 'fn' && b.k === 'fn' && a.name === b.name;
+      if (a.k === 'lit') {
+        if (b.k === 'lit') return a.c === b.c && a.v === b.v;
+        return tySubC(a.c, b.c) && !b.neg.some((n) => tyAtomLe(a, n, false));
+      }
+      if (b.k === 'lit') return false;
+      if (!tySubC(a.c, b.c)) return false;
+      if (a.c === 'list' && b.c === 'list' && !tyArgEq(a.arg, b.arg, grad)) return false;
+      return b.neg.every((n) => tyAtomDisjoint(n, a) || a.neg.some((m) => tyAtomLe(n, m, false)));
+    }
+    // 共通の値が 1 つも無いか
+    function tyAtomDisjoint(n, a) {
+      if (n.k === 'unk' || a.k === 'unk') return false;
+      if (n.k === 'fn' || a.k === 'fn') return !(n.k === 'fn' && a.k === 'fn' && n.name === a.name);
+      if (n.k === 'lit' && a.k === 'lit') return !(n.c === a.c && n.v === a.v);
+      if (n.k === 'lit') return !tySubC(n.c, a.c) || a.neg.some((m) => tyAtomLe(n, m, false));
+      if (a.k === 'lit') return tyAtomDisjoint(a, n);
+      if (!tySubC(n.c, a.c) && !tySubC(a.c, n.c)) return true;
+      const sub = tySubC(n.c, a.c) ? n : a, sup = sub === n ? a : n;
+      const bare = Object.assign({}, sub, { neg: [] });
+      return sup.neg.some((m) => tyAtomLe(bare, m, false));
+    }
+    function tyArgEq(A, B, grad) {
+      if (grad && (A.some((x) => x.k === 'unk') || B.some((x) => x.k === 'unk'))) return true;
+      return tyLe(A, B, false) && tyLe(B, A, false);
+    }
+    function tyLe(A, B, grad) { return A.every((a) => B.some((b) => tyAtomLe(a, b, grad))); }
+    // A の値を B と書いた所へ入れてよいか（Unknown は通す）
+    function tyAssignable(A, B) { return tyLe(A, B, true); }
+
+    function tyLitText(a) {
+      if (a.c === 'str') return JSON.stringify(a.v);
+      if (a.c === 'bool') return a.v ? 'True' : 'False';
+      return String(a.v);
+    }
+    function tyShowAtom(a, inUnion) {
+      if (a.k === 'unk') return 'Unknown';
+      if (a.k === 'fn') return 'def ' + a.name + '(…)';
+      if (a.k === 'lit') return 'Literal[' + tyLitText(a) + ']';
+      let s = a.c === 'list' ? 'list[' + tyShow(a.arg) + ']' : a.c;
+      if (a.neg.length) {
+        s += a.neg.map((n) => ' & ~' + tyShowAtom(n, false)).join('');
+        if (inUnion) s = '(' + s + ')';
+      }
+      return s;
+    }
+    // 型を ty と同じ書き方の文字列にする。Literal はまとめて Literal[1, 2] と書く
+    function tyShow(T) {
+      if (!T.length) return 'Never';
+      const parts = [], lits = [];
+      let at = -1;
+      for (const a of T) {
+        if (a.k === 'lit') {
+          if (at < 0) { at = parts.length; parts.push(''); }
+          lits.push(tyLitText(a));
+        } else parts.push(tyShowAtom(a, T.length > 1));
+      }
+      if (at >= 0) parts[at] = 'Literal[' + lits.join(', ') + ']';
+      return parts.join(' | ');
+    }
+    // 和集合を整える: 重なりを消し、他の要素に含まれる要素を消す
+    function tyNorm(xs) {
+      let out = [];
+      const seen = new Set();
+      for (const a of xs) {
+        const key = a.k === 'fn' ? 'fn:' + a.name : tyShowAtom(a, false);
+        if (!seen.has(key)) { seen.add(key); out.push(a); }
+      }
+      const isB = (a, v) => a.k === 'lit' && a.c === 'bool' && a.v === v;
+      if (out.some((a) => isB(a, true)) && out.some((a) => isB(a, false))) {
+        const i = out.findIndex((a) => a.k === 'lit' && a.c === 'bool');
+        out = out.filter((a) => !(a.k === 'lit' && a.c === 'bool'));
+        out.splice(i, 0, tyI('bool'));
+      }
+      // 除いた部分が他の要素で埋まるなら、除くのをやめる（int & ~Literal[0] と Literal[0] → int）
+      const prev = out;
+      out = prev.map((a) => a.k === 'inst' && a.neg.length
+        ? Object.assign({}, a, { neg: a.neg.filter((n) => !prev.some((b) => b !== a && tyAtomLe(n, b, false))) })
+        : a);
+      out = out.filter((a, i) => !out.some((b, j) => j !== i && tyAtomLe(a, b, false) && !(j > i && tyAtomLe(b, a, false))));
+      return out;
+    }
+    function tyUnion(...Ts) { return tyNorm([].concat(...Ts)); }
+    // Literal を元のクラスに広げる（Literal[1] → int）
+    function tyWiden(T) { return tyNorm(T.map((a) => (a.k === 'lit' ? tyI(a.c) : a))); }
+
+    // isinstance(x, C) で絞る。yes が true なら「C との共通部分」、false なら「C を除いた差」
+    function tyIsinst(T, C, yes) {
+      const out = [];
+      const cAtom = tyI(C);
+      for (const a of T) {
+        if (a.k === 'unk') { out.push(yes ? cAtom : a); continue; }
+        if (a.k === 'fn') { if (!yes) out.push(a); continue; }
+        const inside = tySubC(a.c, C);
+        if (a.k === 'lit') { if (inside === yes) out.push(a); continue; }
+        if (inside) { if (yes) out.push(a); continue; }
+        if (tySubC(C, a.c)) {
+          const gone = a.neg.some((n) => tyAtomLe(cAtom, n, false));
+          if (yes) {
+            if (!gone) out.push(Object.assign({}, cAtom, { neg: a.neg.filter((n) => !tyAtomDisjoint(n, cAtom)) }));
+          } else {
+            out.push(gone ? a : Object.assign({}, a, { neg: a.neg.filter((n) => !tyAtomLe(n, cAtom, false)).concat([cAtom]) }));
+          }
+          continue;
+        }
+        if (!yes) out.push(a);
+      }
+      return tyNorm(out);
+    }
+    // if x: で絞る。偽になる値は None・0・False・""（float・list・object は分けられないので両方に残す）
+    function tyTruthy(T, yes) {
+      const out = [];
+      for (const a of T) {
+        if (a.k === 'unk' || a.k === 'fn') { if (yes || a.k === 'unk') out.push(a); continue; }
+        if (a.k === 'lit') { if (!!a.v === yes) out.push(a); continue; }
+        if (a.c === 'None') { if (!yes) out.push(a); continue; }
+        const excl = (x) => a.neg.some((n) => tyAtomLe(x, n, false));
+        if (a.c === 'bool') { const v = tyLit('bool', yes); if (!excl(v)) out.push(v); continue; }
+        const falsy = a.c === 'int' ? [tyLit('int', 0), tyLit('bool', false)] : a.c === 'str' ? [tyLit('str', '')] : null;
+        if (!falsy) { out.push(a); continue; }
+        const left = falsy.filter((x) => !excl(x));
+        if (yes) out.push(Object.assign({}, a, { neg: a.neg.concat(left) }));
+        else out.push(...left);
+      }
+      return tyNorm(out);
+    }
+
+    // ---- 3. 構文: 字下げで区切った文の木を作る ----
+    function tyParse(src) {
+      const raw = String(src).replace(/\r/g, '').split('\n');
+      const toks = [], diags = [], L = [];
+      raw.forEach((text, n) => {
+        const ts = tyLex(text);
+        for (const t of ts) {
+          toks.push({ line: n, col: t.col, end: t.end, k: t.k });
+          if (t.k === 'bad') diags.push({ sev: 'error', line: n, col: t.col, end: t.end, msg: t.msg });
+        }
+        const code = ts.filter((t) => t.k !== 'com' && t.k !== 'bad');
+        if (!code.length) return;
+        let ind = 0;
+        for (const ch of text) { if (ch === ' ') ind++; else if (ch === '\t') ind += 4; else break; }
+        L.push({ n, ind, ts: code });
+      });
+      let li = 0;
+      const fail = (t, msg) => { throw { tyErr: 1, col: t.col, end: t.end, msg }; };
+      const lastEnd = (ln) => ln.ts[ln.ts.length - 1].end;
+      function cursor(ln) {
+        let p = 0;
+        const ts = ln.ts;
+        const eol = { k: 'eol', v: '', col: lastEnd(ln), end: lastEnd(ln) + 1 };
+        const c = {
+          peek: (o) => ts[p + (o || 0)] || eol,
+          next: () => ts[p++] || eol,
+          is: (v, o) => { const t = ts[p + (o || 0)]; return !!t && (t.k === 'op' || t.k === 'kw') && t.v === v; },
+          eat: (v) => { if (c.is(v)) { p++; return true; } return false; },
+          need: (v, msg) => { if (c.is(v)) return ts[p++]; return fail(c.peek(), msg || ('ここに「' + v + '」が要る')); },
+          done: () => p >= ts.length,
+        };
+        return c;
+      }
+      const endLine = (c) => { if (!c.done()) fail(c.peek(), JSON.stringify(c.peek().v) + ' はここに書けない'); };
+      const colon = (c) => { c.need(':', '行の終わりに「:」が要る'); endLine(c); };
+
+      function pExpr(c) { return pOr(c); }
+      function pOr(c) {
+        let l = pAnd(c);
+        while (c.is('or')) { c.next(); const r = pAnd(c); l = { k: 'or', l, r, col: l.col, end: r.end }; }
+        return l;
+      }
+      function pAnd(c) {
+        let l = pNot(c);
+        while (c.is('and')) { c.next(); const r = pNot(c); l = { k: 'and', l, r, col: l.col, end: r.end }; }
+        return l;
+      }
+      function pNot(c) {
+        if (c.is('not')) { const t = c.next(); const e = pNot(c); return { k: 'not', e, col: t.col, end: e.end }; }
+        return pCmp(c);
+      }
+      const CMP = ['==', '!=', '<', '>', '<=', '>='];
+      const isCmp = (c) => (c.peek().k === 'op' && CMP.includes(c.peek().v)) || c.is('is') || c.is('in') || (c.is('not') && c.is('in', 1));
+      function pCmp(c) {
+        const l = pAdd(c);
+        if (!isCmp(c)) return l;
+        let op;
+        const t = c.next();
+        if (t.v === 'is') op = c.eat('not') ? 'is not' : 'is';
+        else if (t.v === 'not') { c.next(); op = 'not in'; }
+        else op = t.v;
+        const r = pAdd(c);
+        if (isCmp(c)) fail(c.peek(), 'この見本では比べる演算を続けて書けない');
+        return { k: 'cmp', op, l, r, col: l.col, end: r.end };
+      }
+      function pBin(c, ops, sub) {
+        let l = sub(c);
+        for (;;) {
+          const t = c.peek();
+          if (t.k !== 'op' || !ops.includes(t.v)) return l;
+          c.next();
+          const r = sub(c);
+          l = { k: 'bin', op: t.v, l, r, col: l.col, end: r.end };
+        }
+      }
+      function pAdd(c) { return pBin(c, ['+', '-'], pMul); }
+      function pMul(c) { return pBin(c, ['*', '/', '//', '%'], pUnary); }
+      function pUnary(c) {
+        if (c.is('-')) { const t = c.next(); const e = pUnary(c); return { k: 'neg', e, col: t.col, end: e.end }; }
+        const l = pPost(c);
+        if (c.is('**')) { c.next(); const r = pUnary(c); return { k: 'bin', op: '**', l, r, col: l.col, end: r.end }; }
+        return l;
+      }
+      function pPost(c) {
+        let e = pAtom(c);
+        for (;;) {
+          if (c.is('(')) {
+            c.next();
+            const args = [];
+            while (!c.is(')')) { args.push(pExpr(c)); if (!c.eat(',')) break; }
+            const t = c.need(')', '「)」が要る');
+            e = { k: 'call', f: e, args, col: e.col, end: t.end };
+          } else if (c.is('.')) {
+            c.next();
+            const t = c.next();
+            if (t.k !== 'name') fail(t, '「.」のあとに名前が要る');
+            e = { k: 'attr', e, name: t.v, ncol: t.col, col: e.col, end: t.end };
+          } else if (c.is('[')) {
+            c.next();
+            const i = pExpr(c);
+            const t = c.need(']', '「]」が要る');
+            e = { k: 'index', e, i, col: e.col, end: t.end };
+          } else return e;
+        }
+      }
+      function pAtom(c) {
+        const t = c.next();
+        if (t.k === 'num') return t.fl ? { k: 'float', col: t.col, end: t.end } : { k: 'int', v: Number(t.v), col: t.col, end: t.end };
+        if (t.k === 'str') {
+          let v = t.v, end = t.end;
+          while (c.peek().k === 'str') { const u = c.next(); v += u.v; end = u.end; }
+          return { k: 'str', v, col: t.col, end };
+        }
+        if (t.k === 'name') return { k: 'name', id: t.v, col: t.col, end: t.end };
+        if (t.k === 'kw' && (t.v === 'True' || t.v === 'False')) return { k: 'bool', v: t.v === 'True', col: t.col, end: t.end };
+        if (t.k === 'kw' && t.v === 'None') return { k: 'none', col: t.col, end: t.end };
+        if (t.k === 'op' && t.v === '(') {
+          if (c.is(')')) { const u = c.next(); return { k: 'tuple', items: [], col: t.col, end: u.end }; }
+          const first = pExpr(c);
+          if (c.is(',')) {
+            const items = [first];
+            while (c.eat(',')) { if (c.is(')')) break; items.push(pExpr(c)); }
+            const u = c.need(')', '「)」が要る');
+            return { k: 'tuple', items, col: t.col, end: u.end };
+          }
+          const u = c.need(')', '「)」が要る');
+          return Object.assign({}, first, { col: t.col, end: u.end });
+        }
+        if (t.k === 'op' && t.v === '[') {
+          const items = [];
+          while (!c.is(']')) { items.push(pExpr(c)); if (!c.eat(',')) break; }
+          const u = c.need(']', '「]」が要る');
+          return { k: 'list', items, col: t.col, end: u.end };
+        }
+        if (t.k === 'eol') return fail(t, '式が途中で終わっている');
+        return fail(t, JSON.stringify(t.v) + ' はここに書けない');
+      }
+      // 型の注釈: int・float・str・bool・None・object・Any・list[…] と、それらを | でつないだもの
+      function pType(c) {
+        let T = pTypeAtom(c);
+        while (c.is('|')) { c.next(); T = tyUnion(T, pTypeAtom(c)); }
+        return T;
+      }
+      function pTypeAtom(c) {
+        const t = c.next();
+        if (t.k === 'kw' && t.v === 'None') return T_NONE;
+        if (t.k !== 'name') return fail(t, '型の名前が要る');
+        switch (t.v) {
+          case 'int': return T_INT;
+          case 'str': return T_STR;
+          case 'bool': return T_BOOL;
+          case 'object': return T_OBJ;
+          case 'float': return tyUnion(T_INT, T_FLOAT); // 型の注釈の float は int も受け取る
+          case 'Any': return T_UNK;
+          case 'list': {
+            let arg = T_UNK;
+            if (c.eat('[')) { arg = pType(c); c.need(']', '「]」が要る'); }
+            return [tyI('list', arg)];
+          }
+        }
+        return fail(t, '知らない型 `' + t.v + '`（この見本で読める型は int・float・str・bool・None・object・Any・list[…]）');
+      }
+
+      function skipBody(ind) { while (li < L.length && L[li].ind > ind) li++; }
+      function suite(ln) {
+        if (li < L.length && L[li].ind > ln.ind) return block(L[li].ind);
+        diags.push({ sev: 'error', line: ln.n, col: 0, end: lastEnd(ln), msg: '次の行に、字下げした中身が要る' });
+        return [];
+      }
+      function stmt(ln) {
+        li++;
+        const c = cursor(ln);
+        const t0 = c.peek();
+        const st = { n: ln.n, col: t0.col, end: lastEnd(ln) };
+        try {
+          if (c.eat('def')) {
+            const nt = c.next();
+            if (nt.k !== 'name') fail(nt, '関数の名前が要る');
+            c.need('(', '「(」が要る');
+            const params = [];
+            while (!c.is(')')) {
+              const pt = c.next();
+              if (pt.k !== 'name') fail(pt, '引数の名前が要る');
+              const p = { name: pt.v, ann: null, opt: false, col: pt.col, end: pt.end };
+              if (c.eat(':')) p.ann = pType(c);
+              if (c.eat('=')) { pExpr(c); p.opt = true; }
+              params.push(p);
+              if (!c.eat(',')) break;
+            }
+            c.need(')', '「)」が要る');
+            let ret = null;
+            if (c.eat('->')) ret = pType(c);
+            colon(c);
+            return Object.assign(st, { k: 'def', name: nt.v, col: nt.col, end: nt.end, params, ret, body: suite(ln) });
+          }
+          if (c.is('if') || c.is('while')) {
+            const kw = c.next().v;
+            const test = pExpr(c);
+            colon(c);
+            const body = suite(ln);
+            if (kw === 'while') return Object.assign(st, { k: 'while', test, body });
+            const branches = [{ n: ln.n, test, body }], heads = [];
+            let orelse = null, elseN = -1;
+            while (li < L.length && L[li].ind === ln.ind && L[li].ts[0].k === 'kw' && (L[li].ts[0].v === 'elif' || L[li].ts[0].v === 'else')) {
+              const l2 = L[li];
+              li++;
+              heads.push(l2.n);
+              const c2 = cursor(l2);
+              const isElse = c2.next().v === 'else';
+              try {
+                if (isElse) { colon(c2); orelse = suite(l2); elseN = l2.n; } else { const t2 = pExpr(c2); colon(c2); branches.push({ n: l2.n, test: t2, body: suite(l2) }); }
+              } catch (e) {
+                if (!e || !e.tyErr) throw e;
+                diags.push({ sev: 'error', line: l2.n, col: e.col, end: e.end, msg: e.msg });
+                skipBody(l2.ind);
+              }
+              if (isElse) break;
+            }
+            return Object.assign(st, { k: 'if', branches, orelse, elseN, heads });
+          }
+          if (c.eat('for')) {
+            const tt = c.next();
+            if (tt.k !== 'name') fail(tt, '回す変数の名前が要る（この見本では 1 つだけ）');
+            c.need('in', '「in」が要る');
+            const iter = pExpr(c);
+            colon(c);
+            return Object.assign(st, { k: 'for', target: { k: 'name', id: tt.v, col: tt.col, end: tt.end }, iter, body: suite(ln) });
+          }
+          if (c.eat('return') || c.eat('raise')) {
+            const e = c.done() ? null : pExpr(c);
+            endLine(c);
+            return Object.assign(st, { k: t0.v, e });
+          }
+          if (c.is('pass') || c.is('break') || c.is('continue')) { c.next(); endLine(c); return Object.assign(st, { k: t0.v }); }
+          if (c.is('import') || c.is('from')) {
+            diags.push({ sev: 'warn', line: ln.n, col: t0.col, end: lastEnd(ln), msg: 'この見本は import を読まない（行を飛ばす）' });
+            return Object.assign(st, { k: 'pass' });
+          }
+          if (t0.k === 'kw' && !['not', 'None', 'True', 'False'].includes(t0.v)) {
+            fail(t0, t0.v === 'elif' || t0.v === 'else' ? '対になる if が無い' : 'この見本では「' + t0.v + '」を読まない');
+          }
+          const lhs = pExpr(c);
+          const at = c.peek();
+          if (at.k === 'op' && ['=', ':', '+=', '-=', '*='].includes(at.v)) {
+            if (lhs.k !== 'name') fail(lhs, 'この見本では名前にだけ代入できる');
+            let ann = null, op = null;
+            if (c.eat(':')) ann = pType(c);
+            const a2 = c.peek();
+            if (!ann && a2.k === 'op' && a2.v.length === 2 && a2.v[1] === '=') { c.next(); op = a2.v[0]; }
+            else if (!c.eat('=')) {
+              if (ann && c.done()) return Object.assign(st, { k: 'decl', target: lhs, ann });
+              fail(a2, '「=」が要る');
+            }
+            const e = pExpr(c);
+            endLine(c);
+            return Object.assign(st, { k: 'assign', target: lhs, ann, op, e });
+          }
+          endLine(c);
+          return Object.assign(st, { k: 'expr', e: lhs });
+        } catch (e) {
+          if (!e || !e.tyErr) throw e;
+          diags.push({ sev: 'error', line: ln.n, col: e.col, end: e.end, msg: e.msg });
+          skipBody(ln.ind);
+          return null;
+        }
+      }
+      function block(ind) {
+        const out = [];
+        while (li < L.length && L[li].ind >= ind) {
+          const ln = L[li];
+          if (ln.ind > ind) {
+            diags.push({ sev: 'error', line: ln.n, col: 0, end: lastEnd(ln), msg: '字下げが前の行と合わない' });
+            skipBody(ind);
+            continue;
+          }
+          const st = stmt(ln);
+          if (st) out.push(st);
+        }
+        return out;
+      }
+      const top = L.length ? Math.min(...L.map((l) => l.ind)) : 0;
+      const body = block(top);
+      return { raw, toks, diags, body };
+    }
+
+    // ---- 4. 検査: 文を順にたどり、変数ごとの型を求める ----
+    const TY_BUILTIN = ['print', 'len', 'str', 'int', 'float', 'bool', 'abs', 'range', 'isinstance', 'reveal_type', 'list', 'object'];
+    const TY_CLASS = { int: 'int', str: 'str', float: 'float', bool: 'bool', list: 'list', object: 'object', range: 'range' };
+    // メソッド: [引数（, 区切り。? は省ける）, 戻り値]。E は一覧の中身の型、L は同じ一覧の型
+    const TY_METH = {
+      str: {
+        upper: ['', 'str'], lower: ['', 'str'], strip: ['', 'str'], title: ['', 'str'], isdigit: ['', 'bool'],
+        split: ['str?', 'list[str]'], startswith: ['str', 'bool'], endswith: ['str', 'bool'],
+        replace: ['str,str', 'str'], join: ['list[str]', 'str'], count: ['str', 'int'], find: ['str', 'int'],
+      },
+      int: { bit_length: ['', 'int'] },
+      float: { is_integer: ['', 'bool'] },
+      list: { append: ['E', 'None'], pop: ['', 'E'], copy: ['', 'L'], index: ['E', 'int'], count: ['E', 'int'], reverse: ['', 'None'], sort: ['', 'None'] },
+    };
+    function tyMethod(a, name) {
+      for (let c = a.c; c; c = TY_UP[c]) if (TY_METH[c] && TY_METH[c][name]) return TY_METH[c][name];
+      return null;
+    }
+    function tyMethodNames(a) {
+      const out = [];
+      if (a.k === 'lit' || a.k === 'inst') for (let c = a.c; c; c = TY_UP[c]) if (TY_METH[c]) out.push(...Object.keys(TY_METH[c]));
+      return out;
+    }
+    function tySpec(s, a) {
+      switch (s.replace('?', '')) {
+        case 'str': return T_STR;
+        case 'int': return T_INT;
+        case 'bool': return T_BOOL;
+        case 'None': return T_NONE;
+        case 'list[str]': return [tyI('list', T_STR)];
+        case 'E': return a.arg || T_UNK;
+        case 'L': return [tyI('list', a.arg)];
+      }
+      return T_UNK;
+    }
+    // 編集距離（つづりの近さ）
+    function tyDist(a, b) {
+      const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        let prev = d[0];
+        d[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+          const keep = d[j];
+          d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+          prev = keep;
+        }
+      }
+      return d[b.length];
+    }
+    function tyNear(name, cands) {
+      let best = null, bd = Infinity;
+      for (const c of new Set(cands)) {
+        if (c === name) continue;
+        const d = tyDist(name, c);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return bd <= Math.max(1, Math.floor(name.length / 3)) ? best : null;
+    }
+
+    function tyCheck(src) {
+      const P = tyParse(src);
+      const diags = P.diags.slice(), hints = [], dead = new Set(), seen = new Set();
+      const ctx = { quiet: 0, line: 0, fn: null, funcs: new Map(), modNames: new Set(), decl: new Map(), loop: null };
+      const q = (s) => '`' + s + '`';
+      function diag(sev, line, col, end, msg) {
+        if (ctx.quiet) return;
+        const key = sev + ':' + line + ':' + col + ':' + msg;
+        if (seen.has(key)) return;
+        seen.add(key);
+        diags.push({ sev, line, col, end, msg });
+      }
+      const err = (node, msg) => diag('error', ctx.line, node.col, node.end, msg);
+      function hint(line, col, T) { if (!ctx.quiet) hints.push({ line, col, text: tyShow(T) }); }
+
+      const envNew = () => ({ vars: new Map(), dead: false });
+      const envCopy = (e) => ({ vars: new Map(e.vars), dead: e.dead });
+      const envDead = (e) => ({ vars: new Map(e.vars), dead: true });
+      function envJoin(list) {
+        const live = list.filter((e) => !e.dead);
+        if (!live.length) return envDead(list[0] || envNew());
+        const out = envNew(), names = new Set();
+        live.forEach((e) => e.vars.forEach((_, k) => names.add(k)));
+        for (const k of names) {
+          let t = [], maybe = false;
+          for (const e of live) {
+            const v = e.vars.get(k);
+            if (!v) maybe = true;
+            else { t = t.concat(v.t); if (v.maybe) maybe = true; }
+          }
+          out.vars.set(k, { t: tyNorm(t), maybe });
+        }
+        return out;
+      }
+      function envSame(a, b) {
+        if (a.dead !== b.dead || a.vars.size !== b.vars.size) return false;
+        for (const [k, v] of a.vars) {
+          const w = b.vars.get(k);
+          if (!w || w.maybe !== v.maybe || tyShow(w.t) !== tyShow(v.t)) return false;
+        }
+        return true;
+      }
+      function narrow(env, id, T) {
+        const e = envCopy(env);
+        e.vars.set(id, { t: T, maybe: env.vars.get(id).maybe });
+        if (!T.length) e.dead = true;
+        return e;
+      }
+
+      function lookup(e, env) {
+        const v = env.vars.get(e.id);
+        if (v) {
+          if (v.maybe) diag('warn', ctx.line, e.col, e.end, q(e.id) + ' は、まだ作られていないことがある（代入しない道を通った場合）');
+          return v.t;
+        }
+        if (ctx.funcs.has(e.id)) return [{ k: 'fn', name: e.id }];
+        if (ctx.fn && ctx.modNames.has(e.id)) return T_UNK;
+        if (TY_BUILTIN.includes(e.id) || /(Error|Exception)$/.test(e.id)) return T_UNK;
+        const near = tyNear(e.id, [...env.vars.keys(), ...ctx.funcs.keys(), ...TY_BUILTIN]);
+        err(e, q(e.id) + ' という名前が見つからない' + (near ? '。' + q(near) + ' のつもり？' : ''));
+        return T_UNK;
+      }
+      const isNum = (x) => (x.k === 'lit' && x.c !== 'str') || (x.k === 'inst' && (x.c === 'int' || x.c === 'bool' || x.c === 'float'));
+      const isIntish = (x) => (x.k === 'lit' && x.c !== 'str') || (x.k === 'inst' && (x.c === 'int' || x.c === 'bool'));
+      const isStr = (x) => (x.k === 'lit' || x.k === 'inst') && x.c === 'str';
+      const isList = (x) => x.k === 'inst' && x.c === 'list';
+      function arith(op, a, b) {
+        if (isNum(a) && isNum(b)) {
+          if (op === '/') return T_FLOAT;
+          if (!isIntish(a) || !isIntish(b)) return T_FLOAT;
+          if (a.k === 'lit' && b.k === 'lit') {
+            const x = Number(a.v), y = Number(b.v);
+            let v = null;
+            if (op === '+') v = x + y;
+            else if (op === '-') v = x - y;
+            else if (op === '*') v = x * y;
+            else if (op === '//' && y !== 0) v = Math.floor(x / y);
+            else if (op === '%' && y !== 0) v = x - y * Math.floor(x / y);
+            else if (op === '**' && y >= 0) v = x ** y;
+            if (v !== null && Number.isSafeInteger(v)) return [tyLit('int', v === 0 ? 0 : v)];
+          }
+          return T_INT;
+        }
+        if (op === '+' && isStr(a) && isStr(b)) {
+          return a.k === 'lit' && b.k === 'lit' && a.v.length + b.v.length <= 40 ? [tyLit('str', a.v + b.v)] : T_STR;
+        }
+        if (op === '*' && ((isStr(a) && isIntish(b)) || (isIntish(a) && isStr(b)))) return T_STR;
+        if (op === '%' && isStr(a)) return T_STR;
+        if (op === '+' && isList(a) && isList(b)) return [tyI('list', tyUnion(a.arg, b.arg))];
+        if (op === '*' && isList(a) && isIntish(b)) return [tyI('list', a.arg)];
+        return null;
+      }
+      function binop(node, op, L, R) {
+        if (!L.length || !R.length) return [];
+        const out = [];
+        let bad = null;
+        for (const a of L) for (const b of R) {
+          if (a.k === 'unk' || b.k === 'unk') { out.push(TY_UNK); continue; }
+          const r = arith(op, a, b);
+          if (r) out.push(...r); else if (!bad) bad = [a, b];
+        }
+        if (bad) {
+          const part = L.length > 1 || R.length > 1 ? '（' + q(tyShowAtom(bad[0])) + ' と ' + q(tyShowAtom(bad[1])) + ' の場合）' : '';
+          err(node, q(op) + ' を ' + q(tyShow(L)) + ' と ' + q(tyShow(R)) + ' の組で使えない' + part);
+        }
+        return out.length ? tyNorm(out) : T_UNK;
+      }
+      function cmpop(e, env) {
+        const L = ex(e.l, env), R = ex(e.r, env);
+        let bad = null;
+        if (['<', '>', '<=', '>='].includes(e.op)) {
+          for (const a of L) for (const b of R) {
+            if (a.k === 'unk' || b.k === 'unk') continue;
+            const ok = (isNum(a) && isNum(b)) || (isStr(a) && isStr(b)) || (isList(a) && isList(b));
+            if (!ok && !bad) bad = [a, b];
+          }
+          if (bad) err(e, q(e.op) + ' で ' + q(tyShow(L)) + ' と ' + q(tyShow(R)) + ' を比べられない' + (L.length > 1 || R.length > 1 ? '（' + q(tyShowAtom(bad[0])) + ' と ' + q(tyShowAtom(bad[1])) + ' の場合）' : ''));
+        }
+        if (e.op === 'in' || e.op === 'not in') {
+          for (const b of R) {
+            if (b.k === 'unk' || isList(b) || (b.k === 'inst' && b.c === 'range')) continue;
+            if (isStr(b) && L.every((a) => a.k === 'unk' || isStr(a))) continue;
+            if (!bad) bad = b;
+          }
+          if (bad) err(e, q(e.op) + ' の右に ' + q(tyShow(R)) + ' は書けない');
+        }
+        return T_BOOL;
+      }
+      function member(node, R, args) {
+        if (!R.length) return [];
+        const missing = [], res = [];
+        for (const a of R) {
+          if (a.k === 'unk') { res.push(TY_UNK); continue; }
+          const m = a.k === 'fn' ? null : tyMethod(a, node.name);
+          if (!m) { missing.push(a); continue; }
+          if (!args) { res.push(TY_UNK); continue; }
+          const ps = m[0] ? m[0].split(',') : [];
+          const need = ps.filter((p) => !p.endsWith('?')).length;
+          if (args.T.length < need || args.T.length > ps.length) {
+            err(node, q(node.name + '()') + ' の引数は ' + (need === ps.length ? ps.length : need + '〜' + ps.length) + ' 個だが、' + args.T.length + ' 個渡している');
+          }
+          args.T.forEach((T, i) => {
+            if (!ps[i]) return;
+            const want = tySpec(ps[i], a);
+            if (!tyAssignable(T, want)) err(args.nodes[i], q(node.name + '()') + ' の引数は ' + q(tyShow(want)) + ' だが、' + q(tyShow(T)) + ' を渡している');
+          });
+          res.push(...tySpec(m[1], a));
+        }
+        if (missing.length) {
+          const mt = tyShow(tyNorm(missing));
+          const near = tyNear(node.name, tyMethodNames(missing[0]));
+          const at = { col: node.ncol, end: node.end };
+          if (missing.length === R.length) err(at, q(mt) + ' には ' + q(node.name) + ' が無い' + (near ? '。' + q(near) + ' のつもり？' : ''));
+          else err(at, q(tyShow(R)) + ' のうち ' + q(mt) + ' には ' + q(node.name) + ' が無い（先に ' + q(mt) + ' を除く確かめが要る）');
+        }
+        return res.length ? tyNorm(res) : T_UNK;
+      }
+      function needKinds(node, T, ok, what) {
+        const bad = T.filter((a) => a.k !== 'unk' && !ok(a));
+        if (!bad.length) return;
+        const bt = tyShow(tyNorm(bad));
+        err(node, (bad.length === T.length ? q(bt) : q(tyShow(T)) + ' のうち ' + q(bt)) + ' は ' + what);
+      }
+      // isinstance の 2 つめ（int や (str, list)）をクラスの名前の並びにする
+      function classesOf(node) {
+        const one = (x) => (x.k === 'name' && TY_CLASS[x.id] ? TY_CLASS[x.id] : x.k === 'none' ? 'None' : null);
+        const list = node.k === 'tuple' ? node.items.map(one) : [one(node)];
+        if (!list.length || list.some((c) => !c)) { err(node, 'isinstance の 2 つめには型の名前（int など）か、その組 (str, list) を書く'); return null; }
+        return list;
+      }
+      function call(e, env) {
+        const f = e.f;
+        if (f.k === 'attr') {
+          const R = ex(f.e, env);
+          return member(f, R, { T: e.args.map((x) => ex(x, env)), nodes: e.args });
+        }
+        const builtin = f.k === 'name' && !env.vars.has(f.id) && !ctx.funcs.has(f.id) && TY_BUILTIN.includes(f.id) ? f.id : null;
+        if (builtin === 'isinstance') {
+          if (e.args.length !== 2) err(e, 'isinstance には 2 つの値を渡す');
+          else { ex(e.args[0], env); classesOf(e.args[1]); }
+          return T_BOOL;
+        }
+        const A = e.args.map((x) => ex(x, env));
+        const a0 = e.args[0] || e;
+        const T0 = A[0] || T_UNK;
+        if (builtin) {
+          const count = (lo, hi) => { if (A.length < lo || A.length > hi) err(e, q(builtin + '()') + ' に渡す値の数が合わない'); };
+          switch (builtin) {
+            case 'reveal_type': count(1, 1); diag('type', ctx.line, a0.col, a0.end, tyShow(T0)); return T0;
+            case 'print': return T_NONE;
+            case 'len': count(1, 1); needKinds(a0, T0, (a) => isStr(a) || isList(a) || (a.k === 'inst' && a.c === 'range'), 'len() に渡せない（長さが無い）'); return T_INT;
+            case 'str': count(0, 1); return T_STR;
+            case 'bool': count(0, 1); return T_BOOL;
+            case 'object': count(0, 0); return T_OBJ;
+            case 'int': count(0, 1); needKinds(a0, A.length ? T0 : [], (a) => isNum(a) || isStr(a), 'int() で数にできない'); return T_INT;
+            case 'float': count(0, 1); needKinds(a0, A.length ? T0 : [], (a) => isNum(a) || isStr(a), 'float() で数にできない'); return T_FLOAT;
+            case 'abs': count(1, 1); needKinds(a0, T0, isNum, 'abs() に渡せない'); return tyNorm(T0.filter(isNum).map((a) => (isIntish(a) ? tyI('int') : tyI('float'))));
+            case 'range': count(1, 3); A.forEach((T, i) => { if (!tyAssignable(T, T_INT)) err(e.args[i], 'range() には ' + q('int') + ' を渡す（' + q(tyShow(T)) + ' を渡している）'); }); return [tyI('range')];
+            case 'list': count(0, 1); return [tyI('list', A.length ? elemOf(T0, a0) : T_UNK)];
+          }
+        }
+        if (f.k === 'name' && ctx.funcs.has(f.id) && !env.vars.has(f.id)) {
+          const sig = ctx.funcs.get(f.id);
+          const req = sig.params.filter((p) => !p.opt).length;
+          if (A.length < req) err(e, q(sig.name + '()') + ' の引数が足りない（' + q(sig.params[A.length].name) + ' が無い）');
+          if (A.length > sig.params.length) err(e.args[sig.params.length], q(sig.name + '()') + ' の引数が多すぎる（' + sig.params.length + ' 個まで）');
+          A.forEach((T, i) => {
+            const p = sig.params[i];
+            if (p && !tyAssignable(T, p.t)) err(e.args[i], '引数 ' + q(p.name) + ' は ' + q(tyShow(p.t)) + ' だが、' + q(tyShow(T)) + ' を渡している');
+          });
+          return sig.ret || T_UNK;
+        }
+        const FT = ex(f, env);
+        if (FT.every((a) => a.k === 'unk')) return T_UNK;
+        err(f, q(tyShow(FT)) + ' は呼び出せない');
+        return T_UNK;
+      }
+      function elemOf(T, node) {
+        const out = [];
+        for (const a of T) {
+          if (a.k === 'unk') out.push(TY_UNK);
+          else if (isStr(a)) out.push(tyI('str'));
+          else if (isList(a)) out.push(...a.arg);
+          else if (a.k === 'inst' && a.c === 'range') out.push(tyI('int'));
+        }
+        needKinds(node, T, (a) => isStr(a) || isList(a) || (a.k === 'inst' && a.c === 'range'), 'for で回せない');
+        return out.length || !T.length ? tyNorm(out) : T_UNK;
+      }
+      function index(e, env) {
+        const R = ex(e.e, env), I = ex(e.i, env);
+        if (!tyAssignable(I, T_INT)) err(e.i, '添字は ' + q('int') + ' だが、' + q(tyShow(I)) + ' を使っている');
+        const out = [];
+        for (const a of R) {
+          if (a.k === 'unk') out.push(TY_UNK);
+          else if (isStr(a)) out.push(tyI('str'));
+          else if (isList(a)) out.push(...a.arg);
+        }
+        needKinds(e, R, (a) => isStr(a) || isList(a), '[ ] で取り出せない');
+        return out.length || !R.length ? tyNorm(out) : T_UNK;
+      }
+      function ex(e, env) {
+        switch (e.k) {
+          case 'int': return [tyLit('int', e.v)];
+          case 'float': return T_FLOAT;
+          case 'str': return [tyLit('str', e.v)];
+          case 'bool': return [tyLit('bool', e.v)];
+          case 'none': return T_NONE;
+          case 'name': return lookup(e, env);
+          case 'list': return [tyI('list', e.items.length ? tyNorm([].concat(...e.items.map((x) => tyWiden(ex(x, env))))) : T_UNK)];
+          case 'tuple': e.items.forEach((x) => ex(x, env)); diag('warn', ctx.line, e.col, e.end, 'この見本はタプルの型を扱わない（Unknown とみなす）'); return T_UNK;
+          case 'neg': {
+            const T = ex(e.e, env);
+            needKinds(e, T, isNum, '- を付けられない');
+            return tyNorm(T.filter((a) => a.k === 'unk' || isNum(a)).map((a) => (a.k === 'lit' ? tyLit('int', 0 - Number(a.v)) : a.k === 'unk' ? a : tyI(a.c === 'float' ? 'float' : 'int'))));
+          }
+          case 'bin': return binop(e, e.op, ex(e.l, env), ex(e.r, env));
+          case 'cmp': return cmpop(e, env);
+          case 'not': cond(e.e, env); return T_BOOL;
+          case 'and': case 'or': {
+            const L = ex(e.l, env), c = cond(e.l, env);
+            if (e.k === 'and') return tyUnion(tyTruthy(L, false), c.t.dead ? [] : ex(e.r, c.t));
+            return tyUnion(tyTruthy(L, true), c.f.dead ? [] : ex(e.r, c.f));
+          }
+          case 'call': return call(e, env);
+          case 'attr': return member(e, ex(e.e, env), null);
+          case 'index': return index(e, env);
+        }
+        return T_UNK;
+      }
+      // 条件を調べ、真のときと偽のときの変数の型を分けて返す
+      function cond(e, env) {
+        if (env.dead) return { t: env, f: env };
+        if (e.k === 'not') { const c = cond(e.e, env); return { t: c.f, f: c.t }; }
+        if (e.k === 'and') { const a = cond(e.l, env); const b = cond(e.r, a.t); return { t: b.t, f: envJoin([a.f, b.f]) }; }
+        if (e.k === 'or') { const a = cond(e.l, env); const b = cond(e.r, a.f); return { t: envJoin([a.t, b.t]), f: b.f }; }
+        if (e.k === 'bool') return e.v ? { t: env, f: envDead(env) } : { t: envDead(env), f: env };
+        if (e.k === 'name' && env.vars.has(e.id)) {
+          const T = lookup(e, env);
+          return { t: narrow(env, e.id, tyTruthy(T, true)), f: narrow(env, e.id, tyTruthy(T, false)) };
+        }
+        if (e.k === 'call' && e.f.k === 'name' && e.f.id === 'isinstance' && !env.vars.has('isinstance') && !ctx.funcs.has('isinstance')
+          && e.args.length === 2 && e.args[0].k === 'name' && env.vars.has(e.args[0].id)) {
+          ex(e, env);
+          ctx.quiet++;
+          const cls = classesOf(e.args[1]);
+          ctx.quiet--;
+          if (cls) {
+            const id = e.args[0].id, T = env.vars.get(id).t;
+            let t = [], f = T;
+            for (const c of cls) { t = t.concat(tyIsinst(T, c, true)); f = tyIsinst(f, c, false); }
+            return { t: narrow(env, id, tyNorm(t)), f: narrow(env, id, f) };
+          }
+          return { t: env, f: env };
+        }
+        if (e.k === 'cmp' && (e.op === 'is' || e.op === 'is not')) {
+          const nm = e.l.k === 'name' && e.r.k === 'none' ? e.l : e.r.k === 'name' && e.l.k === 'none' ? e.r : null;
+          if (nm && env.vars.has(nm.id)) {
+            ex(e, env);
+            const T = env.vars.get(nm.id).t;
+            const yes = narrow(env, nm.id, tyIsinst(T, 'None', true)), no = narrow(env, nm.id, tyIsinst(T, 'None', false));
+            return e.op === 'is' ? { t: yes, f: no } : { t: no, f: yes };
+          }
+        }
+        ex(e, env);
+        return { t: env, f: env };
+      }
+
+      function markDead(st) {
+        if (ctx.quiet) return;
+        dead.add(st.n);
+        (st.heads || []).forEach((n) => dead.add(n));
+        [st.body, st.orelse, ...(st.branches || []).map((b) => b.body)].forEach((b) => (b || []).forEach(markDead));
+      }
+      function run(stmts, env) {
+        const blocked = env.dead;
+        let noted = false;
+        for (const st of stmts) {
+          if (env.dead) {
+            markDead(st);
+            if (!noted) {
+              noted = true;
+              diag('dead', st.n, 0, 0, blocked ? 'この分岐に入る値が無いので、ここには届かない' : 'この前で処理が終わるので、ここには届かない');
+            }
+            continue;
+          }
+          env = exec(st, env);
+        }
+        return env;
+      }
+      function loop(st, env) {
+        ctx.line = st.n;
+        const elem = st.k === 'for' ? elemOf(ex(st.iter, env), st.iter) : null;
+        const save = ctx.loop;
+        const pass = (h) => {
+          ctx.loop = { conts: [], breaks: [] };
+          let start;
+          if (st.k === 'for') { start = envCopy(h); start.vars.set(st.target.id, { t: elem, maybe: false }); }
+          else { ctx.line = st.n; start = cond(st.test, h).t; }
+          return { o: run(st.body, start), lp: ctx.loop };
+        };
+        // 型が変わらなくなるまで中身を繰り返す（2 回目からは Literal を広げて、必ず止まるようにする）
+        let head = env;
+        ctx.quiet++;
+        for (let k = 0; k < 6; k++) {
+          const r = pass(head);
+          let nh = envJoin([env, r.o, ...r.lp.conts]);
+          if (k >= 1) {
+            for (const [id, v] of nh.vars) {
+              const old = head.vars.get(id);
+              if (!old || tyShow(old.t) !== tyShow(v.t)) nh.vars.set(id, { t: tyWiden(v.t), maybe: v.maybe });
+            }
+          }
+          if (envSame(nh, head)) break;
+          head = nh;
+        }
+        ctx.quiet--;
+        const r = pass(head);
+        if (st.k === 'for') hint(st.n, st.target.end, elem);
+        ctx.loop = save;
+        const back = envJoin([env, head, r.o, ...r.lp.conts]);
+        if (st.k === 'for') return envJoin([back, ...r.lp.breaks]);
+        ctx.quiet++;
+        ctx.line = st.n;
+        const out = cond(st.test, back).f;
+        ctx.quiet--;
+        return envJoin([out, ...r.lp.breaks]);
+      }
+      function exec(st, env) {
+        ctx.line = st.n;
+        switch (st.k) {
+          case 'def': {
+            if (ctx.fn) { err(st, 'この見本では関数の中に関数を書けない'); return env; }
+            const sig = ctx.funcs.get(st.name);
+            const fenv = envNew();
+            for (const p of sig.params) fenv.vars.set(p.name, { t: p.t, maybe: false });
+            const save = { fn: ctx.fn, decl: ctx.decl, loop: ctx.loop };
+            ctx.fn = sig;
+            ctx.decl = new Map(sig.params.filter((p) => p.ann).map((p) => [p.name, p.t]));
+            ctx.loop = null;
+            const out = run(st.body, fenv);
+            ctx.line = st.n;
+            if (!out.dead && sig.ret && !tyAssignable(T_NONE, sig.ret)) {
+              err(st, '最後まで進むと None を返すが、戻り値の型は ' + q(tyShow(sig.ret)) + ' と書いてある');
+            }
+            Object.assign(ctx, save);
+            return env;
+          }
+          case 'if': {
+            let cur = env;
+            const outs = [];
+            for (const b of st.branches) {
+              ctx.line = b.n;
+              if (cur.dead && b.n !== st.n && !ctx.quiet) dead.add(b.n);
+              const c = cond(b.test, cur);
+              outs.push(run(b.body, c.t));
+              cur = c.f;
+            }
+            if (st.orelse) {
+              if (cur.dead && !ctx.quiet) dead.add(st.elseN);
+              outs.push(run(st.orelse, cur));
+            } else outs.push(cur);
+            return envJoin(outs);
+          }
+          case 'for': case 'while': return loop(st, env);
+          case 'return': {
+            const T = st.e ? ex(st.e, env) : T_NONE;
+            if (!ctx.fn) err(st, '関数の外で return している');
+            else if (ctx.fn.ret && !tyAssignable(T, ctx.fn.ret)) {
+              err(st.e || st, q(tyShow(T)) + ' を返しているが、戻り値の型は ' + q(tyShow(ctx.fn.ret)) + ' と書いてある');
+            }
+            return envDead(env);
+          }
+          case 'raise': if (st.e) ex(st.e, env); return envDead(env);
+          case 'break': case 'continue': {
+            if (!ctx.loop) { err(st, 'ループの外で ' + st.k + ' している'); return env; }
+            ctx.loop[st.k === 'break' ? 'breaks' : 'conts'].push(envCopy(env));
+            return envDead(env);
+          }
+          case 'pass': return env;
+          case 'decl': ctx.decl.set(st.target.id, st.ann); return env;
+          case 'assign': {
+            const id = st.target.id;
+            let T = ex(st.e, env);
+            if (st.op) T = binop({ col: st.target.col, end: st.e.end }, st.op, lookup(st.target, env), T);
+            if (st.ann) ctx.decl.set(id, st.ann);
+            const D = ctx.decl.get(id);
+            if (D && !tyAssignable(T, D)) {
+              err(st.e, q(id) + ' の型は ' + q(tyShow(D)) + ' だが、' + q(tyShow(T)) + ' を入れている');
+              T = D;
+            } else if (D && T.some((a) => a.k === 'unk')) T = D;
+            const ne = envCopy(env);
+            ne.vars.set(id, { t: T, maybe: false });
+            if (!st.ann) hint(st.n, st.target.end, T);
+            return ne;
+          }
+          case 'expr': ex(st.e, env); return env;
+        }
+        return env;
+      }
+
+      // 先に関数の型（シグネチャ）を集める。呼ぶ側は本文を見ずに、書いてある型だけを使う
+      for (const st of P.body) {
+        if (st.k !== 'def') continue;
+        ctx.funcs.set(st.name, { name: st.name, ret: st.ret, params: st.params.map((p) => ({ name: p.name, t: p.ann || T_UNK, ann: !!p.ann, opt: p.opt })) });
+      }
+      const walk = (sts) => sts.forEach((s) => {
+        if (s.k === 'def') return;
+        if (s.k === 'assign' || s.k === 'decl' || s.k === 'for') ctx.modNames.add(s.target.id);
+        [s.body, s.orelse, ...(s.branches || []).map((b) => b.body)].forEach((b) => b && walk(b));
+      });
+      walk(P.body);
+      run(P.body, envNew());
+      diags.sort((a, b) => a.line - b.line || a.col - b.col);
+      hints.sort((a, b) => a.line - b.line || a.col - b.col);
+      return {
+        lines: P.raw, toks: P.toks, diags, hints, dead: [...dead].sort((a, b) => a - b),
+        errors: diags.filter((d) => d.sev === 'error').length, warns: diags.filter((d) => d.sev === 'warn').length,
+      };
+    }
+  },
+  js() {
+    const EXAMPLES = [
+      { name: '1. None かもしれない値', code: `def greet(name: str | None) -> str:
+    if name is None:
+        return "ようこそ"
+    reveal_type(name)
+    return "こんにちは、" + name.upper()
+
+
+def shout(name: str | None) -> str:
+    return name.upper() + "!"
+` },
+      { name: '2. 型を集合として扱う（& と ~）', code: `def describe(x: object) -> str:
+    if isinstance(x, int):
+        reveal_type(x)
+        return "整数"
+    reveal_type(x)
+    if isinstance(x, (str, list)):
+        reveal_type(x)
+        return "文字列か一覧"
+    reveal_type(x)
+    return "そのほか"
+` },
+      { name: '3. 真偽で絞る・Literal の計算', code: `def label(s: str) -> str:
+    if not s:
+        reveal_type(s)
+        return "（空）"
+    reveal_type(s)
+    total = 1 + 2 * 3
+    return s + total
+` },
+      { name: '4. つづりの間違いと、片方だけの代入', code: `def price(count: int, member: bool) -> int:
+    if member:
+        discount = 100
+    total = count * 500 - discount
+    return totl
+` },
+      { name: '5. 型を書かない所は Unknown', code: `def load(path):
+    return path.read_all()
+
+
+def size(text: str) -> int:
+    data = load(text)
+    n = len(text)
+    reveal_type(data)
+    return n + text
+` },
+      { name: '6. ループと、届かない分岐', code: `def total(items: list[int | None]) -> int:
+    s = 0
+    for x in items:
+        if x is not None:
+            s = s + x
+    reveal_type(s)
+    return s
+
+
+def kind(v: int | str) -> str:
+    if isinstance(v, int):
+        return "数"
+    elif isinstance(v, str):
+        return "文字"
+    else:
+        return v.upper()
+
+
+def first(words: list[str]) -> str:
+    for w in words:
+        if w:
+            return w
+` },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const srcEl = $('src'), outEl = $('out'), sumEl = $('sum'), exEl = $('ex');
+    EXAMPLES.forEach((x, i) => exEl.add(new Option(x.name, String(i))));
+    // 波線と色分けは CSS Custom Highlight API で付ける。使えないブラウザでは行ごとの印だけにする
+    const HL = typeof CSS !== 'undefined' && !!CSS.highlights && typeof Highlight === 'function';
+    const SEV = { error: 'エラー', warn: '注意', type: '型', dead: '届かない' };
+    const TOK = { kw: 'ty-kw', str: 'ty-str', num: 'ty-num', com: 'ty-com' };
+    const MARK = { error: 'ty-err', warn: 'ty-warn', type: 'ty-type' };
+
+    // 「`int` と `str`」のような文を、型の部分だけ code 要素にして並べる
+    function withCode(el, text) {
+      text.split('`').forEach((part, i) => {
+        if (!part) return;
+        if (i % 2) { const c = document.createElement('code'); c.textContent = part; el.append(c); } else el.append(part);
+      });
+    }
+    // 行の文字の位置 → テキストノードと、その中の位置
+    function spot(segs, c, isEnd) {
+      for (let i = segs.length - 1; i >= 0; i--) {
+        const s = segs[i];
+        if (i === 0 || c > s.c0 || (c === s.c0 && !isEnd)) return [s.node, Math.min(Math.max(0, c - s.c0), s.node.length)];
+      }
+      return null;
+    }
+    function render(res) {
+      outEl.replaceChildren();
+      const groups = {};
+      Object.values(TOK).concat(Object.values(MARK)).forEach((k) => { groups[k] = []; });
+      const deadSet = new Set(res.dead);
+      const byLine = new Map(), hintsBy = new Map();
+      res.diags.forEach((d) => { if (!byLine.has(d.line)) byLine.set(d.line, []); byLine.get(d.line).push(d); });
+      res.hints.forEach((h) => { if (!hintsBy.has(h.line)) hintsBy.set(h.line, []); hintsBy.get(h.line).push(h); });
+      // 最後の空行は描かない
+      let last = res.lines.length;
+      while (last > 1 && !res.lines[last - 1].trim()) last--;
+      const segsBy = [];
+      const frag = document.createDocumentFragment();
+      for (let n = 0; n < last; n++) {
+        const text = res.lines[n];
+        const row = document.createElement('div');
+        row.className = 'row';
+        if (deadSet.has(n)) row.dataset.dead = '';
+        const no = document.createElement('span');
+        no.className = 'no';
+        no.textContent = String(n + 1);
+        const code = document.createElement('span');
+        code.className = 'src';
+        const segs = [];
+        let pos = 0;
+        for (const h of (hintsBy.get(n) || []).sort((a, b) => a.col - b.col)) {
+          const t = document.createTextNode(text.slice(pos, h.col));
+          code.append(t);
+          segs.push({ c0: pos, node: t });
+          pos = h.col;
+          const s = document.createElement('span');
+          s.className = 'hint';
+          s.textContent = ': ' + h.text;
+          code.append(s);
+        }
+        const t = document.createTextNode(text.slice(pos));
+        code.append(t);
+        segs.push({ c0: pos, node: t });
+        segsBy[n] = segs;
+        row.append(no, code);
+        const ds = byLine.get(n) || [];
+        if (ds.some((d) => d.sev === 'error')) row.classList.add('has-err');
+        else if (ds.some((d) => d.sev === 'warn')) row.classList.add('has-warn');
+        frag.append(row);
+        for (const d of ds) {
+          const m = document.createElement('div');
+          m.className = 'msg ' + d.sev;
+          const pad = document.createElement('span');
+          pad.className = 'pad';
+          pad.textContent = /^\s*/.exec(text)[0];
+          const body = document.createElement('span');
+          const lab = document.createElement('b');
+          lab.textContent = SEV[d.sev];
+          body.append('↳ ', lab, ' ');
+          withCode(body, d.sev === 'type' ? '`' + d.msg + '`' : d.msg);
+          m.append(document.createElement('span'), pad, body);
+          frag.append(m);
+        }
+      }
+      outEl.append(frag);
+      if (!HL) return;
+      const add = (name, line, c0, c1) => {
+        const segs = segsBy[line];
+        if (!segs || c1 <= c0) return;
+        const a = spot(segs, c0, false), b = spot(segs, c1, true);
+        if (!a || !b) return;
+        const r = new Range();
+        try { r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]); groups[name].push(r); } catch (e) { /* 範囲が作れない時は印を付けない */ }
+      };
+      for (const t of res.toks) if (TOK[t.k]) add(TOK[t.k], t.line, t.col, t.end);
+      for (const d of res.diags) if (MARK[d.sev]) add(MARK[d.sev], d.line, d.col, d.end);
+      CSS.highlights.clear();
+      for (const [name, ranges] of Object.entries(groups)) {
+        const h = new Highlight(...ranges);
+        h.priority = name in { 'ty-err': 1, 'ty-warn': 1, 'ty-type': 1 } ? 1 : 0;
+        CSS.highlights.set(name, h);
+      }
+    }
+
+    function check() {
+      const t0 = performance.now();
+      let res;
+      try { res = tyCheck(srcEl.value); } catch (err) { sumEl.textContent = '検査の途中で失敗した: ' + err.message; return; }
+      const ms = performance.now() - t0;
+      render(res);
+      const types = res.diags.filter((d) => d.sev === 'type').length;
+      const head = res.errors || res.warns ? 'エラー ' + res.errors + '・注意 ' + res.warns : '問題なし';
+      sumEl.textContent = head + (types ? '・型の表示 ' + types : '') + '（' + res.lines.length + ' 行を ' + ms.toFixed(1) + ' ms で検査）';
+    }
+    let timer = 0;
+    srcEl.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(check, 120); });
+    function load(i) {
+      exEl.value = String(i);
+      srcEl.value = EXAMPLES[i].code;
+      check();
+    }
+    exEl.addEventListener('change', () => load(Number(exEl.value)));
+    // Tab で 4 つの空白を入れる。Esc を押した直後の Tab だけは、次の欄へ移る
+    let tabOut = false;
+    srcEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { tabOut = true; return; }
+      const out = tabOut;
+      tabOut = false;
+      if (ev.key !== 'Tab' || ev.shiftKey || out || ev.isComposing) return;
+      ev.preventDefault();
+      srcEl.setRangeText('    ', srcEl.selectionStart, srcEl.selectionEnd, 'end');
+      srcEl.dispatchEvent(new Event('input'));
+    });
+
+    if (window.THUMB) {
+      // 一覧の小窓では、結果だけを大きく見せて例を順に切り替える
+      document.body.classList.add('thumb');
+      let i = 1;
+      load(i);
+      setInterval(() => { i = (i + 1) % EXAMPLES.length; load(i); }, 3200);
+    } else {
+      load(0);
+    }
+  },
+});

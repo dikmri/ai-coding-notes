@@ -4845,3 +4845,179 @@ test('みんなで学習: 書かせた文は ^ を含まず、。で終わるか
   for (const x of p) sum += x;
   assert.ok(Math.abs(sum - 1) < 1e-12);
 });
+
+// ---- 型を値の集合として扱う小さな型検査器（ty 1.0） ----
+const SETTY = 'tr-20261202-set-types';
+const SETTY_NAMES = ['tyCheck', 'tyShow', 'tyIsinst', 'tyTruthy', 'tyNorm', 'tyI', 'tyLit', 'tyAssignable'];
+// 結果から「行番号:種類:文」の並びを作る（比べやすいように、この世界の配列にする）
+const tyLines = (r, sev) => Array.from(r.diags).filter((d) => !sev || d.sev === sev).map((d) => (d.line + 1) + ':' + d.msg);
+
+test('型の集合: isinstance の真は共通部分、偽は差（否定の型）になる', () => {
+  const { tyShow, tyIsinst, tyI, tyNorm } = trendCore(SETTY, SETTY_NAMES);
+  const obj = [tyI('object')];
+  assert.equal(tyShow(tyIsinst(obj, 'int', true)), 'int');
+  assert.equal(tyShow(tyIsinst(obj, 'int', false)), 'object & ~int');
+  assert.equal(tyShow(tyIsinst(tyIsinst(obj, 'int', false), 'str', false)), 'object & ~int & ~str');
+  // 除いた後に、除いたクラスで絞ると何も残らない（Never）
+  assert.equal(tyShow(tyIsinst(tyIsinst(obj, 'int', false), 'int', true)), 'Never');
+  // bool は int の子なので、int を bool で絞ると bool、除くと int & ~bool
+  assert.equal(tyShow(tyIsinst([tyI('int')], 'bool', true)), 'bool');
+  assert.equal(tyShow(tyIsinst([tyI('int')], 'bool', false)), 'int & ~bool');
+  // 和集合は要素ごとに分ける
+  const u = tyNorm([tyI('int'), tyI('str'), tyI('None')]);
+  assert.equal(tyShow(tyIsinst(u, 'None', true)), 'None');
+  assert.equal(tyShow(tyIsinst(u, 'None', false)), 'int | str');
+});
+
+test('型の集合: 真偽の絞り込みと、和集合を整える規則', () => {
+  const { tyShow, tyTruthy, tyNorm, tyI, tyLit, tyAssignable } = trendCore(SETTY, SETTY_NAMES);
+  const s = [tyI('str')];
+  assert.equal(tyShow(tyTruthy(s, true)), 'str & ~Literal[""]');
+  assert.equal(tyShow(tyTruthy(s, false)), 'Literal[""]');
+  const n = tyNorm([tyI('int'), tyI('None')]);
+  assert.equal(tyShow(tyTruthy(n, false)), 'Literal[0, False] | None');
+  // 除いた部分と、その部分を足し直すと元に戻る
+  assert.equal(tyShow(tyNorm(tyTruthy(s, true).concat(tyTruthy(s, false)))), 'str');
+  assert.equal(tyShow(tyNorm([tyLit('bool', true), tyLit('bool', false)])), 'bool');
+  assert.equal(tyShow(tyNorm([tyLit('int', 1), tyI('int')])), 'int');
+  assert.equal(tyShow(tyNorm([tyLit('int', 1), tyLit('int', 2), tyI('None')])), 'Literal[1, 2] | None');
+  // 代入できるか: Literal は元のクラスへ入る。None は str へ入らない。Unknown はどちらにも通る
+  assert.ok(tyAssignable([tyLit('int', 3)], [tyI('int')]));
+  assert.ok(tyAssignable([tyLit('bool', true)], [tyI('int')]));
+  assert.ok(!tyAssignable(tyNorm([tyI('str'), tyI('None')]), [tyI('str')]));
+  assert.ok(tyAssignable([{ k: 'unk' }], [tyI('str')]));
+  assert.ok(!tyAssignable([tyI('list', [tyI('int')])], [tyI('list', [tyI('str')])]));
+});
+
+test('型検査器: reveal_type が、絞り込んだ型を返す', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const r = tyCheck([
+    'def describe(x: object) -> str:',
+    '    if isinstance(x, int):',
+    '        reveal_type(x)',
+    '        return "整数"',
+    '    reveal_type(x)',
+    '    if isinstance(x, (str, list)):',
+    '        reveal_type(x)',
+    '        return "文字列か一覧"',
+    '    reveal_type(x)',
+    '    return "そのほか"',
+  ].join('\n'));
+  assert.deepEqual(tyLines(r, 'type'), ['3:int', '5:object & ~int', '7:str | list[Unknown]', '9:object & ~int & ~str & ~list[Unknown]']);
+  assert.equal(r.errors, 0);
+  assert.equal(r.warns, 0);
+});
+
+test('型検査器: None の見落とし・合わない演算・Literal の計算', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const r = tyCheck([
+    'def greet(name: str | None) -> str:',
+    '    if name is None:',
+    '        return "ようこそ"',
+    '    return "こんにちは、" + name.upper()',
+    'def shout(name: str | None) -> str:',
+    '    return name.upper()',
+    'def label(s: str) -> str:',
+    '    total = 1 + 2 * 3',
+    '    return s + total',
+  ].join('\n'));
+  assert.deepEqual(tyLines(r, 'error'), [
+    '6:`str | None` のうち `None` には `upper` が無い（先に `None` を除く確かめが要る）',
+    '9:`+` を `str` と `Literal[7]` の組で使えない',
+  ]);
+  assert.deepEqual(Array.from(r.hints, (h) => (h.line + 1) + ':' + h.text), ['8:Literal[7]']);
+  // 波線の範囲は upper の名前の所
+  const d = Array.from(r.diags).find((x) => x.line === 5);
+  assert.deepEqual([d.col, d.end], [16, 21]);
+});
+
+test('型検査器: つづりの間違いに近い名前を示し、片方の分岐だけの代入に注意を出す', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const r = tyCheck([
+    'def price(count: int, member: bool) -> int:',
+    '    if member:',
+    '        discount = 100',
+    '    total = count * 500 - discount',
+    '    return totl',
+  ].join('\n'));
+  assert.deepEqual(tyLines(r), [
+    '4:`discount` は、まだ作られていないことがある（代入しない道を通った場合）',
+    '5:`totl` という名前が見つからない。`total` のつもり？',
+  ]);
+  assert.deepEqual(Array.from(r.hints, (h) => h.text), ['Literal[100]', 'int']);
+});
+
+test('型検査器: 型を書かない値は Unknown で、誤りを報告しない', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const r = tyCheck([
+    'def load(path):',
+    '    return path.read_all() + 1',
+    'def size(text: str) -> int:',
+    '    data = load(text)',
+    '    return len(data) + data.whatever',
+  ].join('\n'));
+  assert.equal(r.errors, 0);
+  assert.deepEqual(Array.from(r.hints, (h) => h.text), ['Unknown']);
+});
+
+test('型検査器: ループは型が変わらなくなるまで回し、届かない分岐と None を返す道を見つける', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const r = tyCheck([
+    'def total(items: list[int | None]) -> int:',
+    '    s = 0',
+    '    for x in items:',
+    '        if x is not None:',
+    '            s = s + x',
+    '    reveal_type(s)',
+    '    return s',
+    'def kind(v: int | str) -> str:',
+    '    if isinstance(v, int):',
+    '        return "数"',
+    '    elif isinstance(v, str):',
+    '        return "文字"',
+    '    else:',
+    '        return v.upper()',
+    'def first(words: list[str]) -> str:',
+    '    for w in words:',
+    '        if w:',
+    '            return w',
+    'n = 0',
+    'while n < 10:',
+    '    n += 1',
+    'reveal_type(n)',
+  ].join('\n'));
+  assert.deepEqual(tyLines(r, 'type'), ['6:int', '22:int']);
+  assert.deepEqual(Array.from(r.dead), [12, 13]);
+  assert.deepEqual(tyLines(r, 'error'), ['15:最後まで進むと None を返すが、戻り値の型は `str` と書いてある']);
+  assert.deepEqual(Array.from(r.hints, (h) => (h.line + 1) + ':' + h.text), ['2:Literal[0]', '3:int | None', '5:int', '16:str', '19:Literal[0]', '21:int']);
+});
+
+test('型検査器: 書きかけや壊れた入力でも例外を出さず、文法の誤りとして返す', () => {
+  const { tyCheck } = trendCore(SETTY, SETTY_NAMES);
+  const src = [
+    'def f(a: int | None, b=1) -> list[str]:',
+    '    if a is not None and a > 0:',
+    '        return [str(a)] * b',
+    '    elif not a:',
+    '        x = "a" + f"b"',
+    '    for i in range(3):',
+    '        continue',
+    '    return []',
+    'print(f(1)[0].upper(), 1 < None)',
+  ].join('\n');
+  for (let i = 0; i <= src.length; i += 2) {
+    const cut = src.slice(0, i), drop = src.slice(0, i) + src.slice(i + 1);
+    for (const s of [cut, drop]) {
+      const r = tyCheck(s);
+      assert.ok(Array.isArray(Array.from(r.diags)), JSON.stringify(s));
+    }
+  }
+  // 失敗した行の字下げした続きは読み飛ばす（2 行目）。理由の無い字下げは誤り（4 行目）
+  const r = tyCheck('x = = 1\n    y = 2\nz = 3\n  w = 4\nclass A:\n    pass\n"abc\n');
+  assert.deepEqual(tyLines(r, 'error'), [
+    '1:"=" はここに書けない',
+    '4:字下げが前の行と合わない',
+    '5:この見本では「class」を読まない',
+    '7:文字列が閉じていない',
+  ]);
+});
