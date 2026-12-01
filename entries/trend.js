@@ -32338,3 +32338,791 @@ dekiru.add({
     if (THUMB) startSolve();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261201-lattice-lll', c: 'trend', lv: 3, date: '2026-12-01',
+  t: '格子暗号（LWE）を公開鍵だけから LLL で破り、次元を上げると破れなくなるのを確かめる（Anthropic の格子の論文）',
+  y: 'こうしあんごう える だぶりゅー いー を こうかいかぎ だけから える える える で やぶり じげんを あげると やぶれなくなるのを たしかめる あんそろぴっくの こうしの ろんぶん',
+  tags: ['Anthropic の格子の論文', 'LWE', 'LLL', '格子の簡約', 'ML-KEM', '耐量子暗号', 'Canvas', 'scheduler.yield'],
+  d: 'Anthropic が 2026-11-30 に、格子（こうし）を使う暗号についての論文 4 本を、Lean 4 で形式化した証明と一緒に GitHub の anthropics/formal-math に公開した。'
+    + '1 本目の「Galactic quasi-polynomial quantum algorithms for integral and module lattices」は、量子コンピューターで Module-LWE などを準多項式時間で解くアルゴリズムを示した。Module-LWE は、NIST が標準にした耐量子暗号 ML-KEM と ML-DSA の安全性の元になっている問題。'
+    + '2026-11-30 の Hacker News では、論文の題名が先に X に出た話題（取得時 530 点・715 件のコメント）と、暗号の研究者の集まり CIRG の見解（352 点）と、論文の PDF（186 点）が同時に上位に入った。'
+    + 'CIRG と Cloudflare の記事によると、この攻撃を ML-KEM と ML-DSA の今の設定に当てると、一番小さい設定でも量子の操作が 2 の 1000 乗回ではとても足りず、今までの古典的な攻撃よりずっと遅い。'
+    + '速くなるのは、多項式の次数を大きくしていったときの計算量の伸び方で、ML-KEM と ML-DSA は次数を 256 に決めたまま部品の数を増やして強くしている。今の暗号がすぐ破られるわけではない。\n\n'
+    + 'この見本は、格子暗号が何の難しさに頼っているかを、ブラウザの中で小さく作って確かめる。'
+    + '上の図は 2 次元の格子。同じ点の並びを、長くて向きのそろった「悪い基底」と、短くて直角に近い「良い基底」の 2 通りで表せる。'
+    + '格子の点に小さなずれを足した印から元の点を当てるとき、良い基底で座標を四捨五入すれば当たるが、悪い基底で四捨五入すると別の点を答えることがある。'
+    + 'ずれの小さい点 400 個で試すと、良い基底では毎回すべて当たり、悪い基底では 3〜7 割ほどしか当たらなかった（格子を 40 通り作って測った）。'
+    + '2 次元なら、ガウスの方法（長い方から短い方の整数倍を引き、短い方と入れ替える）で悪い基底をすぐ良い基底に直せる。\n\n'
+    + '下は LWE 暗号（Regev の方式）。秘密 s（長さ n、0〜96 の数）を決め、でたらめな行列 A（2n 行 n 列）と、b = A·s + e（97 で割った余り）を公開する。e は -1・0・1 の小さな誤差。'
+    + '1 ビットを送るときは、A の行をでたらめに選んで足した u と、同じ行の b を足した v を送る。1 のときは v に 48 を足す。秘密 s を知っていれば v − u·s に誤差の和だけが残るので、0 と 48 のどちらに近いかで戻せる。'
+    + '「LLL で破る」は、秘密を使わず、公開鍵 (A, b) だけから「誤差 e を短いベクトルとして含む 2n + 1 次元の格子」を作り（Kannan の埋め込み）、LLL の簡約で短いベクトルを探す。e が見つかれば s を連立方程式で解き、暗号文を読める。'
+    + 'node で種を 8 通りずつ試すと、n = 36 で 8 回中 7 回、40 で 6 回、44 で 1 回破れ、48 では 1 回も破れなかった（LLL の δ = 0.99）。次元が上がると LLL が見つける一番短いベクトルが e よりずっと長くなり、e までたどり着かない。'
+    + '「n を上げながら試す」は、n = 4 から 4 ずつ上げ、2 回続けて破れなくなったら止める。\n\n'
+    + '再現できていない所: Anthropic の論文は量子コンピューターのアルゴリズムで、この見本の LLL は古典的な（量子を使わない）攻撃。'
+    + '論文が使う「2 のべき乗の円分体の整数環の上の加群」という代数の構造も使っていない。LLL より強い BKZ も入れていない。'
+    + '本物の ML-KEM-512 は次数 256 の多項式 2 つ（合わせて 512 次元）で q = 3329 なので、この見本（最大 129 次元、q = 97）よりずっと大きい。'
+    + 'この見本の暗号は仕組みを見るためのもので、実際の通信には使えない。',
+  p: 'LWE の暗号文から秘密を探すのは、「格子の点に小さなずれを足した点から、元の点を当てる」問題になる。短い基底があれば四捨五入するだけで当たるので、攻撃は悪い基底を短い基底に作り直す計算（格子の簡約）になる。'
+    + 'LLL は、ベクトルから前のベクトルの整数倍を引いて縮める操作と、ロヴァースの条件（後ろのベクトルの直交成分が前より短すぎないか）が破れたときの入れ替えを繰り返す。'
+    + 'ベクトルは整数の引き算と入れ替えでしか変えないので、格子そのものは変わらない。直交化（グラム・シュミット）だけを小数で計算し、見つけた e と s は整数の式で確かめる。'
+    + '重い計算は 40 ms ごとに scheduler.yield()（無いブラウザでは setTimeout）で区切り、計算中も図とボタンが止まらないようにした。',
+  refs: [
+    { title: 'anthropics/formal-math: Four papers on lattices（Lean 4 による形式化と論文 4 本）', url: 'https://github.com/anthropics/formal-math/tree/main/lattices' },
+    { title: 'Initial Assessment of Anthropic’s Findings on Lattice Cryptography（CIRG、2026-11-30）', url: 'https://cirg.org/statements/1/' },
+    { title: 'Post-quantum cryptography is still safe（Cloudflare Blog、2026-12-01）', url: 'https://blog.cloudflare.com/pq-is-still-safe/' },
+    { title: 'Hacker News: Cryptanalytic result from Anthropic: paper title leaked', url: 'https://news.ycombinator.com/item?id=50701252' },
+    { title: 'Hacker News: Initial Assessment of Anthropic’s Findings on Lattice Cryptography', url: 'https://news.ycombinator.com/item?id=50707834' },
+    { title: '論文の題名を伝えた X の投稿（@justalexoki、2026-11-30）', url: 'https://x.com/justalexoki/status/2127397764250456277' },
+  ],
+  core() {
+    // 決まった種から同じ並びを出す乱数（mulberry32）
+    function latRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // 0 以上 q 未満に直す
+    function latMod(x, q) {
+      const r = x % q;
+      return r < 0 ? r + q : r;
+    }
+    // 小さな誤差。中心二項分布（η = 1）で -1・0・1 を 1/4・1/2・1/4 の割合で出す
+    function latNoise(rnd) {
+      return (rnd() < 0.5 ? 1 : 0) - (rnd() < 0.5 ? 1 : 0);
+    }
+    // a の q を法とした逆数（q は素数）。無ければ 0
+    function latInv(a, q) {
+      let r0 = q, r1 = latMod(a, q), t0 = 0, t1 = 1;
+      while (r1 !== 0) {
+        const k = Math.floor(r0 / r1);
+        [r0, r1] = [r1, r0 - k * r1];
+        [t0, t1] = [t1, t0 - k * t1];
+      }
+      return r0 === 1 ? latMod(t0, q) : 0;
+    }
+    // n×n の行列の q を法とした逆行列（掃き出し法）。逆が無ければ null
+    function latInvMat(M, q) {
+      const n = M.length;
+      const a = M.map((row, i) => {
+        const r = new Array(2 * n).fill(0);
+        for (let j = 0; j < n; j++) r[j] = latMod(row[j], q);
+        r[n + i] = 1;
+        return r;
+      });
+      for (let c = 0; c < n; c++) {
+        let p = c;
+        while (p < n && a[p][c] === 0) p++;
+        if (p === n) return null;
+        [a[c], a[p]] = [a[p], a[c]];
+        const iv = latInv(a[c][c], q);
+        for (let j = 0; j < 2 * n; j++) a[c][j] = (a[c][j] * iv) % q;
+        for (let i = 0; i < n; i++) {
+          if (i === c || a[i][c] === 0) continue;
+          const f = a[i][c];
+          for (let j = 0; j < 2 * n; j++) a[i][j] = latMod(a[i][j] - f * a[c][j], q);
+        }
+      }
+      return a.map((r) => r.slice(n));
+    }
+    // LWE の鍵。秘密 s（長さ n）、公開の行列 A（m 行 n 列）と b = A·s + e (mod q)
+    // 攻撃で使うので、A の上の n 行が逆行列を持つまで作り直す
+    function latKeygen(n, m, q, seed) {
+      const rnd = latRng(seed);
+      for (let tries = 0; tries < 50; tries++) {
+        const A = [];
+        for (let i = 0; i < m; i++) {
+          const row = [];
+          for (let j = 0; j < n; j++) row.push(Math.floor(rnd() * q));
+          A.push(row);
+        }
+        if (!latInvMat(A.slice(0, n), q)) continue;
+        const s = [];
+        for (let j = 0; j < n; j++) s.push(Math.floor(rnd() * q));
+        const e = [], b = [];
+        for (let i = 0; i < m; i++) {
+          const ei = latNoise(rnd);
+          let acc = ei;
+          for (let j = 0; j < n; j++) acc += A[i][j] * s[j];
+          e.push(ei);
+          b.push(latMod(acc, q));
+        }
+        return { n, m, q, A, s, e, b };
+      }
+      throw new Error('鍵を作れません');
+    }
+    // 1 ビットを暗号にする（Regev の方式）。A の行を乱数で選んで足し、1 なら q/2 を足す
+    function latEncBit(key, bit, rnd) {
+      const { n, m, q, A, b } = key;
+      const u = new Array(n).fill(0);
+      let v = bit ? Math.floor(q / 2) : 0;
+      for (let i = 0; i < m; i++) {
+        if (rnd() < 0.5) continue;
+        for (let j = 0; j < n; j++) u[j] += A[i][j];
+        v += b[i];
+      }
+      return { u: u.map((x) => latMod(x, q)), v: latMod(v, q) };
+    }
+    // 秘密 s で 1 ビットを戻す。v − u·s が 0 と q/2 のどちらに近いかで決める
+    function latDecBit(s, ct, q) {
+      let x = ct.v;
+      for (let j = 0; j < s.length; j++) x -= ct.u[j] * s[j];
+      x = latMod(x, q);
+      return x > q / 4 && x < (3 * q) / 4 ? 1 : 0;
+    }
+    // 文字と UTF-8 のバイトの変換（TextEncoder を使わずに書く）
+    function latBytes(str) {
+      const out = [];
+      const enc = encodeURIComponent(str);
+      for (let i = 0; i < enc.length; i++) {
+        if (enc[i] === '%') { out.push(parseInt(enc.slice(i + 1, i + 3), 16)); i += 2; }
+        else out.push(enc.charCodeAt(i));
+      }
+      return out;
+    }
+    function latText(bytes) {
+      let s = '';
+      for (const x of bytes) s += '%' + (x & 255).toString(16).padStart(2, '0');
+      try { return decodeURIComponent(s); } catch (err) { return null; }
+    }
+    function latBits(bytes) {
+      const out = [];
+      for (const x of bytes) for (let k = 7; k >= 0; k--) out.push((x >> k) & 1);
+      return out;
+    }
+    function latUnbits(bits) {
+      const out = [];
+      for (let i = 0; i + 8 <= bits.length; i += 8) {
+        let x = 0;
+        for (let k = 0; k < 8; k++) x = (x << 1) | bits[i + k];
+        out.push(x);
+      }
+      return out;
+    }
+    // 攻撃に使う格子の基底（行が基底のベクトル、次元 m + 1）
+    // A·s (mod q) の点の集まりの基底に、b と M を並べた行を足す（Kannan の埋め込み）
+    // 中に (e, M) という短いベクトルがあり、LLL がそれを見つければ秘密が分かる
+    function latEmbed(key, M) {
+      const { n, m, q, A, b } = key;
+      const inv = latInvMat(A.slice(0, n), q);
+      const d = m + 1, rows = [];
+      // C = A の下の行 × (上の n 行の逆行列)
+      for (let i = 0; i < n; i++) {
+        const r = new Array(d).fill(0);
+        r[i] = 1;
+        for (let k = n; k < m; k++) {
+          let acc = 0;
+          for (let j = 0; j < n; j++) acc += A[k][j] * inv[j][i];
+          r[k] = latMod(acc, q);
+        }
+        rows.push(r);
+      }
+      for (let k = n; k < m; k++) {
+        const r = new Array(d).fill(0);
+        r[k] = q;
+        rows.push(r);
+      }
+      rows.push(b.concat([M]));
+      return rows;
+    }
+    // LLL の簡約を少しずつ進める道具。step(回数) を呼ぶたびに続きを計算する
+    // 整数のベクトルは Float64Array に持つ（値は 2^53 より十分小さい）
+    function latLLL(rows, delta) {
+      const d = rows.length, w = rows[0].length;
+      const b = rows.map((r) => Float64Array.from(r));
+      const bs = rows.map(() => new Float64Array(w));
+      const mu = rows.map(() => new Float64Array(d));
+      const Bn = new Float64Array(d);
+      const st = { b, d, k: 1, swaps: 0, loops: 0, done: d < 2, step };
+      // b_k の直交化（グラム・シュミット）をやり直す
+      function gs(k) {
+        const bk = b[k], sk = bs[k];
+        sk.set(bk);
+        for (let j = 0; j < k; j++) {
+          const sj = bs[j];
+          let dot = 0;
+          for (let i = 0; i < w; i++) dot += bk[i] * sj[i];
+          const m = Bn[j] > 0 ? dot / Bn[j] : 0;
+          mu[k][j] = m;
+          for (let i = 0; i < w; i++) sk[i] -= m * sj[i];
+        }
+        let s = 0;
+        for (let i = 0; i < w; i++) s += sk[i] * sk[i];
+        Bn[k] = s;
+      }
+      gs(0);
+      function step(count) {
+        for (let c = 0; c < count && !st.done; c++) {
+          const k = st.k;
+          st.loops++;
+          // 長さを縮める（b_k から前のベクトルの整数倍を引く）。誤差に備えて、変わらなくなるまで繰り返す
+          for (let rep = 0; rep < 8; rep++) {
+            gs(k);
+            let changed = false;
+            for (let j = k - 1; j >= 0; j--) {
+              const r = Math.round(mu[k][j]);
+              if (r === 0) continue;
+              changed = true;
+              const bk = b[k], bj = b[j];
+              for (let i = 0; i < w; i++) bk[i] -= r * bj[i];
+              for (let l = 0; l < j; l++) mu[k][l] -= r * mu[j][l];
+              mu[k][j] -= r;
+            }
+            if (!changed) break;
+          }
+          // ロヴァースの条件を満たせば先へ、満たさなければ入れ替えて 1 つ戻る
+          if (Bn[k] >= (delta - mu[k][k - 1] * mu[k][k - 1]) * Bn[k - 1]) {
+            st.k = k + 1;
+            if (st.k >= d) st.done = true;
+          } else {
+            [b[k], b[k - 1]] = [b[k - 1], b[k]];
+            st.swaps++;
+            gs(k - 1);
+            st.k = Math.max(1, k - 1);
+            if (st.k === 1) gs(0);
+          }
+        }
+        return st.done;
+      }
+      return st;
+    }
+    // 簡約した基底から、最後の成分が ±M の短いベクトルを探し、e と s を取り出して確かめる
+    function latRecover(key, rows, M) {
+      const { n, m, q, A, b } = key;
+      const inv = latInvMat(A.slice(0, n), q);
+      let best = null;
+      for (const r of rows) {
+        const last = r[m];
+        if (Math.abs(last) !== M) continue;
+        const sg = last > 0 ? 1 : -1;
+        const e = [];
+        for (let i = 0; i < m; i++) e.push(sg * r[i]);
+        // A の上の n 行で s を解く
+        const t = [];
+        for (let i = 0; i < n; i++) t.push(latMod(b[i] - e[i], q));
+        const s = [];
+        for (let j = 0; j < n; j++) {
+          let acc = 0;
+          for (let i = 0; i < n; i++) acc += inv[j][i] * t[i];
+          s.push(latMod(acc, q));
+        }
+        // 残りの行でも b − e = A·s になっているか
+        let ok = true;
+        for (let i = n; i < m && ok; i++) {
+          let acc = 0;
+          for (let j = 0; j < n; j++) acc += A[i][j] * s[j];
+          if (latMod(acc - b[i] + e[i], q) !== 0) ok = false;
+        }
+        if (!ok) continue;
+        let len = 0;
+        for (const x of e) len += x * x;
+        if (!best || len < best.len) best = { s, e, len };
+      }
+      return best;
+    }
+    // ベクトルの長さ
+    function latNorm(r) {
+      let s = 0;
+      for (const x of r) s += x * x;
+      return Math.sqrt(s);
+    }
+    // 2 次元の基底をガウス（ラグランジュ）の方法で短くする。途中の基底を全部返す
+    function latGauss2(u0, v0) {
+      let u = u0.slice(), v = v0.slice();
+      const n2 = (p) => p[0] * p[0] + p[1] * p[1];
+      const steps = [{ u: u.slice(), v: v.slice(), kind: 'start', r: 0 }];
+      if (n2(u) > n2(v)) { [u, v] = [v, u]; steps.push({ u: u.slice(), v: v.slice(), kind: 'swap', r: 0 }); }
+      for (let guard = 0; guard < 100; guard++) {
+        const r = Math.round((u[0] * v[0] + u[1] * v[1]) / n2(u));
+        if (r !== 0) {
+          v = [v[0] - r * u[0], v[1] - r * u[1]];
+          steps.push({ u: u.slice(), v: v.slice(), kind: 'sub', r });
+        }
+        if (n2(v) >= n2(u)) break;
+        [u, v] = [v, u];
+        steps.push({ u: u.slice(), v: v.slice(), kind: 'swap', r: 0 });
+      }
+      steps.push({ u: u.slice(), v: v.slice(), kind: 'end', r: 0 });
+      return steps;
+    }
+    // 基底 (u, v) で点 t の座標を求めて四捨五入し、格子の点に戻す（Babai の丸め）
+    function latRound2(u, v, t) {
+      const det = u[0] * v[1] - u[1] * v[0];
+      const a = (t[0] * v[1] - t[1] * v[0]) / det;
+      const c = (u[0] * t[1] - u[1] * t[0]) / det;
+      const ra = Math.round(a), rc = Math.round(c);
+      return [ra * u[0] + rc * v[0], ra * u[1] + rc * v[1]];
+    }
+    // 本当に一番近い格子の点（短い基底で丸めた点の周りを調べる）
+    function latNearest2(u, v, t) {
+      const det = u[0] * v[1] - u[1] * v[0];
+      const a = Math.round((t[0] * v[1] - t[1] * v[0]) / det);
+      const c = Math.round((u[0] * t[1] - u[1] * t[0]) / det);
+      let best = null, bd = Infinity;
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+        const p = [(a + i) * u[0] + (c + j) * v[0], (a + i) * u[1] + (c + j) * v[1]];
+        const dd = (p[0] - t[0]) ** 2 + (p[1] - t[1]) ** 2;
+        if (dd < bd) { bd = dd; best = p; }
+      }
+      return best;
+    }
+  },
+  html: `<div class="wrap">
+  <p class="lead">格子暗号は「格子の点に小さなずれを足した点から、元の点を当てる」難しさに頼っている。2 次元の図で基底の良し悪しを見てから、小さな LWE 暗号を公開鍵だけから破る。</p>
+  <section class="plane">
+    <div class="cvbox"><canvas id="cv" role="img" aria-label="2 次元の格子の点と、今の基底の 2 本の矢印"></canvas></div>
+    <div class="side">
+      <h3 class="h">2 次元の格子</h3>
+      <div class="bar">
+        <button type="button" id="reduce">基底を短くする</button>
+        <button type="button" id="other">別の格子</button>
+        <label class="chk"><input type="checkbox" id="auto" checked> 印を動かす</label>
+      </div>
+      <p id="step" class="state" aria-live="polite"></p>
+      <p id="hit" class="note"></p>
+      <ul class="legend">
+        <li><i class="k-b"></i>今の基底（2 本の矢印と平行四辺形）</li>
+        <li><i class="k-t"></i>印（図を押すと置ける）</li>
+        <li><i class="k-n"></i>一番近い格子の点（正解）</li>
+        <li><i class="k-r"></i>今の基底で座標を四捨五入した答え</li>
+      </ul>
+    </div>
+  </section>
+  <section class="lwe">
+    <h3 class="h">LWE 暗号を公開鍵だけから破る（q = 97、式の数 m = 2n）</h3>
+    <div class="bar">
+      <label class="lab">秘密の長さ n <input type="range" id="n" min="4" max="64" step="4" value="24"></label>
+      <output id="nOut" for="n" class="pt"></output>
+      <label class="lab">送る文 <input type="text" id="msg" value="格子" maxlength="6" size="7"></label>
+    </div>
+    <div class="bar">
+      <button type="button" id="make">鍵を作って暗号にする</button>
+      <button type="button" id="attack">LLL で破る</button>
+      <button type="button" id="sweep">n を上げながら試す</button>
+    </div>
+    <dl class="kv">
+      <dt>公開鍵</dt><dd id="pub"></dd>
+      <dt>暗号文</dt><dd id="ct"></dd>
+      <dt>秘密 s で戻す</dt><dd id="dec"></dd>
+    </dl>
+    <div class="meter" aria-hidden="true"><i id="bar"></i></div>
+    <p id="st" class="state" aria-live="polite"></p>
+    <div class="tbox">
+      <table class="log">
+        <thead><tr><th>n</th><th>格子の次元</th><th>入れ替え</th><th>時間</th><th>結果</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+</div>`,
+  css: `
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0b0f15; color: #d6dee8; font: 14px/1.6 system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    .wrap { padding: 12px 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .lead { margin: 0; }
+    .h { margin: 0; font-size: 14px; font-weight: 600; color: #e8eef5; }
+    .plane { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 12px; align-items: start; }
+    .cvbox { position: relative; min-inline-size: 0; }
+    canvas { display: block; inline-size: 100%; aspect-ratio: 4 / 3; background: #0f1620; border-radius: 6px; touch-action: none; cursor: crosshair; }
+    .side { display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .lab, .chk { display: inline-flex; gap: 6px; align-items: center; min-inline-size: 0; max-inline-size: 100%; }
+    button, input[type="text"] { font: inherit; padding: 5px 12px; border: 1px solid #4b5b70; border-radius: 4px; background: #1a2330; color: inherit; }
+    input[type="text"] { padding: 4px 8px; inline-size: 7em; }
+    input[type="range"] { inline-size: min(12rem, 40vw); }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { background: #243041; }
+    button:disabled, input:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+    .state { margin: 0; min-block-size: 3.2em; }
+    .note { margin: 0; font-size: 12.5px; color: #9fb0c2; }
+    .note:empty { display: none; }
+    .pt { font-variant-numeric: tabular-nums; color: #9fb0c2; font-size: 12.5px; }
+    .legend { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; color: #9fb0c2; }
+    .legend li { display: flex; gap: 6px; align-items: center; }
+    .legend i { inline-size: 14px; block-size: 4px; border-radius: 2px; flex: none; }
+    .k-b { background: #7cc4ff; }
+    .k-t { background: #ffd479; }
+    .k-n { background: #6fe3a0; }
+    .k-r { background: #ff6b5a; }
+    .lwe { display: grid; gap: 8px; min-inline-size: 0; border-block-start: 1px solid #263140; padding-block-start: 12px; }
+    .kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 12.5px; }
+    .kv dt { color: #9fb0c2; }
+    .kv dd { margin: 0; font: 12px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; min-inline-size: 0; }
+    .meter { block-size: 6px; background: #1f2a38; border-radius: 3px; }
+    .meter i { display: block; block-size: 100%; inline-size: calc(var(--p, 0) * 1%); background: #7cc4ff; border-radius: 3px; }
+    .meter.ok i { background: #6fe3a0; }
+    .meter.ng i { background: #ff6b5a; }
+    .tbox { overflow-x: auto; }
+    .log { border-collapse: collapse; font-size: 12.5px; inline-size: 100%; max-inline-size: 30rem; }
+    .log th, .log td { border-block-end: 1px solid #263140; padding: 2px 8px; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .log th { color: #9fb0c2; font-weight: 500; }
+    .log td.ok { color: #6fe3a0; }
+    .log td.ng { color: #ff6b5a; }
+    /* 一覧の小窓では、2 次元の図と短い説明だけを見せる */
+    .thumb .wrap { padding: 0; }
+    .thumb .lead, .thumb .lwe, .thumb .h, .thumb .bar, .thumb .legend { display: none !important; }
+    .thumb .plane { display: block; }
+    .thumb .cvbox { block-size: 100vh; }
+    .thumb canvas { block-size: 100%; aspect-ratio: auto; border-radius: 0; }
+    .thumb .side { position: absolute; inset-inline: 8px; inset-block-end: 6px; gap: 0; pointer-events: none; }
+    .thumb .state, .thumb .note { min-block-size: 0; font-size: 11.5px; line-height: 1.45; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  `,
+  js() {
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const byId = (id) => document.getElementById(id);
+    const cv = byId('cv'), cx = cv.getContext('2d');
+    const reduceBtn = byId('reduce'), otherBtn = byId('other'), autoChk = byId('auto');
+    const stepEl = byId('step'), hitEl = byId('hit');
+
+    // 計算の途中で画面に順番を返す（無いブラウザでは setTimeout）
+    function yieldNow() {
+      if (globalThis.scheduler && typeof globalThis.scheduler.yield === 'function') return globalThis.scheduler.yield();
+      return new Promise((res) => setTimeout(res, 0));
+    }
+    const vlen = (p) => Math.hypot(p[0], p[1]);
+    const fix1 = (x) => x.toFixed(1);
+
+    // ---- 2 次元の格子 ----
+    let latSeed = 3;
+    let good = null;        // 短く直した基底（正解の点を探すのに使う）
+    let steps = [];         // ガウスの方法の途中の基底
+    let si = 0;             // 今どの段階まで進んだか
+    let cur = null;         // 画面に描いている基底 { u, v }
+    let anim = null;        // 段階の間を動かしているとき { from, to, t0 }
+    let view = { c: [0, 0], hw: 20, hh: 15 };
+    let mark = [0, 0], phase = 0, lastT = 0;
+    let thumbTimer = 0, gen = 0;
+
+    function makeLattice() {
+      const rnd = latRng(latSeed++ * 2654435761);
+      for (let tries = 0; tries < 500; tries++) {
+        // 良い基底: 長さ 4〜6 で直角に近い 2 本
+        const a1 = 4 + rnd() * 2, th = rnd() * Math.PI;
+        const a2 = 4 + rnd() * 2, th2 = th + Math.PI / 2 + (rnd() - 0.5) * 0.5;
+        const g1 = [Math.round(a1 * Math.cos(th)), Math.round(a1 * Math.sin(th))];
+        const g2 = [Math.round(a2 * Math.cos(th2)), Math.round(a2 * Math.sin(th2))];
+        if (Math.abs(g1[0] * g2[1] - g1[1] * g2[0]) < 14) continue;
+        // 悪い基底: 行列式が 1 の整数の行列 [[1, k2], [k1, k1·k2 + 1]] を掛けて、長くて向きのそろった 2 本にする
+        const k1 = 1 + Math.floor(rnd() * 3), k2 = 1 + Math.floor(rnd() * 3);
+        const sg = rnd() < 0.5 ? 1 : -1;
+        const b1 = [g1[0] + sg * k2 * g2[0], g1[1] + sg * k2 * g2[1]];
+        const c = k1 * k2 + 1;
+        const b2 = [k1 * g1[0] + sg * c * g2[0], k1 * g1[1] + sg * c * g2[1]];
+        const L1 = vlen(b1), L2 = vlen(b2);
+        const cos = Math.abs(b1[0] * b2[0] + b1[1] * b2[1]) / (L1 * L2);
+        if (Math.max(L1, L2) > 30 || Math.max(L1, L2) < 16 || cos < 0.93) continue;
+        steps = latGauss2(b1, b2);
+        gen++;
+        good = steps[steps.length - 1];
+        si = 0;
+        cur = { u: steps[0].u.slice(), v: steps[0].v.slice() };
+        anim = null;
+        // 平行四辺形（0, b1, b2, b1 + b2）が入るように見る範囲を決める
+        const xs = [0, b1[0], b2[0], b1[0] + b2[0]], ys = [0, b1[1], b2[1], b1[1] + b2[1]];
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        view = { c: [(x0 + x1) / 2, (y0 + y1) / 2], hw: (x1 - x0) / 2 + 5, hh: (y1 - y0) / 2 + 5 };
+        // 止めてある印は、新しい図の中へ戻す
+        if (!autoChk.checked) mark = [view.c[0] + 2, view.c[1] + 1];
+        showStep();
+        return;
+      }
+    }
+
+    // ずれの小さい点 400 個で、基底 (u, v) で四捨五入して元の点に戻せた割合
+    function hitRate(u, v) {
+      const rnd = latRng(12345);
+      const lam = Math.min(vlen(good.u), vlen(good.v));
+      let hit = 0;
+      for (let k = 0; k < 400; k++) {
+        const i = Math.floor(rnd() * 7) - 3, j = Math.floor(rnd() * 7) - 3;
+        const p = [i * good.u[0] + j * good.v[0], i * good.u[1] + j * good.v[1]];
+        const r = Math.sqrt(rnd()) * 0.3 * lam, a = rnd() * 2 * Math.PI;
+        const t = [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)];
+        const q = latRound2(u, v, t);
+        if (Math.abs(q[0] - p[0]) < 1e-6 && Math.abs(q[1] - p[1]) < 1e-6) hit++;
+      }
+      return hit / 4;
+    }
+
+    function showStep() {
+      const s = steps[si];
+      const lu = fix1(vlen(s.u)), lv = fix1(vlen(s.v));
+      let msg;
+      if (s.kind === 'start') msg = `悪い基底: 長さ ${lu} と ${lv} の、向きのそろった 2 本。`;
+      else if (s.kind === 'sub') msg = `v から u を ${s.r > 0 ? s.r + ' 回引いた' : -s.r + ' 回足した'}。v の長さは ${lv} になった。`;
+      else if (s.kind === 'swap') msg = `短い方を u にするため、u と v を入れ替えた（u の長さ ${lu}）。`;
+      else msg = `これ以上短くならない。長さ ${lu} と ${lv} の良い基底になった（${steps.length - 2} 手）。`;
+      stepEl.textContent = msg;
+      const h = hitRate(s.u, s.v);
+      hitEl.textContent = THUMB
+        ? `四捨五入で元の点に戻せた割合: ${h.toFixed(0)}%`
+        : `格子の点に小さなずれを足した点 400 個で、この基底で四捨五入して元の点に戻せた割合: ${h.toFixed(1)}%`;
+      reduceBtn.disabled = si >= steps.length - 1 || !!anim;
+    }
+
+    function resize() {
+      const r = cv.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      draw();
+    }
+
+    function arrow(p0, p1, color, wpx) {
+      const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
+      if (L < 1) return;
+      const ux = dx / L, uy = dy / L, hl = Math.min(12 * wpx / 2.5, L * 0.4);
+      cx.strokeStyle = color; cx.fillStyle = color; cx.lineWidth = wpx;
+      cx.beginPath(); cx.moveTo(p0[0], p0[1]); cx.lineTo(p1[0] - ux * hl * 0.8, p1[1] - uy * hl * 0.8); cx.stroke();
+      cx.beginPath();
+      cx.moveTo(p1[0], p1[1]);
+      cx.lineTo(p1[0] - ux * hl - uy * hl * 0.45, p1[1] - uy * hl + ux * hl * 0.45);
+      cx.lineTo(p1[0] - ux * hl + uy * hl * 0.45, p1[1] - uy * hl - ux * hl * 0.45);
+      cx.closePath(); cx.fill();
+    }
+
+    function draw() {
+      const W = cv.width, H = cv.height;
+      if (W < 4 || H < 4 || !cur) return;
+      const k = Math.min(W / (2 * view.hw), H / (2 * view.hh));
+      const px = (p) => [W / 2 + (p[0] - view.c[0]) * k, H / 2 - (p[1] - view.c[1]) * k];
+      const dpr = W / Math.max(1, cv.getBoundingClientRect().width || W);
+      cx.fillStyle = '#0f1620';
+      cx.fillRect(0, 0, W, H);
+      // 格子の点
+      const hw = W / 2 / k, hh = H / 2 / k;
+      const lam = Math.min(vlen(good.u), vlen(good.v));
+      const base = latNearest2(good.u, good.v, view.c);
+      const K = Math.ceil((hw + hh) / lam * 1.6) + 2;
+      cx.fillStyle = '#5b6b80';
+      const rad = Math.max(1.5, 2.2 * dpr);
+      for (let i = -K; i <= K; i++) for (let j = -K; j <= K; j++) {
+        const p = [base[0] + i * good.u[0] + j * good.v[0], base[1] + i * good.u[1] + j * good.v[1]];
+        if (Math.abs(p[0] - view.c[0]) > hw + 1 || Math.abs(p[1] - view.c[1]) > hh + 1) continue;
+        const q = px(p);
+        cx.beginPath(); cx.arc(q[0], q[1], rad, 0, Math.PI * 2); cx.fill();
+      }
+      // 今の基底の平行四辺形と矢印
+      const o = px([0, 0]), pu = px(cur.u), pv = px(cur.v), puv = px([cur.u[0] + cur.v[0], cur.u[1] + cur.v[1]]);
+      cx.fillStyle = 'rgba(124, 196, 255, 0.13)';
+      cx.strokeStyle = 'rgba(124, 196, 255, 0.45)';
+      cx.lineWidth = 1 * dpr;
+      cx.beginPath(); cx.moveTo(o[0], o[1]); cx.lineTo(pu[0], pu[1]); cx.lineTo(puv[0], puv[1]); cx.lineTo(pv[0], pv[1]); cx.closePath();
+      cx.fill(); cx.stroke();
+      arrow(o, pu, '#7cc4ff', 2.6 * dpr);
+      arrow(o, pv, '#a78bfa', 2.6 * dpr);
+      cx.font = `${Math.round(12 * dpr)}px system-ui, sans-serif`;
+      cx.fillStyle = '#7cc4ff'; cx.fillText('u', pu[0] + 5 * dpr, pu[1] - 5 * dpr);
+      cx.fillStyle = '#a78bfa'; cx.fillText('v', pv[0] + 5 * dpr, pv[1] - 5 * dpr);
+      // 印と、正解の点・四捨五入の答え
+      const nearP = latNearest2(good.u, good.v, mark);
+      const roundP = latRound2(cur.u, cur.v, mark);
+      const pm = px(mark), pn = px(nearP), pr = px(roundP);
+      cx.setLineDash([4 * dpr, 4 * dpr]);
+      cx.lineWidth = 1.5 * dpr;
+      cx.strokeStyle = '#ff6b5a';
+      cx.beginPath(); cx.moveTo(pm[0], pm[1]); cx.lineTo(pr[0], pr[1]); cx.stroke();
+      cx.setLineDash([]);
+      cx.strokeStyle = '#6fe3a0'; cx.lineWidth = 2 * dpr;
+      cx.beginPath(); cx.arc(pn[0], pn[1], 7 * dpr, 0, Math.PI * 2); cx.stroke();
+      cx.fillStyle = '#ff6b5a';
+      cx.beginPath(); cx.arc(pr[0], pr[1], 4.5 * dpr, 0, Math.PI * 2); cx.fill();
+      cx.fillStyle = '#ffd479';
+      cx.beginPath(); cx.arc(pm[0], pm[1], 4 * dpr, 0, Math.PI * 2); cx.fill();
+    }
+
+    // 印を動かす（ゆっくり 8 の字を描く）
+    function moveMark(dt) {
+      phase += dt / 1000;
+      mark = [view.c[0] + view.hw * 0.62 * Math.sin(phase * 0.37), view.c[1] + view.hh * 0.55 * Math.sin(phase * 0.61 + 1)];
+    }
+
+    let rafOn = false;
+    function frame(now) {
+      const dt = lastT ? Math.min(100, now - lastT) : 16;
+      lastT = now;
+      if (anim) {
+        const f = Math.min(1, Math.max(0, (now - anim.t0) / 700));
+        const e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
+        cur = {
+          u: [anim.from.u[0] + (anim.to.u[0] - anim.from.u[0]) * e, anim.from.u[1] + (anim.to.u[1] - anim.from.u[1]) * e],
+          v: [anim.from.v[0] + (anim.to.v[0] - anim.from.v[0]) * e, anim.from.v[1] + (anim.to.v[1] - anim.from.v[1]) * e],
+        };
+        if (f >= 1) {
+          cur = { u: anim.to.u.slice(), v: anim.to.v.slice() };
+          anim = null;
+          showStep();
+          const g = gen;
+          if (si < steps.length - 1) setTimeout(() => { if (g === gen) nextStep(); }, THUMB ? 250 : 450);
+          else if (THUMB) thumbTimer = setTimeout(() => { makeLattice(); kick(); thumbTimer = setTimeout(startReduce, 900); }, 2200);
+        }
+      }
+      if (autoChk.checked) moveMark(dt);
+      draw();
+      if (anim || autoChk.checked) requestAnimationFrame(frame);
+      else { rafOn = false; lastT = 0; }
+    }
+    function kick() {
+      if (rafOn) { return; }
+      rafOn = true;
+      requestAnimationFrame(frame);
+    }
+    function nextStep() {
+      if (si >= steps.length - 1) return;
+      const from = { u: steps[si].u, v: steps[si].v };
+      si++;
+      // 入れ替えの段階は、矢印の色（u と v）が入れ替わるように見せる
+      anim = { from, to: { u: steps[si].u, v: steps[si].v }, t0: performance.now() };
+      reduceBtn.disabled = true;
+      kick();
+    }
+    function startReduce() {
+      if (anim || si >= steps.length - 1) return;
+      nextStep();
+    }
+
+    reduceBtn.addEventListener('click', startReduce);
+    otherBtn.addEventListener('click', () => { clearTimeout(thumbTimer); makeLattice(); kick(); });
+    autoChk.addEventListener('change', () => { if (autoChk.checked) kick(); else draw(); });
+    function setMarkFromEvent(ev) {
+      const r = cv.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      const W = r.width, H = r.height;
+      const k = Math.min(W / (2 * view.hw), H / (2 * view.hh));
+      mark = [view.c[0] + (ev.clientX - r.left - W / 2) / k, view.c[1] - (ev.clientY - r.top - H / 2) / k];
+      autoChk.checked = false;
+      draw();
+    }
+    cv.addEventListener('pointerdown', (ev) => {
+      cv.setPointerCapture(ev.pointerId);
+      setMarkFromEvent(ev);
+    });
+    cv.addEventListener('pointermove', (ev) => { if (cv.hasPointerCapture(ev.pointerId)) setMarkFromEvent(ev); });
+
+    // ---- LWE 暗号と LLL の攻撃 ----
+    const nEl = byId('n'), nOut = byId('nOut'), msgEl = byId('msg');
+    const makeBtn = byId('make'), atkBtn = byId('attack'), sweepBtn = byId('sweep');
+    const pubEl = byId('pub'), ctEl = byId('ct'), decEl = byId('dec');
+    const barEl = byId('bar'), meterEl = barEl.parentElement, stEl = byId('st'), logEl = byId('log');
+    const Q = 97;
+    let lweKey = null, lweCts = null, lweText = '', keyNo = 0, busy = false;
+
+    function showN() {
+      const n = +nEl.value;
+      nOut.textContent = `n = ${n}、m = ${2 * n}、攻撃の格子は ${2 * n + 1} 次元`;
+    }
+    function setBusy(b) {
+      busy = b;
+      for (const el of [nEl, msgEl, makeBtn, atkBtn, sweepBtn]) el.disabled = b;
+    }
+    function head(arr, k) {
+      return arr.slice(0, k).join(' ') + (arr.length > k ? ' …' : '');
+    }
+    function makeKey() {
+      const n = +nEl.value, m = 2 * n;
+      keyNo++;
+      lweKey = latKeygen(n, m, Q, 20261201 + keyNo * 7919 + n);
+      const rnd = latRng(keyNo * 31 + n);
+      lweText = msgEl.value || '格子';
+      const bits = latBits(latBytes(lweText));
+      lweCts = bits.map((bt) => latEncBit(lweKey, bt, rnd));
+      pubEl.textContent = `A（${m} 行 ${n} 列）の 1 行目: ${head(lweKey.A[0], 8)}／b（${m} 個）: ${head(lweKey.b, 10)}`;
+      ctEl.textContent = `${bits.length} ビットを ${bits.length} 組で送る。1 組目: u = (${head(lweCts[0].u, 6)}), v = ${lweCts[0].v}`;
+      const back = lweCts.map((c) => latDecBit(lweKey.s, c, Q));
+      const txt = latText(latUnbits(back));
+      decEl.textContent = `「${txt === null ? '（文字にならない）' : txt}」　秘密 s: ${head(lweKey.s, 8)}`;
+      stEl.textContent = '「LLL で破る」は、公開鍵 (A, b) と暗号文だけを使う。秘密 s と誤差 e は使わない。';
+      meterEl.classList.remove('ok', 'ng');
+      barEl.style.setProperty('--p', 0);
+    }
+
+    // 公開鍵だけから秘密を探す。結果を { ok, n, d, swaps, ms } で返す
+    async function attack() {
+      if (!lweKey || lweKey.n !== +nEl.value || lweText !== (msgEl.value || '格子')) makeKey();
+      const key = lweKey, n = key.n, m = key.m;
+      const st = latLLL(latEmbed(key, 1), 0.99);
+      const d = st.d;
+      meterEl.classList.remove('ok', 'ng');
+      let ms = 0;
+      while (!st.done) {
+        const t0 = performance.now(), deadline = t0 + 40;
+        while (!st.done && performance.now() < deadline) st.step(16);
+        ms += performance.now() - t0;
+        barEl.style.setProperty('--p', (st.done ? 100 : (st.k / d) * 100).toFixed(1));
+        stEl.textContent = `LLL で簡約中: ${d} 本のうち ${st.k} 本目まで整った。入れ替え ${st.swaps} 回、${(ms / 1000).toFixed(2)} 秒。`;
+        await yieldNow();
+      }
+      const rec = latRecover(key, st.b, 1);
+      const ok = !!rec && rec.s.every((x, i) => x === key.s[i]);
+      barEl.style.setProperty('--p', 100);
+      meterEl.classList.add(ok ? 'ok' : 'ng');
+      const eLen = Math.sqrt(key.e.reduce((a, x) => a + x * x, 0) + 1);
+      if (ok) {
+        const back = lweCts.map((c) => latDecBit(rec.s, c, Q));
+        const txt = latText(latUnbits(back));
+        stEl.textContent = `破れた（${(ms / 1000).toFixed(2)} 秒）。誤差 e（${m} 個）: ${head(rec.e, 12)} を見つけ、秘密 s を解いた（${n} 個とも一致）。`
+          + `暗号文を戻すと「${txt === null ? '（文字にならない）' : txt}」。`;
+      } else {
+        let short = Infinity;
+        for (const r of st.b) short = Math.min(short, latNorm(r));
+        stEl.textContent = `破れなかった（${(ms / 1000).toFixed(2)} 秒）。最後の成分が ±1 で式に合う短いベクトルが無い。`
+          + `見つかった一番短いベクトルの長さは ${fix1(short)} で、探していた (e, 1) の長さ ${fix1(eLen)} よりずっと長い。`;
+      }
+      const tr = document.createElement('tr');
+      for (const [txt, cls] of [[n], [d], [st.swaps], [(ms / 1000).toFixed(2) + ' 秒'], [ok ? '破れた' : '破れない', ok ? 'ok' : 'ng']]) {
+        const td = document.createElement('td');
+        td.textContent = String(txt);
+        if (cls) td.className = cls;
+        tr.append(td);
+      }
+      logEl.prepend(tr);
+      return { ok, n, d, swaps: st.swaps, ms };
+    }
+
+    async function runAttack() {
+      if (busy) return;
+      setBusy(true);
+      try { await attack(); } finally { setBusy(false); }
+    }
+    async function sweep() {
+      if (busy) return;
+      setBusy(true);
+      let fails = 0;
+      try {
+        for (let n = 4; n <= 64; n += 4) {
+          nEl.value = String(n);
+          showN();
+          makeKey();
+          const r = await attack();
+          fails = r.ok ? 0 : fails + 1;
+          if (fails >= 2) break;
+        }
+        stEl.textContent += fails >= 2 ? ' 2 回続けて破れなかったので止めた。' : ' n = 64 まで試した。';
+      } finally { setBusy(false); }
+    }
+
+    nEl.addEventListener('input', showN);
+    nEl.addEventListener('change', makeKey);
+    msgEl.addEventListener('change', makeKey);
+    makeBtn.addEventListener('click', makeKey);
+    atkBtn.addEventListener('click', runAttack);
+    sweepBtn.addEventListener('click', sweep);
+
+    makeLattice();
+    mark = [view.c[0] + 2, view.c[1] + 1];
+    if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(cv);
+    resize();
+    kick();
+    showN();
+    makeKey();
+    if (THUMB) thumbTimer = setTimeout(startReduce, 900);
+  },
+});

@@ -4572,3 +4572,154 @@ test('規則探し: 正しい盤のどこかに同じ色・同じ形があるか
   assert.equal(syFound(dot, g.w, syFrom(['0000', '0000', '0220', '0020'])), false);
   assert.equal(syFound(dot, g.w, syFrom(['3000', '0000', '0000', '0000'])), true);
 });
+
+const LATTICE = 'tr-20261201-lattice-lll';
+const LAT_NAMES = ['latRng', 'latMod', 'latInv', 'latInvMat', 'latKeygen', 'latEncBit', 'latDecBit', 'latBytes', 'latText',
+  'latBits', 'latUnbits', 'latEmbed', 'latLLL', 'latRecover', 'latNorm', 'latGauss2', 'latRound2', 'latNearest2'];
+
+test('格子暗号: q を法とした逆数と逆行列が、掛けると 1 と単位行列になる', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  for (const q of [97, 257, 3329]) for (let a = 1; a < 60; a++) assert.equal((a * L.latInv(a, q)) % q, 1);
+  assert.equal(L.latInv(0, 97), 0);
+  const rnd = L.latRng(5);
+  for (let t = 0; t < 10; t++) {
+    const n = 2 + (t % 6), M = [];
+    for (let i = 0; i < n; i++) M.push(Array.from({ length: n }, () => Math.floor(rnd() * 97)));
+    const inv = L.latInvMat(M, 97);
+    if (!inv) continue;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      let acc = 0;
+      for (let k = 0; k < n; k++) acc += M[i][k] * inv[k][j];
+      assert.equal(acc % 97, i === j ? 1 : 0);
+    }
+  }
+  assert.equal(L.latInvMat([[1, 2], [2, 4]], 97), null);
+});
+
+test('格子暗号: 文字とビットの変換が元に戻り、秘密 s で暗号文が元の文に戻る', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  for (const s of ['格子', 'LWE', 'ML-KEM 🔑', '']) assert.equal(L.latText(L.latUnbits(L.latBits(L.latBytes(s)))), s);
+  assert.equal(L.latBytes('格').join(','), '230,160,188');
+  for (const n of [4, 16, 32, 64]) {
+    const key = L.latKeygen(n, 2 * n, 97, 100 + n);
+    assert.equal(key.A.length, 2 * n);
+    // b = A·s + e (mod q)、e は -1・0・1
+    for (let i = 0; i < key.m; i++) {
+      assert.ok(Math.abs(key.e[i]) <= 1);
+      let acc = key.e[i];
+      for (let j = 0; j < n; j++) acc += key.A[i][j] * key.s[j];
+      assert.equal(L.latMod(acc, 97), key.b[i]);
+    }
+    const rnd = L.latRng(n);
+    const bits = L.latBits(L.latBytes('格子暗号'));
+    const back = bits.map((b) => L.latDecBit(key.s, L.latEncBit(key, b, rnd), 97));
+    assert.equal(L.latText(L.latUnbits(back)), '格子暗号');
+    // 違う秘密では戻らない
+    const wrong = key.s.map((x, j) => (j === 0 ? (x + 1) % 97 : x));
+    const bad = bits.map((b) => L.latDecBit(wrong, L.latEncBit(key, b, rnd), 97));
+    assert.notEqual(bad.join(''), bits.join(''));
+  }
+});
+
+test('格子暗号: 埋め込みの格子は (e, 1) を含み、行列式は q^(m−n)', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  const key = L.latKeygen(6, 12, 97, 7);
+  const rows = L.latEmbed(key, 1);
+  assert.equal(rows.length, 13);
+  assert.equal(rows[12].join(','), key.b.concat([1]).join(','));
+  // (e, 1) = (b, 1) − (A·s を表す格子の点) なので、正しい s で解けば e になる
+  const rec = L.latRecover(key, [key.e.concat([1]), key.e.map((x) => -x).concat([-1])], 1);
+  assert.ok(rec);
+  assert.equal(rec.s.join(','), key.s.join(','));
+  assert.equal(rec.e.join(','), key.e.join(','));
+  // 最後の成分が ±1 でも、式に合わないベクトルは採らない
+  assert.equal(L.latRecover(key, [key.e.map((x, i) => (i === 0 ? x + 1 : x)).concat([1])], 1), null);
+});
+
+test('格子暗号: LLL の後も格子は同じ（行列式が同じ）で、簡約の条件を満たす', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  const key = L.latKeygen(8, 16, 97, 21);
+  const st = L.latLLL(L.latEmbed(key, 1), 0.99);
+  while (!st.step(1000));
+  const d = st.d, b = st.b.map((r) => Array.from(r));
+  for (const r of b) for (const x of r) assert.equal(x, Math.round(x));
+  // グラム・シュミットをやり直す
+  const bs = [], Bn = [], mu = b.map(() => new Array(d).fill(0));
+  for (let k = 0; k < d; k++) {
+    const s = b[k].slice();
+    for (let j = 0; j < k; j++) {
+      mu[k][j] = b[k].reduce((a, x, i) => a + x * bs[j][i], 0) / Bn[j];
+      for (let i = 0; i < s.length; i++) s[i] -= mu[k][j] * bs[j][i];
+    }
+    bs.push(s);
+    Bn.push(s.reduce((a, x) => a + x * x, 0));
+  }
+  // |det| = 直交成分の長さの積 = 97^(16−8)
+  const logDet = Bn.reduce((a, x) => a + Math.log(x) / 2, 0);
+  assert.ok(Math.abs(logDet - 8 * Math.log(97)) < 1e-6);
+  for (let k = 1; k < d; k++) {
+    for (let j = 0; j < k; j++) assert.ok(Math.abs(mu[k][j]) <= 0.5 + 1e-9);
+    assert.ok(Bn[k] >= (0.99 - mu[k][k - 1] ** 2) * Bn[k - 1] - 1e-6);
+  }
+});
+
+test('格子暗号: n が小さければ LLL が公開鍵だけから秘密 s を取り出す', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  for (const n of [4, 8, 12, 16]) for (const seed of [1, 2]) {
+    const key = L.latKeygen(n, 2 * n, 97, seed * 1000 + n);
+    const st = L.latLLL(L.latEmbed(key, 1), 0.99);
+    while (!st.step(1000));
+    const rec = L.latRecover(key, st.b, 1);
+    assert.ok(rec, `n=${n} seed=${seed}`);
+    assert.equal(rec.s.join(','), key.s.join(','));
+  }
+});
+
+test('格子暗号: 2 次元のガウスの方法は、同じ格子の短い基底を返す', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  const det = (u, v) => u[0] * v[1] - u[1] * v[0];
+  const n2 = (p) => p[0] * p[0] + p[1] * p[1];
+  for (const [g1, g2, k1, k2] of [[[5, 1], [-1, 4], 2, 3], [[4, -2], [2, 5], 3, 1], [[6, 0], [1, 5], 1, 2]]) {
+    const b1 = [g1[0] + k2 * g2[0], g1[1] + k2 * g2[1]];
+    const c = k1 * k2 + 1;
+    const b2 = [k1 * g1[0] + c * g2[0], k1 * g1[1] + c * g2[1]];
+    const steps = L.latGauss2(b1, b2);
+    const end = steps[steps.length - 1];
+    assert.equal(steps[0].kind, 'start');
+    assert.equal(end.kind, 'end');
+    for (const s of steps) assert.equal(Math.abs(det(s.u, s.v)), Math.abs(det(g1, g2)));
+    assert.ok(n2(end.u) <= n2(end.v));
+    assert.ok(2 * Math.abs(end.u[0] * end.v[0] + end.u[1] * end.v[1]) <= n2(end.u));
+    assert.equal(Math.min(n2(end.u), n2(end.v)), Math.min(n2(g1), n2(g2), n2([g1[0] + g2[0], g1[1] + g2[1]]), n2([g1[0] - g2[0], g1[1] - g2[1]])));
+  }
+});
+
+test('格子暗号: 短い基底で四捨五入すると元の点に戻り、一番近い点は総当たりと同じ', () => {
+  const L = trendCore(LATTICE, LAT_NAMES);
+  const u = [5, 1], v = [-1, 4];
+  const rnd = L.latRng(9);
+  for (let t = 0; t < 300; t++) {
+    const i = Math.floor(rnd() * 9) - 4, j = Math.floor(rnd() * 9) - 4;
+    const p = [i * u[0] + j * v[0], i * u[1] + j * v[1]];
+    const r = rnd() * 1.2, a = rnd() * 6.283;
+    const x = [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)];
+    const q = L.latRound2(u, v, x);
+    assert.ok(Math.abs(q[0] - p[0]) < 1e-9 && Math.abs(q[1] - p[1]) < 1e-9);
+    const y = [rnd() * 40 - 20, rnd() * 40 - 20];
+    const near = L.latNearest2(u, v, y);
+    let best = Infinity;
+    for (let a2 = -10; a2 <= 10; a2++) for (let b2 = -10; b2 <= 10; b2++) {
+      best = Math.min(best, (a2 * u[0] + b2 * v[0] - y[0]) ** 2 + (a2 * u[1] + b2 * v[1] - y[1]) ** 2);
+    }
+    assert.ok(Math.abs((near[0] - y[0]) ** 2 + (near[1] - y[1]) ** 2 - best) < 1e-9);
+  }
+  // 悪い基底では、ずれの小さい点でも別の点を答えることがある
+  const bu = [5 + 3 * -1, 1 + 3 * 4], bv = [2 * 5 + 7 * -1, 2 * 1 + 7 * 4];
+  let miss = 0;
+  for (let t = 0; t < 200; t++) {
+    const p = [0, 0], r = rnd() * 1.2, a = rnd() * 6.283;
+    const q = L.latRound2(bu, bv, [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)]);
+    if (q[0] !== 0 || q[1] !== 0) miss++;
+  }
+  assert.ok(miss > 20, String(miss));
+});
