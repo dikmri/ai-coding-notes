@@ -5234,3 +5234,102 @@ test('マイクロモート: 数の書き方と、100 万回の中の回数の�
   assert.ok(cells.every((x) => Number.isInteger(x) && x >= 0 && x < 1e4));
   assert.equal(mmPickCells(10, 50, mmRng(3)).length, 10);
 });
+
+// ---- 耐量子の鍵交換 X25519MLKEM768（tr-20261203-hybrid-kem）
+const HYBRID = 'tr-20261203-hybrid-kem';
+const pqH = (b) => Buffer.from(b).toString('hex');
+
+test('ハイブリッドの鍵交換: SHA3-256・SHA3-512・SHAKE128・SHAKE256 が node:crypto と一致する', async () => {
+  const { createHash, randomBytes } = await import('node:crypto');
+  const { pqSha3_256, pqSha3_512, pqShake128, pqShake256 } = trendCore(HYBRID, ['pqSha3_256', 'pqSha3_512', 'pqShake128', 'pqShake256']);
+  for (const len of [0, 1, 71, 72, 73, 135, 136, 137, 167, 168, 169, 300]) {
+    const m = randomBytes(len);
+    assert.equal(pqH(pqSha3_256(m)), createHash('sha3-256').update(m).digest('hex'), 'sha3-256 ' + len);
+    assert.equal(pqH(pqSha3_512(m)), createHash('sha3-512').update(m).digest('hex'), 'sha3-512 ' + len);
+    assert.equal(pqH(pqShake128(m)(400)), createHash('shake128', { outputLength: 400 }).update(m).digest('hex'), 'shake128 ' + len);
+    assert.equal(pqH(pqShake256(m, 200)), createHash('shake256', { outputLength: 200 }).update(m).digest('hex'), 'shake256 ' + len);
+  }
+});
+
+test('ハイブリッドの鍵交換: ML-KEM-768 が node（OpenSSL）と同じ公開鍵を作り、互いに包んで開ける', async () => {
+  const crypto = await import('node:crypto');
+  const { pqKeyGen, pqEncaps, pqDecaps } = trendCore(HYBRID, ['pqKeyGen', 'pqEncaps', 'pqDecaps']);
+  for (let i = 0; i < 3; i++) {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ml-kem-768');
+    const ek = publicKey.export({ format: 'der', type: 'spki' }).subarray(-1184);
+    const seed = privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-64);
+    const kp = pqKeyGen(seed.subarray(0, 32), seed.subarray(32));
+    assert.equal(kp.ek.length, 1184);
+    assert.equal(kp.dk.length, 2400);
+    assert.equal(pqH(kp.ek), pqH(ek), '種から作った公開鍵');
+    // 自分で包んで node が開く
+    const en = pqEncaps(ek, crypto.randomBytes(32));
+    assert.equal(en.c.length, 1088);
+    assert.equal(pqH(crypto.decapsulate(privateKey, Buffer.from(en.c))), pqH(en.K));
+    // node が包んで自分が開く
+    const r = crypto.encapsulate(publicKey);
+    const de = pqDecaps(kp.dk, r.ciphertext);
+    assert.equal(de.rejected, false);
+    assert.equal(pqH(de.K), pqH(r.sharedKey));
+    // 1 ビット変えた暗号文: 失敗を知らせず、node と同じ別の鍵を返す
+    const bad = Buffer.from(r.ciphertext);
+    bad[100 + i] ^= 1 << i;
+    const de2 = pqDecaps(kp.dk, bad);
+    assert.equal(de2.rejected, true);
+    assert.equal(pqH(de2.K), pqH(crypto.decapsulate(privateKey, bad)));
+    assert.notEqual(pqH(de2.K), pqH(r.sharedKey));
+  }
+});
+
+test('ハイブリッドの鍵交換: 長さの違う公開鍵・暗号文と、q 以上の係数を持つ公開鍵を断る', () => {
+  const { pqKeyGen, pqEncaps, pqDecaps } = trendCore(HYBRID, ['pqKeyGen', 'pqEncaps', 'pqDecaps']);
+  const kp = pqKeyGen(new Uint8Array(32).fill(1), new Uint8Array(32).fill(2));
+  assert.throws(() => pqEncaps(kp.ek.subarray(0, 1183), new Uint8Array(32)));
+  const big = Uint8Array.from(kp.ek);
+  big[0] = 0xff; big[1] |= 0x0f; // 最初の係数を 4095 にする
+  assert.throws(() => pqEncaps(big, new Uint8Array(32)));
+  assert.throws(() => pqDecaps(kp.dk, new Uint8Array(1087)));
+});
+
+test('ハイブリッドの鍵交換: X25519 が RFC 7748 の例と node:crypto に一致する', async () => {
+  const crypto = await import('node:crypto');
+  const { pqX25519, PQ_BASE } = trendCore(HYBRID, ['pqX25519', 'PQ_BASE']);
+  const hx = (s) => Buffer.from(s, 'hex');
+  assert.equal(pqH(pqX25519(hx('a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4'), hx('e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c'))), 'c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552');
+  const alice = hx('77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a');
+  const bob = hx('5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb');
+  assert.equal(pqH(pqX25519(alice, PQ_BASE)), '8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a');
+  assert.equal(pqH(pqX25519(bob, PQ_BASE)), 'de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f');
+  assert.equal(pqH(pqX25519(alice, pqX25519(bob, PQ_BASE))), '4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742');
+  for (let i = 0; i < 3; i++) {
+    const a = crypto.generateKeyPairSync('x25519'), b = crypto.generateKeyPairSync('x25519');
+    const ss = crypto.diffieHellman({ privateKey: a.privateKey, publicKey: b.publicKey });
+    const ap = a.privateKey.export({ format: 'der', type: 'pkcs8' }).subarray(-32);
+    const bp = b.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
+    assert.equal(pqH(pqX25519(ap, bp)), ss.toString('hex'));
+  }
+});
+
+test('ハイブリッドの鍵交換: 送る量は 1216 B と 1120 B、64 B が一致し、1 ビット変えると ML-KEM の半分だけ変わる', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const { pqHybridClient, pqHybridServer, pqHybridFinish, pqRingStats, pqBitDiff, pqEq } = trendCore(HYBRID, ['pqHybridClient', 'pqHybridServer', 'pqHybridFinish', 'pqRingStats', 'pqBitDiff', 'pqEq']);
+  const rand = (n) => new Uint8Array(randomBytes(n));
+  for (let i = 0; i < 2; i++) {
+    const c = pqHybridClient(rand), s = pqHybridServer(c.share, rand), f = pqHybridFinish(c, s.share);
+    assert.equal(c.share.length, 1216);
+    assert.equal(s.share.length, 1120);
+    assert.equal(f.secret.length, 64);
+    assert.ok(pqEq(f.secret, s.secret));
+    assert.equal(pqBitDiff(f.m, s.m), 0);
+    const st = pqRingStats(f.w, s.m);
+    assert.equal(st.wrong, 0);
+    assert.ok(st.maxDev < 832);
+    const bad = Uint8Array.from(s.share);
+    bad[7] ^= 16;
+    const g = pqHybridFinish(c, bad);
+    assert.equal(g.rejected, true);
+    assert.equal(pqH(g.ecdh), pqH(s.ecdh));
+    assert.notEqual(pqH(g.kem), pqH(s.kem));
+  }
+  assert.throws(() => pqHybridServer(new Uint8Array(1215), rand));
+});
