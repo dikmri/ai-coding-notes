@@ -287,7 +287,8 @@ void main() {
   b += vec3(sin(T * .21 + i), sin(T * .13 + i * 1.7) * .6 - T * .012, cos(T * .17 + i * .9)) * .18;
   vec3 p = camPos + mod(b - camPos + 3., 6.) - 3.;
   float z = dot(p - camPos, camF), vis = sunVis(p);
-  vA = vis * (.5 + .5 * h(i * 5.3)) * dustK * smoothstep(.15, .5, z) * smoothstep(3., 2.4, length(p - camPos));
+  float sv = skyVis(p);   // 屋根の下だけ（外の日なたでは光らせない）
+  vA = vis * smoothstep(.4, .1, sv) * (.5 + .5 * h(i * 5.3)) * dustK * smoothstep(.15, .5, z) * smoothstep(3., 2.4, length(p - camPos));
   gl_Position = vA > .002 ? VP * vec4(p, 1.) : vec4(2., 2., 2., 1.);
   gl_PointSize = clamp(pxK * .0035 / max(z, .05), 1.5, 28.);
 }`;
@@ -308,7 +309,7 @@ void main() {
   vec2 uv = gl_FragCoord.xy / R;
   float z = min(linZ(texture(D, uv).r), maxD);
   vec3 rd = camF + (uv.x * 2. - 1.) * tanH.x * camR + (uv.y * 2. - 1.) * tanH.y * camU;
-  float j = hash(gl_FragCoord.xy), acc = 0.;
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), acc = 0.;   // むらの少ないずらし方（interleaved gradient noise）
   for (int i = 0; i < 24; i++) {
     vec3 p = camPos + rd * (z * (float(i) + j) / 24.);
     vec4 q = LVP * vec4(p, 1.); vec3 c = q.xyz * .5 + .5;
@@ -368,7 +369,8 @@ void main() {
   vec2 uv = gl_FragCoord.xy / R, d = bend(uv, distK);
   vec2 c2 = (d - .5) * vec2(R.x / R.y, 1.); vec2 e = (d - .5) * caK * dot(c2, c2) / (.25 * (R.x * R.x / (R.y * R.y) + 1.));
   vec3 col = vec3(texture(C, d + e).r, texture(C, d).g, texture(C, d - e).b) * expo;
-  col += texture(V, d).rgb * expo;
+  vec2 vt = 1.5 / R;   // 光の筋は半分の大きさで計算したので、5 か所を混ぜてむらを消す
+  col += (texture(V, d).rgb * .4 + (texture(V, d + vt).rgb + texture(V, d - vt).rgb + texture(V, d + vec2(vt.x, -vt.y)).rgb + texture(V, d - vec2(vt.x, -vt.y)).rgb) * .15) * expo;
   // にじみ: 細かい mip から粗い mip まで重ねる。明るい所ほど強く、赤みを少し残す（フィルムのハレーション）
   vec3 b = textureLod(C, d, 2.).rgb * .18 + textureLod(C, d, 3.5).rgb * .27 + textureLod(C, d, 5.).rgb * .3 + textureLod(C, d, 6.5).rgb * .25;
   b *= expo;
@@ -899,13 +901,19 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     return { cut: cur.cut.id, frame: Math.round(cur.F0), fade, speaking: chars.filter((c) => c.speaking).map((c) => c.key), draws: stats.draws, lens: { mm: +lens.mm.toFixed(1), fstop: lens.fstop, focus: +lens.focus.toFixed(2), maxR: +lens.maxR.toFixed(1), src: lens.src } };
   }
 
-  // レンズ: 焦点距離は画角から（縦 24mm の撮像面）。ピントと絞りは track にあればそれを使い、無ければ画面の中心に近い人の頭に合わせる
-  const focusV = [0], fstopV = [0];
+  // レンズ: 焦点距離は画角から（縦 24mm の撮像面）。ピントと絞りは track にあればそれを使う。
+  //   track のピントが 0 のときは、決められた人（who: 1 芳子、2 政子）の両目の間に合わせる。どちらも無ければ、画面の中心に近い顔に合わせる
+  const focusV = [0], fstopV = [0], whoV = [0];
   function lensAt(F, fwd, camR, camU, tanY, asp, height) {
     const mm = 12 / tanY;
     let focus = 0, fstop = 2.8, src = 'auto';
     if (camT.focus) { focus = sampleVec(camT.focus.f, camT.focus.v, 1, F, focusV)[0]; src = 'track'; }
     if (camT.fstop) fstop = sampleVec(camT.fstop.f, camT.fstop.v, 1, F, fstopV)[0];
+    const who = camT.who ? Math.round(sampleVec(camT.who.f, camT.who.v, 1, F, whoV)[0]) : 0;
+    const wc = who > 0 && chars.find((c) => c.key === ['yoshiko', 'masako'][who - 1]);
+    if (!(focus > 0) && wc && wc.show && wc.eyeW) {
+      focus = Math.max(0.05, dot([wc.eyeW[0] - camV.pos[0], wc.eyeW[1] - camV.pos[1], wc.eyeW[2] - camV.pos[2]], fwd)); src = 'eyes:' + wc.key;
+    }
     if (!(focus > 0)) {
       let best = Infinity;
       for (const c of chars) {

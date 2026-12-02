@@ -173,6 +173,7 @@ class State:
         self.dur = c["dur"]
         self.chars = {k: blank_char() for k in KEYS}
         self.cam = (Vector((0, -3, 1.2)), Vector((0, 0, 1)), 35.0)
+        self.lens = {"focus": None, "fstop": 2.8, "roll": 0.0}
         self.props = {}             # 名前 → (Matrix, 見せるか)
         self.shoji = {}             # 障子の番号 → 東へずらす量
         self.light = "day"
@@ -286,8 +287,37 @@ F_FUN = {"brw_fun": 0.6, "eye_joy": 0.9, "mth_fun": 0.9}
 F_READ = {"eye_joy": 0.1, "mth_joy": 0.25, "brw_joy": 0.2}
 
 
-def cam(st, pos, target, lens):
+def cam(st, pos, target, lens, focus=None, fstop=2.8, roll=0.0):
+    """カメラ: 置き場所・見る点・焦点距離（mm、撮像面の縦 24mm）。
+    focus: "yoshiko" / "masako"（その人の両目の間にピントを合わせる。プレーヤーが骨から決める）、世界の点、距離（m）、None（画面の中心に近い顔）。
+    fstop: 絞り（小さいほど背景がぼける）。roll: 画面の傾き（度、+ で左回り）"""
     st.cam = (Vector(pos), Vector(target), lens)
+    st.lens = {"focus": focus, "fstop": fstop, "roll": roll}
+
+
+def cam_frame(st):
+    """カメラの向き（四元数）・前・上と、ピントの距離（m、0 = 人の目に合わせる）・合わせる人（0 なし、1 芳子、2 政子）・絞り"""
+    pos, tgt, lens = st.cam
+    q = (tgt - pos).to_track_quat('-Z', 'Y')
+    if st.lens["roll"]:
+        q = q @ Quaternion((0, 0, 1), math.radians(st.lens["roll"]))
+    R = q.to_matrix()
+    fwd = R @ Vector((0, 0, -1))
+    f = st.lens["focus"]
+    who, dist = 0, 0.0
+    if isinstance(f, str):
+        who = KEYS.index(f) + 1
+    elif isinstance(f, (int, float)):
+        dist = float(f)
+    elif f is not None:
+        dist = max(0.05, (Vector(f) - pos).dot(fwd))
+    return {"q": q, "pos": pos, "fwd": fwd, "up": R @ Vector((0, 1, 0)), "lens": lens, "focus": dist, "who": who, "fstop": st.lens["fstop"]}
+
+
+def fdist(pos, target, point):
+    """カメラの前向きに測った、点までの距離（ピントを点から点へ送るとき）"""
+    d = (Vector(target) - Vector(pos)).normalized()
+    return max(0.05, (Vector(point) - Vector(pos)).dot(d))
 
 
 def lerpv(a, b, t):
@@ -323,8 +353,9 @@ def c701(st, t, d):
     ch = stop_walk(st, "masako", start, 180, min(d - 1.5, 9.5), 0, t)
     face(st, "masako", **F_NEUTRAL)
     look(st, "masako", ch["pos"] + Vector((0, 5, 1.3)))
-    u = t / d
-    cam(st, EXT + Vector((-4.0, -17.0, 3.4)), EXT + lerpv((-1.2, -9.0, 1.5), (1.0, -3.0, 2.0), ease(u)), 30)
+    # 地面すれすれの広角で見上げ、空と雲を大きく入れる。歩いて帰る政子の後ろから、ゆっくり進みながら上がる
+    u = ease(t / d)
+    cam(st, EXT + lerpv((-7.2, -13.6, 0.55), (-6.2, -12.2, 1.25), u), EXT + lerpv((0.6, -6.2, 3.1), (1.4, -5.0, 2.6), u), 24, focus="masako", fstop=4.0)
 
 
 def c702(st, t, d):
@@ -335,8 +366,10 @@ def c702(st, t, d):
     if t > t_walk + 0.8:
         ch["yaw"] = 90 + 90 * ramp(t, t_walk + 0.8, t_walk + 1.8)     # 障子（北）の方を向く
     look(st, "masako", ch["pos"] + Vector((2.0, 0.5, 1.2)))
+    # 廊下の先から望遠で、床すれすれに。近づく足もとと袴の裾を圧縮して見せる。ピントは足もとを追う
     x = ch["pos"].x
-    cam(st, (x + 0.95, -2.16, 0.16), (x + 0.05, -1.82, 0.16), 30)     # 前から斜めに、近づく足もとを見る
+    cp = lerpv((1.25, -1.84, 0.12), (0.95, -1.84, 0.12), ease(t / d))
+    cam(st, cp, (-4.0, -1.80, 0.30), 85, focus=Vector((x, -1.80, 0.18)), fstop=2.0)
     st.shoji = {}
 
 
@@ -360,8 +393,10 @@ def c703(st, t, d):
     standing(st, "masako", (-1.50, -1.85, 0.0), 180)
     look(st, "masako", Vector((-1.5, 0.0, 1.3)))
     st.shoji[0] = SHOJI_OPEN * ramp(t, d - 0.8, d) * 0.4
+    # 机の西の端の上、低い所から見上げる。手前に証書の裏（障子の光が透ける）をぼかし、読む芳子の顔にピント。最後に障子の方へ顔を向ける
     u = ease(t / d)
-    cam(st, lerpv((0.30, 0.62, 1.20), (0.52, 0.30, 1.10), u), lerpv((1.05, -0.62, 0.66), (1.02, -0.60, 0.62), u), 30 + 6 * u)
+    cp = lerpv((0.58, -1.02, 0.58), (0.63, -0.93, 0.61), u)
+    cam(st, cp, Vector((1.0, -0.36, 0.76)), 40, focus="yoshiko", fstop=2.0)
 
 
 def c704(st, t, d):
@@ -421,8 +456,9 @@ def c704(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st) if t > 3.6 else ch["pos"] + Vector((0, 3, 1.3)), (0, 22 * down, 0))
     face(st, "masako", **mixf(F_NEUTRAL, F_SORROW, ramp(t, 5.5, 7.0)))
     look(st, "yoshiko", lambda: head_pos("masako", st) if t > 1.2 else st.props["cert"][0].translation, (0, 0, 0))
-    # カメラ: 芳子の右肩越し（芳子は西を向いていく）
-    cam(st, (1.78, 0.38, 1.15), (-0.45, -0.62, 0.62), 28)
+    # カメラ: 部屋の北東の隅、床に近い広角。開いた障子から入る光を背に政子が入ってくるのを、部屋の奥行きごと見せる
+    u = ease(t / d)
+    cam(st, lerpv((1.55, 0.95, 0.52), (1.42, 0.72, 0.58), u), lerpv((-1.0, -1.0, 0.85), (-0.2, -0.6, 0.66), u), 22, focus="masako", fstop=2.8)
 
 
 def masako_bow(st, amount, hands_down):
@@ -447,7 +483,8 @@ def c705(st, t, d):
     face(st, "masako", **F_TEARFUL)
     look(st, "masako", None, (0, 18 * bow, 0))
     yoshiko_lap(st, t)
-    cam(st, (0.60, -0.64, 0.58), (0.15, -0.30, 0.76), 34)      # 2 人の間の南寄りから、斜め前の下
+    # 望遠の寄り、やや下から。芳子の脇をかすめて政子の顔を撮り、奥の床の間をぼかす。頭を下げるのを追う
+    cam(st, (1.38, -1.02, 0.64), lerpv((0.28, -0.30, 0.78), (0.36, -0.30, 0.64), ramp(t, 0.4, 1.4)), 70, focus="masako", fstop=2.0)
 
 
 def yoshiko_lap(st, t, surprised=0.0, look_down=1.0):
@@ -470,7 +507,8 @@ def c706(st, t, d):
     masako_bow(st, 0.8, 1.0)
     face(st, "masako", **F_TEARFUL)
     look(st, "masako", None, (0, 15, 0))
-    cam(st, (0.52, -0.40, 0.80), (0.95, -0.30, 0.79), 36)
+    # 政子の左肩の後ろから芳子の顔。手前に政子の髪をぼかして入れ、ゆっくり寄る
+    cam(st, lerpv((-0.05, -0.05, 0.86), (0.12, -0.10, 0.85), ease(t / d)), (0.95, -0.30, 0.80), 55, focus="yoshiko", fstop=2.0)
 
 
 def put_cert_on_desk(st):
@@ -488,7 +526,9 @@ def c707(st, t, d):
     put_cert_on_desk(st)
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "yoshiko", **mixf(F_SURPRISED, F_GENTLE, ramp(t, 1.0, 4.0)))
-    cam(st, MID + Vector((0, 1.40, 0.86)), MID + Vector((0, -0.10, 0.70)), 30)
+    # 2 人を北から、低い広角で。後ろの障子が光る逆光。ゆっくり横へ動く
+    u = ease(t / d)
+    cam(st, MID + lerpv((0.45, 1.30, 0.50), (-0.15, 1.15, 0.55), u), MID + Vector((0, -0.15, 0.62)), 28, focus="masako", fstop=2.8)
 
 
 def hands_joined(st, w_m, w_y):
@@ -520,8 +560,9 @@ def c708(st, t, d):
     hands_joined(st, ramp(t, 6.0, 7.2), reach)
     look(st, "masako", lambda: head_pos("yoshiko", st), (0, 8 * (1 - ramp(t, 7, 9)), 0))
     face(st, "masako", **mixf(F_SORROW, F_JOY_TEARS, ramp(t, 9, d)))
-    u = ramp(t, 2.0, d - 1.0)
-    cam(st, lerpv((0.42, -0.42, 0.84), MID + Vector((0, 1.35, 0.95)), u), lerpv((0.95, -0.30, 0.80), MID + Vector((0, -0.02, 0.72)), u), 45 - 13 * u)
+    # 南から（障子の側、順光）。芳子の寄り（望遠）から、引きながら広角へ変え、手を取り合う 2 人と手前の机まで見せる
+    u = ease(ramp(t, 2.0, d - 1.0))
+    cam(st, lerpv((0.30, -0.95, 0.84), (0.55, -1.25, 0.72), u), lerpv((0.95, -0.30, 0.80), MID + Vector((0, -0.05, 0.62)), u), 65 - 41 * u, focus="yoshiko", fstop=2.0 + 2.0 * u)
 
 
 def c709(st, t, d):
@@ -538,7 +579,10 @@ def c709(st, t, d):
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "masako", **F_JOY_TEARS)
     face(st, "yoshiko", **F_JOY_TEARS)
-    cam(st, MID + Vector((-0.10, 0.30, 0.55)), MID + Vector((0, -0.01, 0.43)), 45)
+    # つないだ手を北から低く、望遠で。後ろの障子の光で手の縁が光る
+    hands = MID + Vector((-0.04, -0.01, 0.40))
+    cp = lerpv((0.62, 0.58, 0.44), (0.60, 0.48, 0.43), ease(t / d))
+    cam(st, cp, hands + Vector((0, 0, 0.02)), 90, focus=hands, fstop=2.0)
 
 
 def c710(st, t, d):
@@ -551,7 +595,8 @@ def c710(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **mixf(F_JOY_TEARS, F_JOY, ramp(t, 0.8, 2.5)))
     face(st, "masako", **F_JOY_TEARS)
-    cam(st, (-0.13, -0.08, 0.88), (0.95, -0.34, 0.80), 45)
+    # 政子の右肩越しに芳子（望遠）。障子の側から光が当たる
+    cam(st, (-0.25, -0.75, 0.90), (0.95, -0.30, 0.80), 85, focus="yoshiko", fstop=1.8)
 
 
 def c711(st, t, d):
@@ -564,15 +609,21 @@ def c711(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **F_JOY_TEARS)
     face(st, "masako", **F_JOY_TEARS)
-    a = math.radians(60 + 75 * ease(t / d))
-    c = MID + Vector((0, 0, 0.70))
-    cam(st, c + Vector((math.cos(a) * 1.05, math.sin(a) * 1.05 - 0.05, 0.16)), c, 38)
+    # 北の少し高い所から見下ろし、ゆっくり回り込む。畳に落ちた格子の光の中の 2 人
+    a = math.radians(122 - 64 * ease(t / d))
+    c = MID + Vector((0, -0.05, 0.55))
+    cam(st, c + Vector((math.cos(a) * 1.30, math.sin(a) * 1.30, 0.72)), c, 30, focus="yoshiko", fstop=2.8)
 
 
 def c712(st, t, d):
     # 庭と春の空（差し込み）。空へ上がる
-    u = ease(t / d) ** 1.6
-    cam(st, (-0.6, -2.05, 0.95), lerpv((-3.0, -5.4, 1.1), (-2.6, -6.5, 6.5), u), 30)
+    # 縁側から庭の桃の木の花を見て、ゆっくり空へ上がる。最後に太陽が画面の上に入る（逆光、光芒）
+    u = ease(t / d) ** 1.4
+    cp = Vector((-0.7, -1.75, 0.95))
+    a = Vector((-2.9, -5.2, 1.2))
+    b = cp + Vector((-0.34, -0.87, 0.40)) * 8      # 太陽（-0.45, -0.72, 0.53）が左上に入り、ゴーストが右下へ出る向き
+    tg = a.lerp(b, u)
+    cam(st, cp, tg, 24, focus=fdist(cp, tg, a) * (1 - u) + 12 * u, fstop=4.0)
 
 
 def otedama(st, t):
@@ -606,8 +657,9 @@ def c713(st, t, d):
         look(st, key, lambda o=o, key=key: o.lerp(head_pos("masako" if key == "yoshiko" else "yoshiko", st), 0.5 + 0.5 * math.sin(t * 0.7) ** 2))
     face(st, "masako", **mixf(F_JOY, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
     face(st, "yoshiko", **mixf(F_FUN, F_JOY, 0.5 + 0.5 * math.sin(t * 0.9)))
+    # 畳すれすれから見上げる。障子の光を背に、お手玉が宙を舞う。少し寄る
     u = ease(t / d)
-    cam(st, MID + Vector((0, 1.30, 1.10)), MID + Vector((0, 0, 0.60)), 34 + 5 * u)
+    cam(st, lerpv((1.35, 0.60, 0.30), (1.20, 0.45, 0.32), u), MID + Vector((0, -0.10, 0.78)), 30, focus=MID + Vector((0, 0, 0.70)), fstop=2.8)
 
 
 def c714(st, t, d):
@@ -622,8 +674,11 @@ def c714(st, t, d):
     for key in KEYS:
         look(st, key, Vector((-3.0, -6.0, 1.8)), (0, -6, 0))
         face(st, key, **F_JOY)
-    u = ramp(t, d - 4.0, d)
-    cam(st, lerpv((0.12, 0.55, 0.88), (0.10, 1.05, 0.95), u), (0.10, -1.35, 0.88), 30)
+    # 部屋の中から、障子に並んだ 2 人の影。影の寄りから、ゆっくり引いて暗い部屋ごと見せる（左右対称）
+    u = ease(ramp(t, 1.0, d - 2.0))
+    cp = lerpv((0.0, -0.45, 0.85), (0.0, 1.10, 0.78), u)
+    tg = lerpv((0.0, -1.35, 0.88), (0.0, -1.35, 0.95), u)
+    cam(st, cp, tg, 50 - 26 * u, focus=fdist(cp, tg, (0.0, -1.35, 0.9)), fstop=4.0)
 
 
 CUT_FN = {"7-01": c701, "7-02": c702, "7-03": c703, "7-04": c704, "7-05": c705, "7-06": c706, "7-07": c707,
@@ -798,12 +853,16 @@ def apply(st):
         w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.82, 0.95, 1)
         w.node_tree.nodes["Background"].inputs[1].default_value = 0.8
     c = bpy.data.objects["cam_main"]
-    pos, tgt, lens = st.cam
-    c.location = pos
-    d = tgt - pos
+    cf = cam_frame(st)
+    c.location = cf["pos"]
     c.rotation_mode = 'QUATERNION'
-    c.rotation_quaternion = d.to_track_quat('-Z', 'Y')
-    c.data.lens = lens
+    c.rotation_quaternion = cf["q"]
+    c.data.lens = cf["lens"]
+    # Blender の確かめの絵にも同じピントと絞りを使う（人に合わせるときは目の高さの見当）
+    fd = cf["focus"] or (cf["who"] and (head_pos(KEYS[cf["who"] - 1], st) - cf["pos"]).dot(cf["fwd"])) or 30.0
+    c.data.dof.use_dof = True
+    c.data.dof.focus_distance = max(0.05, fd)
+    c.data.dof.aperture_fstop = cf["fstop"]
     bpy.context.view_layer.update()
     return st
 

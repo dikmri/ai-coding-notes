@@ -210,10 +210,7 @@ def sample_frames(f0, f1):
             rq = rig.to_gltf(arm.rotation_quaternion)
             row["chars"][k] = {"rot": rot, "hips": hips, "pos": g3(arm.location), "root": rq,
                                "hakama": ch["hakama"], "face": ch["face"], "look": g3(ch["look"]) if ch["look"] is not None else None}
-        cam = bpy.data.objects["cam_main"]
-        R = cam.matrix_world.to_3x3()
-        row["cam"] = {"pos": g3(cam.location), "fwd": g3(R @ Vector((0, 0, -1))), "up": g3(R @ Vector((0, 1, 0))),
-                      "fov": 2 * math.atan(12.0 / cam.data.lens)}
+        row["cam"] = cam_row(st)
         for nm in ("cert", "otedama0", "otedama1"):
             M, vis = st.props.get(nm, (Matrix.Identity(4), False))
             if vis:
@@ -223,6 +220,43 @@ def sample_frames(f0, f1):
         row["light"] = st.light
         rows.append(row)
     return rows, blist
+
+
+def cam_row(st):
+    """1 コマのカメラ（プレーヤーの軸）。ピントの距離 0 は「人の目に合わせる」（who: 1 芳子、2 政子）"""
+    cf = scene7.cam_frame(st)
+    return {"pos": g3(cf["pos"]), "fwd": g3(cf["fwd"]), "up": g3(cf["up"]), "fov": 2 * math.atan(12.0 / cf["lens"]),
+            "focus": cf["focus"], "who": cf["who"], "fstop": cf["fstop"]}
+
+
+def recam(tag_in, tag_out):
+    """焼いたコマ（frames-<tag_in>）の人の動きはそのままに、カメラだけを今の演出で計算し直して frames-<tag_out> と track を書く。
+    カットの区切りは焼いたときのものを使う（声の長さが変わっていても、動きとずれない）"""
+    t0 = time.time()
+    rows = [json.loads(l) for l in open(os.path.join(WORK, f"frames-{tag_in}.jsonl"), encoding="utf-8")]
+    old = json.load(open(os.path.join(OUT, "track.json"), encoding="utf-8"))
+    vo = {v["cut"]: v for v in old["voices"]}
+    tl = []
+    for c in old["cuts"]:
+        start = c["f0"] / scene7.FPS
+        v = vo.get(c["id"])
+        tl.append({"id": c["id"], "start": start, "dur": (c["f1"] - c["f0"]) / scene7.FPS,
+                   "voice": v and {"name": v["name"], "at": v["at"] - start, "len": v["len"], "who": v["who"], "text": v["text"]}})
+    saved = scene7._timeline
+    scene7._timeline = tl
+    try:
+        for f, r in enumerate(rows):
+            st = scene7.state(f / scene7.FPS)
+            assert st.cut == r["cut"], (f, st.cut, r["cut"])
+            r["cam"] = cam_row(st)
+        with open(os.path.join(WORK, f"frames-{tag_out}.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+            for r in rows:
+                f.write(json.dumps(r, separators=(",", ":")) + "\n")
+        res = write_track(tag_out)        # 声の時刻も焼いたときの区切りのまま
+    finally:
+        scene7._timeline = saved
+    log("recam", tag_in=tag_in, tag_out=tag_out, sec=round(time.time() - t0, 1))
+    return {**res, "sec": round(time.time() - t0, 1)}
 
 
 def bake(tag, chunk=240):
@@ -360,6 +394,11 @@ def write_track(tag):
         cam[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
     keep, v = chan([[r["cam"]["fov"]] for r in rows], 0.0005)
     cam["fov"] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
+    # ピント（m、0 = 人の目）・合わせる人（0 なし、1 芳子、2 政子）・絞り。古い焼き直しのコマには無い
+    if any("fstop" in r["cam"] for r in rows):
+        for nm, tol, dv in (("focus", 0.004, 0.0), ("who", 0.01, 0), ("fstop", 0.02, 2.8)):
+            keep, v = chan([[r["cam"].get(nm, dv)] for r in rows], tol)
+            cam[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
     props = {}
     for nm in ("cert", "otedama0", "otedama1"):
         fr = [f for f, r in enumerate(rows) if nm in r["props"]]
