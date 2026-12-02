@@ -35200,3 +35200,657 @@ def first(words: list[str]) -> str:
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261202-cache-pauses', c: 'trend', lv: 2, date: '2026-12-02',
+  t: '休憩が 5 分を超えると、エージェントの費用が増える様子を、プロンプトキャッシュの期限ごとに 1 日の時間割で計算する（5 分と 30 分のキャッシュ）',
+  y: 'きゅうけいが ごふんを こえると えーじぇんとの ひようが ふえる ようすを ぷろんぷと きゃっしゅの きげんごとに いちにちの じかんわりで けいさんする ごふんと さんじゅっぷんの きゃっしゅ',
+  tags: ['プロンプトキャッシュ', 'Claude', 'コーディングエージェント', 'Canvas', 'input type=range', 'light-dark()'],
+  d: 'Requesty（複数の AI の API を中継する会社）の記事「Claude 5-minute prompt cache vs GPT 30-minute cache: the cost of pauses」（2026-12-01）を元にした。Hacker News の上位に入った（取得時 341 点・150 件のコメント）。'
+    + '記事は 30 日分のコーディングエージェントの通信を調べ、開発者が 5 分を超えて席を外した後にプロンプトキャッシュを作り直す費用が、Claude の請求の 23.1%、GPT の請求の 9.3% だったと報告している。'
+    + '5〜30 分の休憩に限ると 15.2% と 0.8% で、差の大部分は既定のキャッシュの期限（Claude は 5 分、GPT-6.1 Sol は最低 30 分）から来ると書いている。数字は Requesty 自身の通信のもので、Requesty は複数の提供元をまたぐ中継を売っている。\n\n'
+    + 'エージェントは毎回、システムの指示・道具の定義・それまでの会話の全部を送り直す。キャッシュが生きていれば、前の部分は入力の単価の 0.05 倍で読める。期限が切れると、会話の全部を 1.25 倍で書き直す。'
+    + '例えば Opus 5.5（入力 100 万トークンあたり $4）で 21 万トークンの会話なら、読むと $0.04、書き直すと $1.05 になる。期限は要求を始めた時刻から数え、読むたびに延びる。\n\n'
+    + 'この見本は、休憩の長さを並べた 1 日の作業を作り、4 つのキャッシュの決まりで 1 回ずつの費用を計算して、時間割の上に並べる。決まりは、5 分、30 分、書き込みが 2 倍の 1 時間、5 分に見張りの送信を足したもの。'
+    + '時間割の赤い棒が期限切れで書き直した回、緑の帯がキャッシュが生きている時間で、右の金額は再生した時刻までの合計。'
+    + '見張りの送信は記事が試した直し方の 1 つで、4.5 分休んだら最後の要求を max_tokens: 0 で送り直してキャッシュを延ばす。上限の回数まで送っても戻らなければ、送った分は無駄になる。'
+    + '下の図は、休憩の長さと、戻った後の 1 回目に払う入力の費用の関係を描く。5 分・30 分・60 分の所で費用が段になって上がる。休憩の長さはカンマ区切りで書き換えられる。\n\n'
+    + '再現できていない所: 実際の通信の記録ではなく、作業の並びは乱数で作った例。やりとりの間隔（5〜50 秒）、1 回で増える長さ（500〜2,100 トークン）、出力の長さは決め打ち。'
+    + '会話の要約（compaction）と、応答に時間のかかる回が自分のキャッシュを切らす場合は入れていない。見張りは 5 回のやりとりの後から送り、記事の「深い会話ほど多く送る」調整はしていない。'
+    + '料金は Anthropic の料金表の値を使った。30 分の行は、記事の表のとおり GPT-6.1 Sol も同じ倍率（読み 0.05 倍・書き込み 1.25 倍）として、選んだ料金で計算した。Sonnet 5.5 を選ぶと、入力と出力の単価も記事の表の GPT-6.1 Sol と同じになる。',
+  p: 'キャッシュの期限は、最後に読み書きした時刻から数える。休憩の後の 1 回目は、期限内なら前の会話を 0.05 倍で読み、過ぎていれば全部を 1.25 倍（1 時間の決まりでは 2 倍）で書き直す。この差は 25 倍で、会話が長いほど金額が大きくなる。'
+    + '見張りの送信は 1 回ごとに 0.05 倍を払い、戻ったときの 1.2 倍の損を避ける。そのため、次の 4.5 分の間に戻る見込みが 0.05 ÷ 1.2 ≈ 4.2% を超えれば得になる（記事の式）。'
+    + '時間割と段の図は Canvas に描き、数字は caption と th のある表でも示す。つまみは label 付きの input type="range" で、値を output と aria-valuetext で伝える。'
+    + '色は light-dark() で決め、Canvas に描く色は、その色を付けた要素の getComputedStyle の color から読む（カスタムプロパティの値を直接読むと light-dark() の式のまま返るため）。',
+  refs: [
+    { title: 'Claude 5-minute prompt cache vs GPT 30-minute cache: the cost of pauses（Requesty のブログ、2026-12-01）', url: 'https://www.requesty.ai/blog/claude-5-minute-prompt-cache' },
+    { title: 'Hacker News: Claude 5-minute prompt cache vs GPT 30-minute cache: the cost of pauses', url: 'https://news.ycombinator.com/item?id=50717029' },
+    { title: 'Prompt caching（Claude Platform Docs。期限・料金の倍率）', url: 'https://platform.claude.com/docs/en/build-with-claude/prompt-caching' },
+  ],
+  html: `
+<div class="cp">
+  <div class="ctl">
+    <label>1 日の例 <select id="day"></select></label>
+    <label>料金 <select id="model"></select></label>
+    <label class="pz">休憩（分、カンマ区切り） <input id="pauses" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-describedby="msg"></label>
+    <label>見張りの上限 <input id="cap" type="range" min="0" max="8" step="1" value="4"> <output id="capv" for="cap">4 回</output></label>
+    <button id="seed" type="button">作業の並びを変える</button>
+    <button id="play" type="button">再生</button>
+  </div>
+  <p id="msg"></p>
+  <div class="tlbox"><canvas id="tl" role="img" aria-label="1 日の時間割"></canvas></div>
+  <p class="legend"><span><i class="k alive"></i>キャッシュが生きている時間</span><span><i class="k bar"></i>1 回の費用</span><span><i class="k miss"></i>期限切れで書き直した回</span><span><i class="k ping">▼</i>見張りの送信</span></p>
+  <div class="low">
+    <div class="tw" tabindex="0" role="region" aria-labelledby="sumcap">
+      <table>
+        <caption id="sumcap">1 日の費用（再生中は、その時刻までの合計）</caption>
+        <thead><tr><th scope="col">キャッシュの決まり</th><th scope="col">合計</th><th scope="col">作り直し</th><th scope="col">休憩で失った額</th><th scope="col">見張り</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <figure class="fig">
+      <figcaption>休憩の長さ（横）と、戻った後の 1 回目に払う入力の費用（縦）</figcaption>
+      <div class="cbox"><canvas id="cliff" role="img" aria-label="休憩の長さと、戻った後の 1 回目の入力の費用の図。5 分・30 分・60 分の所で費用が上がる"></canvas></div>
+      <p class="legend"><span><i class="k ln m5"></i>5 分</span><span><i class="k ln m30"></i>30 分</span><span><i class="k ln h1"></i>1 時間</span><span><i class="k ln ka"></i>5 分＋見張り</span></p>
+      <label class="lenrow">会話の長さ <input id="len" type="range" min="20000" max="400000" step="10000" value="210000"> <output id="lenv" for="len"></output></label>
+      <p id="at8"></p>
+    </figure>
+  </div>
+  <p id="note"></p>
+</div>`,
+  css: `
+:root {
+  color-scheme: light dark;
+  --fg: light-dark(#1c2128, #e3e7ed);
+  --muted: light-dark(#5b6470, #9aa3ae);
+  --bg: light-dark(#f7f8fa, #12151a);
+  --panel: light-dark(#ffffff, #1a1e24);
+  --line: light-dark(#d5dae0, #2f3540);
+  --grid: light-dark(#e8ebef, #262b34);
+  --alive: light-dark(#cdeadb, #1d4433);
+  --bar: light-dark(#7d8794, #8a94a2);
+  --miss: light-dark(#d22b2b, #ff6464);
+  --ping: light-dark(#0f7d68, #46d1b0);
+  --m5: light-dark(#b45f00, #f0a640);
+  --m30: light-dark(#2563c9, #78a8ff);
+  --h1: light-dark(#7446c2, #b394ff);
+  --ka: light-dark(#0f7d68, #46d1b0);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.cp { container-type: inline-size; padding: 10px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
+.ctl label { display: flex; gap: 6px; align-items: center; min-inline-size: 0; }
+.ctl select, .ctl input[type="text"] { font: inherit; max-inline-size: 100%; }
+.pz { flex: 1 1 26em; }
+.pz input { flex: 1; min-inline-size: 0; font-family: var(--mono); }
+input[type="range"] { accent-color: var(--m30); inline-size: 7.5em; }
+output { font-variant-numeric: tabular-nums; }
+button { font: inherit; padding: 3px 12px; }
+#msg, #note, #at8 { margin: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#at8 { color: var(--fg); }
+.tlbox { inline-size: 100%; block-size: 230px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; }
+.cbox { inline-size: 100%; block-size: 170px; }
+canvas { display: block; inline-size: 100%; block-size: 100%; }
+.legend { margin: 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; }
+.k { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 4px; vertical-align: -1px; font-style: normal; }
+.k.alive { background: var(--alive); }
+.k.bar { background: var(--bar); inline-size: 3px; }
+.k.miss { background: var(--miss); inline-size: 4px; }
+.k.ping { inline-size: auto; block-size: auto; color: var(--ping); font-size: 9px; vertical-align: 1px; }
+.k.ln { block-size: 3px; inline-size: 16px; vertical-align: 3px; }
+.k.m5 { background: var(--m5); }
+.k.m30 { background: var(--m30); }
+.k.h1 { background: var(--h1); }
+.k.ka { background: var(--ka); }
+.low { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin-block-start: 4px; }
+@container (min-width: 760px) { .low { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; } }
+.tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+table { border-collapse: collapse; inline-size: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+caption { text-align: start; padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
+th, td { padding: 4px 8px; border-block-start: 1px solid var(--grid); text-align: end; white-space: nowrap; }
+thead th { font-weight: 600; color: var(--muted); font-size: 11.5px; }
+thead th:first-child, tbody th { text-align: start; }
+tbody th { font-weight: normal; }
+.sw { display: inline-block; inline-size: 0.7em; block-size: 0.7em; border-radius: 2px; margin-inline-end: 6px; }
+.fig { margin: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 6px 8px 8px; display: grid; gap: 4px; min-inline-size: 0; }
+figcaption { font-size: 12px; color: var(--muted); }
+.lenrow { display: flex; gap: 8px; align-items: center; font-size: 12.5px; flex-wrap: wrap; }
+.thumb .ctl, .thumb .low, .thumb #msg, .thumb #note, .thumb .legend { display: none; }
+.thumb .cp { padding: 4px; }
+.thumb .tlbox { block-size: calc(100vh - 8px); }`,
+  core() {
+    // 料金の倍率（Anthropic の料金表）。読みの 0.05 倍は Opus 5.5 と Sonnet 5.5 の値。書き込みは 5 分なら 1.25 倍、1 時間なら 2 倍
+    const CP_RULES = [
+      { key: 'm5', label: '5 分', ttl: 300, read: 0.05, write: 1.25, ka: false },
+      { key: 'm30', label: '30 分', ttl: 1800, read: 0.05, write: 1.25, ka: false },
+      { key: 'h1', label: '1 時間（書き込み 2 倍）', ttl: 3600, read: 0.05, write: 2, ka: false },
+      { key: 'ka', label: '5 分＋見張りの送信', ttl: 300, read: 0.05, write: 1.25, ka: true },
+    ];
+    const CP_NONE = { key: 'none', label: 'キャッシュなし', ttl: 0, read: 1, write: 1, ka: false, off: true };
+    // 100 万トークンあたりのドル（Anthropic の料金表）
+    const CP_MODELS = [
+      { key: 'opus', label: 'Opus 5.5', input: 4, output: 20 },
+      { key: 'sonnet', label: 'Sonnet 5.5', input: 2, output: 10 },
+    ];
+    const CP_DAYS = [
+      { label: '5 分を超える休憩が 4 回の日', pauses: [2, 8, 3, 12, 1.5, 6, 4, 9, 2.5, 3] },
+      { label: '会議と昼休みがある日', pauses: [3, 45, 2, 70, 4, 1.5, 35, 6] },
+      { label: '画面の前で待つ日', pauses: [1, 2, 3, 4, 2, 1, 3, 4.5, 2, 3] },
+    ];
+    const CP_PING_EVERY = 270; // 4.5 分休んだら見張りを送る
+    const CP_PING_FROM = 5; // 5 回のやりとりの後から送る（短い会話では送らない）
+
+    function cpRng(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // 「2, 8、３．５」のような休憩の長さ（分）を読む。0 以下・600 分を超える値・数でない値は飛ばして数える
+    function cpParse(text) {
+      const norm = String(text).replace(/[０-９．]/g, (ch) => (ch === '．' ? '.' : String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)));
+      const pauses = [];
+      let bad = 0;
+      for (const part of norm.split(/[\s,、，;；]+/)) {
+        if (!part) continue;
+        const v = Number(part);
+        if (Number.isFinite(v) && v > 0 && v <= 600 && pauses.length < 40) pauses.push(v);
+        else bad++;
+      }
+      return { pauses, bad };
+    }
+
+    // 1 日の作業を作る。エージェントが続けて動く間（5〜50 秒おき）と、人の休憩が交互に来る
+    function cpSession(pauses, seed, opts = {}) {
+      const rnd = cpRng(seed);
+      const base = opts.base ?? 30000; // システムの指示と道具の定義
+      const turns = [];
+      let t = 0, prompt = base;
+      for (let b = 0; b <= pauses.length; b++) {
+        const n = 6 + Math.floor(rnd() * 11);
+        for (let k = 0; k < n; k++) {
+          if (turns.length) {
+            t += k === 0 ? pauses[b - 1] * 60 : 5 + Math.floor(rnd() * 46);
+            prompt += 500 + Math.floor(rnd() * 1601); // 道具の出力・差分・前の応答
+          }
+          turns.push({ t, prompt, out: 100 + Math.floor(rnd() * 801), human: k === 0 });
+        }
+      }
+      return { turns, end: t + 120 };
+    }
+
+    // 1 つの決まりで、やりとりを順に払っていく
+    function cpSimulate(session, rule, opts = {}) {
+      const price = opts.price ?? 4, outPrice = opts.outPrice ?? price * 5;
+      const cap = rule.ka ? (opts.cap ?? 4) : 0;
+      const from = opts.pingFrom ?? CP_PING_FROM;
+      const usd = (tok, mult) => tok * mult * price / 1e6;
+      const turns = session.turns;
+      const end = session.end ?? (turns.length ? turns[turns.length - 1].t : 0);
+      const ev = [], pings = [], touches = [];
+      let last = -Infinity, cached = 0;
+      let input = 0, output = 0, lost = 0, misses = 0, pingCost = 0;
+      for (let i = 0; i < turns.length; i++) {
+        const tu = turns[i];
+        // 見張り: 前に触れてから 4.5 分たつたびに、最後の要求を出力なしで送り直して期限を延ばす
+        if (cap > 0 && i >= from && cached > 0) {
+          let n = 0;
+          while (n < cap && last + CP_PING_EVERY < tu.t && CP_PING_EVERY <= rule.ttl) {
+            last += CP_PING_EVERY;
+            n++;
+            const c = usd(cached, rule.read);
+            pingCost += c;
+            pings.push({ t: last, cost: c });
+            touches.push(last);
+          }
+        }
+        let cost, kind, lostHere = 0;
+        if (rule.off) {
+          cost = usd(tu.prompt, 1);
+          kind = 'none';
+        } else if (cached > 0 && tu.t - last <= rule.ttl) {
+          cost = usd(cached, rule.read) + usd(tu.prompt - cached, rule.write);
+          kind = 'hit';
+        } else {
+          cost = usd(tu.prompt, rule.write);
+          kind = cached > 0 ? 'miss' : 'first';
+          if (cached > 0) {
+            lostHere = usd(cached, rule.write - rule.read);
+            lost += lostHere;
+            misses++;
+          }
+        }
+        const oc = tu.out * outPrice / 1e6;
+        input += cost;
+        output += oc;
+        ev.push({ t: tu.t, cost: cost + oc, input: cost, kind, lost: lostHere, prompt: tu.prompt });
+        last = tu.t;
+        cached = tu.prompt;
+        touches.push(tu.t);
+      }
+      // キャッシュが生きている時間（触れた時刻から期限まで）をつなげる
+      const alive = [];
+      if (!rule.off) {
+        for (const x of touches.sort((p, q) => p - q)) {
+          if (x > end) break;
+          const b = Math.min(end, x + rule.ttl);
+          const seg = alive[alive.length - 1];
+          if (seg && x <= seg[1]) seg[1] = Math.max(seg[1], b);
+          else alive.push([x, b]);
+        }
+      }
+      return { total: input + output + pingCost, input, output, pingCost, lost, misses, pings, ev, alive };
+    }
+
+    // 休憩の後の 1 回目に、前の会話（prefix トークン）の分として払う入力の費用。k は入力の単価の何倍か
+    function cpNextCost(rule, pauseSec, prefix, price, cap = 4) {
+      let last = 0, n = 0;
+      if (rule.ka) {
+        while (n < cap && last + CP_PING_EVERY < pauseSec && CP_PING_EVERY <= rule.ttl) {
+          last += CP_PING_EVERY;
+          n++;
+        }
+      }
+      const alive = pauseSec - last <= rule.ttl;
+      const k = n * rule.read + (alive ? rule.read : rule.write);
+      return { k, pings: n, alive, cost: prefix * k * price / 1e6 };
+    }
+
+    // 見張りが得になる「戻る見込み」の下限（記事の式 read / (write - read)）
+    function cpBreakEven(read, write) {
+      return read / (write - read);
+    }
+
+    function cpDay(session, model, cap) {
+      const opts = { price: model.input, outPrice: model.output, cap };
+      return [...CP_RULES, CP_NONE].map((rule) => ({ rule, r: cpSimulate(session, rule, opts) }));
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const dayEl = $('day'), modelEl = $('model'), pzEl = $('pauses'), capEl = $('cap'), capOut = $('capv');
+    const seedBtn = $('seed'), playBtn = $('play'), msgEl = $('msg'), rowsEl = $('rows'), noteEl = $('note');
+    const tlCv = $('tl'), clCv = $('cliff'), lenEl = $('len'), lenOut = $('lenv'), at8El = $('at8');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const DUR = 9000;
+    const SHORT = { m5: '5 分', m30: '30 分', h1: '1 時間', ka: '5 分+見張り' };
+
+    const money = (v) => '$' + (v > 0 && v < 0.1 ? v.toFixed(3) : v.toFixed(2));
+    const fmtK = (n) => Math.round(n / 1000) + 'k';
+    const fmtMin = (m) => (m < 10 && m % 1 ? m.toFixed(1) : String(Math.round(m))) + ' 分';
+    const fmtDur = (s) => `${Math.floor(s / 3600)} 時間 ${Math.round(s % 3600 / 60)} 分`;
+
+    // 色は light-dark() で決めてあるので、その色を付けた要素の計算値から読む
+    const palBox = document.createElement('div');
+    palBox.hidden = true;
+    document.body.append(palBox);
+    const PAL_KEYS = ['fg', 'muted', 'grid', 'alive', 'bar', 'miss', 'ping', 'm5', 'm30', 'h1', 'ka'];
+    const pal = {};
+    function readPal() {
+      palBox.replaceChildren(...PAL_KEYS.map((k) => {
+        const i = document.createElement('i');
+        i.style.color = `var(--${k})`;
+        return i;
+      }));
+      PAL_KEYS.forEach((k, n) => { pal[k] = getComputedStyle(palBox.children[n]).color; });
+    }
+    readPal();
+
+    CP_DAYS.forEach((d, n) => dayEl.add(new Option(d.label, String(n))));
+    dayEl.add(new Option('手で入力した休憩', '-1'));
+    CP_MODELS.forEach((m, n) => modelEl.add(new Option(`${m.label}（入力 $${m.input}・出力 $${m.output}）`, String(n))));
+
+    const ROWS = [...CP_RULES, CP_NONE];
+    const cells = ROWS.map((rule) => {
+      const tr = rowsEl.insertRow();
+      const th = document.createElement('th');
+      th.scope = 'row';
+      if (!rule.off) {
+        const sw = document.createElement('span');
+        sw.className = 'sw';
+        sw.style.background = `var(--${rule.key})`;
+        th.append(sw);
+      }
+      th.append(rule.label);
+      tr.append(th);
+      return [tr.insertCell(), tr.insertCell(), tr.insertCell(), tr.insertCell()];
+    });
+
+    let seedNo = 1, session = cpSession([], 1), results = [], model = CP_MODELS[0];
+    let playT = Infinity, playing = false, raf = 0, t0 = 0, onEnd = null;
+
+    function sumAt(r, T) {
+      if (T === Infinity) return { total: r.total, misses: r.misses, lost: r.lost, pings: r.pings.length, pingCost: r.pingCost };
+      let total = 0, misses = 0, lost = 0, pings = 0, pingCost = 0;
+      for (const e of r.ev) {
+        if (e.t > T) break;
+        total += e.cost;
+        lost += e.lost;
+        if (e.kind === 'miss') misses++;
+      }
+      for (const p of r.pings) {
+        if (p.t > T) break;
+        total += p.cost;
+        pingCost += p.cost;
+        pings++;
+      }
+      return { total, misses, lost, pings, pingCost };
+    }
+
+    function fillTable() {
+      results.forEach((x, n) => {
+        const s = sumAt(x.r, playT);
+        const c = cells[n];
+        c[0].textContent = money(s.total);
+        c[1].textContent = x.rule.off ? '—' : s.misses + ' 回';
+        c[2].textContent = x.rule.off ? '—' : `${money(s.lost)}（${s.total > 0 ? Math.round(s.lost / s.total * 100) : 0}%）`;
+        c[3].textContent = x.rule.ka ? `${s.pings} 回・${money(s.pingCost)}` : '—';
+      });
+    }
+
+    function fit(cv) {
+      const w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight);
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+    function seg(ctx, xa, ya, xb, yb) {
+      ctx.beginPath();
+      ctx.moveTo(xa, ya);
+      ctx.lineTo(xb, yb);
+      ctx.stroke();
+    }
+
+    function drawTl() {
+      const { ctx, w, h } = fit(tlCv);
+      ctx.clearRect(0, 0, w, h);
+      if (w < 60 || h < 60 || !results.length) return;
+      const lanes = results.filter((x) => !x.rule.off);
+      ctx.textBaseline = 'middle';
+      ctx.font = '11px system-ui, sans-serif';
+      const padL = 10 + Math.max(...lanes.map((x) => ctx.measureText(SHORT[x.rule.key]).width));
+      ctx.font = '11px ui-monospace, Consolas, monospace';
+      const padR = 10 + ctx.measureText('$00.00').width;
+      const top = 18, act = 18, bottom = 4;
+      const x0 = padL + 4, x1 = w - padR;
+      if (x1 - x0 < 20) return;
+      const T = session.end;
+      const X = (t) => x0 + (x1 - x0) * t / T;
+      const shownT = Math.min(playT, T);
+
+      // 時刻の目盛り
+      const step = T <= 7200 ? 900 : T <= 18000 ? 1800 : 3600;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.grid;
+      ctx.fillStyle = pal.muted;
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (let s = 0; s <= T; s += step) {
+        const x = Math.round(X(s)) + 0.5;
+        seg(ctx, x, top - 4, x, h - bottom);
+        ctx.fillText(`${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`, x, 8);
+      }
+
+      // 作業の列: 細い線がエージェントのやりとり、高い線が休憩の後に人が戻った回
+      const ay = top + act / 2;
+      ctx.textAlign = 'left';
+      ctx.fillText('作業', 4, ay);
+      ctx.textAlign = 'center';
+      const turns = session.turns;
+      for (let i = 0; i < turns.length; i++) {
+        const tu = turns[i];
+        if (tu.t > shownT) break;
+        const x = Math.round(X(tu.t)) + 0.5;
+        ctx.strokeStyle = tu.human ? pal.fg : pal.bar;
+        seg(ctx, x, ay - (tu.human ? 6 : 3), x, ay + (tu.human ? 6 : 3));
+        if (tu.human && i > 0) {
+          const gap = tu.t - turns[i - 1].t;
+          if (gap >= 300) {
+            const label = fmtMin(gap / 60);
+            const xa = X(turns[i - 1].t);
+            if (x - xa > ctx.measureText(label).width + 8) {
+              ctx.fillStyle = pal.muted;
+              ctx.fillText(label, (xa + x) / 2, ay);
+            }
+          }
+        }
+      }
+
+      // 決まりごとの段。棒の高さは全部の段で同じ目盛り
+      const ly0 = top + act + 2, lh = (h - ly0 - bottom) / lanes.length;
+      let maxC = 0;
+      for (const x of lanes) for (const e of x.r.ev) maxC = Math.max(maxC, e.cost);
+      lanes.forEach((x, n) => {
+        const y = ly0 + n * lh, base = y + lh - 3, bh = Math.max(4, lh - 8), band = bh * 0.35;
+        ctx.strokeStyle = pal.grid;
+        seg(ctx, x0, Math.round(y) + 0.5, x1, Math.round(y) + 0.5);
+        ctx.font = '11px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = pal[x.rule.key];
+        ctx.fillText(SHORT[x.rule.key], 4, y + lh / 2);
+        ctx.fillStyle = pal.alive;
+        for (const [a, b] of x.r.alive) {
+          if (a > shownT) break;
+          const xa = X(a), xb = X(Math.min(b, shownT));
+          ctx.fillRect(xa, base - band, Math.max(1, xb - xa), band);
+        }
+        for (const e of x.r.ev) {
+          if (e.t > shownT) break;
+          const hh = Math.max(1.5, bh * e.cost / maxC);
+          const miss = e.kind === 'miss';
+          ctx.fillStyle = miss ? pal.miss : pal.bar;
+          ctx.fillRect(Math.round(X(e.t)) - (miss ? 1.5 : 0.5), base - hh, miss ? 3 : 1, hh);
+        }
+        ctx.fillStyle = pal.ping;
+        for (const p of x.r.pings) {
+          if (p.t > shownT) break;
+          const px = X(p.t), py = base - band - 1;
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py - 5);
+          ctx.lineTo(px + 3, py - 5);
+          ctx.lineTo(px, py);
+          ctx.fill();
+        }
+        ctx.font = '11px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = pal.fg;
+        ctx.fillText(money(sumAt(x.r, playT).total), w - 4, y + lh / 2);
+      });
+
+      if (playT < T) {
+        ctx.strokeStyle = pal.fg;
+        const cx = Math.round(X(playT)) + 0.5;
+        seg(ctx, cx, top - 4, cx, h - bottom);
+      }
+    }
+
+    function niceStep(v) {
+      const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))));
+      for (const m of [1, 2, 5, 10]) if (m * p >= v) return m * p;
+      return 10 * p;
+    }
+
+    function drawCliff() {
+      const { ctx, w, h } = fit(clCv);
+      ctx.clearRect(0, 0, w, h);
+      if (w < 80 || h < 60) return;
+      const P = Number(lenEl.value), cap = Number(capEl.value), price = model.input;
+      const maxMin = 75;
+      let maxV = 0;
+      for (const r of CP_RULES) for (let s = 0; s <= maxMin * 60; s += 30) maxV = Math.max(maxV, cpNextCost(r, s, P, price, cap).cost);
+      maxV *= 1.08;
+      ctx.font = '10px ui-monospace, Consolas, monospace';
+      const padL = 8 + ctx.measureText(money(maxV)).width, padB = 16, padT = 6, padR = 10;
+      const X = (m) => padL + (w - padL - padR) * m / maxMin;
+      const Y = (v) => h - padB - (h - padB - padT) * v / maxV;
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.grid;
+      ctx.fillStyle = pal.muted;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      const ys = niceStep(maxV / 4);
+      for (let v = 0; v <= maxV; v += ys) {
+        const y = Math.round(Y(v)) + 0.5;
+        seg(ctx, padL, y, w - padR, y);
+        ctx.fillText(money(v), padL - 4, y);
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = '10px system-ui, sans-serif';
+      for (let m = 0; m <= maxMin; m += 15) {
+        const x = Math.round(X(m)) + 0.5;
+        seg(ctx, x, padT, x, h - padB);
+        ctx.fillText(m + ' 分', Math.min(x, w - 14), h - padB + 3);
+      }
+      // 階段の線。下に重なる線から先に描く
+      ctx.lineWidth = 2;
+      for (const key of ['h1', 'm30', 'ka', 'm5']) {
+        const r = CP_RULES.find((x) => x.key === key);
+        ctx.strokeStyle = pal[key];
+        ctx.beginPath();
+        let py = 0;
+        for (let s = 0; s <= maxMin * 60; s += 3) {
+          const x = X(s / 60), y = Y(cpNextCost(r, s, P, price, cap).cost);
+          if (s === 0) ctx.moveTo(x, y);
+          else { ctx.lineTo(x, py); ctx.lineTo(x, y); }
+          py = y;
+        }
+        ctx.stroke();
+      }
+    }
+
+    function updAt8() {
+      const P = Number(lenEl.value), cap = Number(capEl.value);
+      at8El.textContent = `8 分休んだ後の 1 回目（${fmtK(P)} トークン、${model.label}）: `
+        + CP_RULES.map((r) => `${SHORT[r.key]} ${money(cpNextCost(r, 480, P, model.input, cap).cost)}`).join('・');
+    }
+
+    function drawAll() {
+      drawTl();
+      drawCliff();
+      fillTable();
+      updAt8();
+    }
+
+    function recompute() {
+      const { pauses, bad } = cpParse(pzEl.value);
+      model = CP_MODELS[Number(modelEl.value)] || CP_MODELS[0];
+      session = cpSession(pauses, seedNo);
+      results = cpDay(session, model, Number(capEl.value));
+      const lastP = session.turns[session.turns.length - 1].prompt;
+      msgEl.textContent = (bad ? `読めなかった値を ${bad} 個飛ばした。` : '')
+        + `休憩 ${pauses.length} 回・やりとり ${session.turns.length} 回・${fmtDur(session.end)}・最後の会話は ${fmtK(lastP)} トークン`;
+      pzEl.setAttribute('aria-invalid', bad ? 'true' : 'false');
+      const by = Object.fromEntries(results.map((x) => [x.rule.key, x.r]));
+      const gain = by.m5.total - by.ka.total;
+      noteEl.textContent = `見張りの送信は、次の 4.5 分の間に戻る見込みが ${(cpBreakEven(0.05, 1.25) * 100).toFixed(1)}%（0.05 ÷ 1.2）を超えれば得になる。`
+        + `この日は、見張りを送ると 5 分のままより ${gain >= 0 ? money(gain) + ' 安い' : money(-gain) + ' 高い'}。`;
+      tlCv.setAttribute('aria-label', '1 日の時間割。' + results.filter((x) => !x.rule.off)
+        .map((x) => `${x.rule.label}: 作り直し ${x.r.misses} 回・合計 ${money(x.r.total)}`).join('、'));
+      drawAll();
+    }
+
+    function frame(now) {
+      const p = Math.min(1, Math.max(0, (now - t0) / DUR));
+      playT = p * session.end;
+      drawTl();
+      fillTable();
+      if (p < 1) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        playing = false;
+        playT = Infinity;
+        playBtn.textContent = '再生';
+        drawTl();
+        fillTable();
+        if (onEnd) onEnd();
+      }
+    }
+    function startPlay() {
+      cancelAnimationFrame(raf);
+      if (reduce) {
+        playT = Infinity;
+        drawAll();
+      } else {
+        playing = true;
+        playBtn.textContent = '止める';
+        t0 = performance.now();
+        playT = 0;
+        drawAll();
+        raf = requestAnimationFrame(frame);
+      }
+    }
+    function stopPlay() {
+      cancelAnimationFrame(raf);
+      playing = false;
+      playT = Infinity;
+      playBtn.textContent = '再生';
+      drawAll();
+    }
+
+    function loadDay(n) {
+      dayEl.value = String(n);
+      pzEl.value = CP_DAYS[n].pauses.join(', ');
+      recompute();
+    }
+    function syncCap() {
+      capOut.textContent = capEl.value + ' 回';
+      capEl.setAttribute('aria-valuetext', capEl.value + ' 回まで');
+    }
+    function syncLen() {
+      const v = Number(lenEl.value);
+      lenOut.textContent = fmtK(v) + ' トークン';
+      lenEl.setAttribute('aria-valuetext', v.toLocaleString('ja-JP') + ' トークン');
+    }
+
+    playBtn.addEventListener('click', () => (playing ? stopPlay() : startPlay()));
+    dayEl.addEventListener('change', () => {
+      const n = Number(dayEl.value);
+      if (n >= 0) { loadDay(n); startPlay(); }
+    });
+    let typing = 0;
+    pzEl.addEventListener('input', () => {
+      dayEl.value = '-1';
+      clearTimeout(typing);
+      typing = setTimeout(recompute, 200);
+    });
+    modelEl.addEventListener('change', recompute);
+    capEl.addEventListener('input', () => { syncCap(); recompute(); });
+    lenEl.addEventListener('input', () => { syncLen(); drawCliff(); updAt8(); });
+    seedBtn.addEventListener('click', () => { seedNo++; recompute(); startPlay(); });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readPal(); drawAll(); });
+    const ro = new ResizeObserver(() => { drawTl(); drawCliff(); });
+    ro.observe(tlCv);
+    ro.observe(clCv);
+
+    syncCap();
+    syncLen();
+    if (window.THUMB) {
+      // 一覧の小窓では時間割だけを見せ、1 日の例を順に再生する
+      document.body.classList.add('thumb');
+      let k = 0;
+      const next = () => {
+        loadDay(k);
+        k = (k + 1) % CP_DAYS.length;
+        if (reduce) setTimeout(next, 4000);
+        else startPlay();
+      };
+      onEnd = () => setTimeout(next, 1500);
+      next();
+    } else {
+      loadDay(0);
+      startPlay();
+    }
+  },
+});

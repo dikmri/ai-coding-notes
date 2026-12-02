@@ -5021,3 +5021,104 @@ test('型検査器: 書きかけや壊れた入力でも例外を出さず、文
     '7:文字列が閉じていない',
   ]);
 });
+
+const CACHE = 'tr-20261202-cache-pauses';
+
+test('キャッシュの休憩: 休憩の長さを読み、全角の数字も受け付け、読めない値を数える', () => {
+  const { cpParse } = trendCore(CACHE, ['cpParse']);
+  const r = cpParse('2, 8、３．５ ,x, -1, 700  12');
+  assert.equal(JSON.stringify(r.pauses), '[2,8,3.5,12]');
+  assert.equal(r.bad, 3);
+  assert.equal(cpParse('').pauses.length, 0);
+  assert.equal(cpParse('').bad, 0);
+});
+
+test('キャッシュの休憩: 5 分・30 分・1 時間の段差と、記事の 21 万トークンの例', () => {
+  const { cpNextCost, CP_RULES, cpBreakEven } = trendCore(CACHE, ['cpNextCost', 'CP_RULES', 'cpBreakEven']);
+  const [m5, m30, h1, ka] = CP_RULES;
+  assert.equal(cpNextCost(m5, 300, 1e6, 1).k, 0.05);
+  assert.equal(cpNextCost(m5, 301, 1e6, 1).k, 1.25);
+  assert.equal(cpNextCost(m30, 1799, 1e6, 1).k, 0.05);
+  assert.equal(cpNextCost(m30, 1801, 1e6, 1).k, 1.25);
+  assert.equal(cpNextCost(h1, 3599, 1e6, 1).k, 0.05);
+  assert.equal(cpNextCost(h1, 3601, 1e6, 1).k, 2);
+  // Opus 5.5（入力 $4）で 21 万トークン: 読むと $0.042、書き直すと $1.05（記事の例）
+  assert.ok(near(cpNextCost(m5, 240, 210000, 4).cost, 0.042));
+  assert.ok(near(cpNextCost(m5, 480, 210000, 4).cost, 1.05));
+  // 見張り: 8 分の休憩は 1 回送って読める。40 分の休憩は 4 回送っても切れる。上限 0 なら 5 分と同じ
+  const a = cpNextCost(ka, 480, 1e6, 1, 4);
+  assert.equal(a.pings, 1);
+  assert.equal(a.alive, true);
+  assert.ok(near(a.k, 0.1));
+  const b = cpNextCost(ka, 2400, 1e6, 1, 4);
+  assert.equal(b.pings, 4);
+  assert.equal(b.alive, false);
+  assert.ok(near(b.k, 1.45));
+  assert.equal(cpNextCost(ka, 480, 1e6, 1, 0).k, 1.25);
+  // 見張りが得になる戻る見込みは 0.05 ÷ 1.2 ≈ 4.2%
+  assert.ok(near(cpBreakEven(0.05, 1.25), 0.05 / 1.2));
+  assert.equal((cpBreakEven(0.05, 1.25) * 100).toFixed(1), '4.2');
+});
+
+test('キャッシュの休憩: 手で作った 3 回のやりとりの費用と、キャッシュが生きている時間', () => {
+  const { cpSimulate, CP_RULES, CP_NONE } = trendCore(CACHE, ['cpSimulate', 'CP_RULES', 'CP_NONE']);
+  const [m5, m30, h1, ka] = CP_RULES;
+  const s = { turns: [{ t: 0, prompt: 100000, out: 0 }, { t: 60, prompt: 101000, out: 0 }, { t: 540, prompt: 102000, out: 0 }], end: 600 };
+  const o = { price: 1, outPrice: 5, cap: 4, pingFrom: 0 };
+  const r5 = cpSimulate(s, m5, o);
+  // 0.125（最初の書き込み）+ 0.00625（読み 0.005 と増えた分 0.00125）+ 0.1275（8 分後に全部を書き直す）
+  assert.ok(near(r5.total, 0.25875));
+  assert.equal(r5.misses, 1);
+  assert.ok(near(r5.lost, 101000 * 1.2 / 1e6));
+  assert.equal(JSON.stringify(r5.ev.map((e) => e.kind)), '["first","hit","miss"]');
+  assert.equal(JSON.stringify(r5.alive), '[[0,360],[540,600]]');
+  const r30 = cpSimulate(s, m30, o);
+  assert.ok(near(r30.total, 0.13755));
+  assert.equal(r30.misses, 0);
+  const rk = cpSimulate(s, ka, o);
+  assert.equal(rk.pings.length, 1);
+  assert.equal(rk.pings[0].t, 330);
+  assert.equal(rk.misses, 0);
+  assert.ok(near(rk.total, 0.1426));
+  assert.equal(JSON.stringify(rk.alive), '[[0,600]]');
+  assert.ok(near(cpSimulate(s, h1, o).total, 0.21405));
+  assert.ok(near(cpSimulate(s, CP_NONE, o).total, 0.303));
+  // 見張りは pingFrom 回のやりとりの後から送る
+  assert.equal(cpSimulate(s, ka, { ...o, pingFrom: 5 }).pings.length, 0);
+  // 出力も数える
+  const s2 = { turns: [{ t: 0, prompt: 1000, out: 2000 }], end: 10 };
+  assert.ok(near(cpSimulate(s2, m5, o).total, 1000 * 1.25 / 1e6 + 2000 * 5 / 1e6));
+});
+
+test('キャッシュの休憩: 1 日の作業は種で決まり、休憩の長さどおりに間が空く', () => {
+  const { cpSession, cpDay, CP_MODELS, CP_DAYS } = trendCore(CACHE, ['cpSession', 'cpDay', 'CP_MODELS', 'CP_DAYS']);
+  const pauses = [2, 8, 45];
+  const a = cpSession(pauses, 7), b = cpSession(pauses, 7);
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  assert.notEqual(JSON.stringify(cpSession(pauses, 8)), JSON.stringify(a));
+  assert.equal(a.turns.filter((x) => x.human).length, pauses.length + 1);
+  const gaps = [];
+  for (let i = 1; i < a.turns.length; i++) {
+    assert.ok(a.turns[i].prompt > a.turns[i - 1].prompt);
+    const g = a.turns[i].t - a.turns[i - 1].t;
+    if (a.turns[i].human) gaps.push(g);
+    else assert.ok(g >= 5 && g <= 50, String(g));
+  }
+  assert.equal(JSON.stringify(gaps), '[120,480,2700]');
+  // 5 分は 8 分と 45 分の 2 回、30 分は 45 分の 1 回だけ作り直す。見張りは 8 分を守り、45 分で切れる
+  const rows = cpDay(a, CP_MODELS[0], 4);
+  const by = Object.fromEntries(rows.map((x) => [x.rule.key, x.r]));
+  assert.equal(by.m5.misses, 2);
+  assert.equal(by.m30.misses, 1);
+  assert.equal(by.h1.misses, 0);
+  assert.equal(by.ka.misses, 1);
+  assert.equal(by.ka.pings.length, 5);
+  for (const k of ['m5', 'm30', 'h1', 'ka']) assert.ok(by.none.total > by[k].total, k);
+  assert.ok(by.m30.total < by.m5.total);
+  // 用意した 1 日の例は、どれも 5 分の決まりで休憩の数だけ間が空く
+  for (const d of CP_DAYS) {
+    const s = cpSession(d.pauses, 1);
+    const r = cpDay(s, CP_MODELS[0], 4);
+    assert.equal(r[0].r.misses, d.pauses.filter((m) => m * 60 > 300).length, d.label);
+  }
+});
