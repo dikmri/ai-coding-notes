@@ -262,6 +262,37 @@ def recam(tag_in, tag_out):
     return {**res, "sec": round(time.time() - t0, 1)}
 
 
+def rebake_cuts(tag_in, tag_out, ids):
+    """焼いたコマのうち、カット ids の分だけ姿勢を今の演出で焼き直し、frames-<tag_out> を書く（区切りは track.json のまま）。
+    そのあと recam(tag_out, tag_out) でカメラ・表情と track を書く"""
+    t0 = time.time()
+    rows = [json.loads(l) for l in open(os.path.join(WORK, f"frames-{tag_in}.jsonl"), encoding="utf-8")]
+    old = json.load(open(os.path.join(OUT, "track.json"), encoding="utf-8"))
+    vo = {v["cut"]: v for v in old["voices"]}
+    tl = []
+    for c in old["cuts"]:
+        start = c["f0"] / scene7.FPS
+        v = vo.get(c["id"])
+        tl.append({"id": c["id"], "start": start, "dur": (c["f1"] - c["f0"]) / scene7.FPS,
+                   "voice": v and {"name": v["name"], "at": v["at"] - start, "len": v["len"], "who": v["who"], "text": v["text"]}})
+    saved = scene7._timeline
+    scene7._timeline = tl
+    n = 0
+    try:
+        for c in old["cuts"]:
+            if c["id"] in ids:
+                new, _ = sample_frames(c["f0"], c["f1"])
+                rows[c["f0"]:c["f1"]] = new
+                n += len(new)
+    finally:
+        scene7._timeline = saved
+    with open(os.path.join(WORK, f"frames-{tag_out}.jsonl"), "w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, separators=(",", ":")) + "\n")
+    log("rebake_cuts", tag_in=tag_in, tag_out=tag_out, ids=list(ids), frames=n, sec=round(time.time() - t0, 1))
+    return {"frames": n, "sec": round(time.time() - t0, 1)}
+
+
 def bake(tag, chunk=240):
     """全部のコマを読んで H:/test/yuri-anime/export/frames-<tag>.jsonl へ（途中から続けられる。演出を変えたら tag を変える）"""
     os.makedirs(WORK, exist_ok=True)

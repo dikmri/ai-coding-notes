@@ -284,7 +284,7 @@ F_SORROW = {"brw_sorrow": 0.85, "eye_sorrow": 0.55, "mth_sorrow": 0.45, "tear": 
 F_TEARFUL = {"brw_sorrow": 1.0, "eye_sorrow": 0.45, "mth_down": 0.6, "mth_sorrow": 0.2, "tear": 0.8}   # 涙をこらえる
 F_APOLOGY = {"blink": 1.0, "brw_sorrow": 1.0, "mth_sorrow": 0.5, "mth_down": 0.35}           # 目を閉じて謝る
 F_SURPRISED = {"brw_surprised": 0.6, "eye_surprised": 0.45, "mth_surprised": 0.15}           # 小さく驚く
-F_SHAKE = {"brw_sorrow": 0.5, "eye_joy": 0.15, "mth_up": 0.3, "blink": 0.5, "tear": 0.3}                  # 伏し目で首を振る
+F_SHAKE = {"brw_sorrow": 0.6, "eye_joy": 0.3, "mth_fun": 0.45, "blink": 0.35, "tear": 0.3}                # 伏し目で、やさしく首を振る
 F_GENTLE = {"brw_sorrow": 0.3, "eye_joy": 0.2, "mth_up": 0.6, "mth_fun": 0.2, "tear": 0.3}                # 口を閉じた微笑み
 F_JOY_TEARS = {"brw_sorrow": 0.6, "eye_joy": 0.25, "mth_fun": 0.5, "tear": 1.0}            # 涙をためて微笑む（目を細めすぎると涙の光が隠れる）
 F_TEARS_CLOSED = {"blink": 1.0, "brw_sorrow": 0.5, "mth_fun": 0.55, "mth_up": 0.2}           # 目を閉じて微笑む
@@ -400,10 +400,13 @@ def c703(st, t, d):
     standing(st, "masako", (-1.50, -1.85, 0.0), 180)
     look(st, "masako", Vector((-1.5, 0.0, 1.3)))
     st.shoji[0] = SHOJI_OPEN * ramp(t, d - 0.8, d) * 0.4
-    # 机の西の端の上、低い所から見上げる。手前に証書の裏（障子の光が透ける）をぼかし、読む芳子の顔にピント。最後に障子の方へ顔を向ける
+    # 芳子の右肩越しに、読んでいる証書の表へゆっくり寄る（手前に髪をぼかして入れる）。最後に障子の方へピントを送る
     u = ease(t / d)
-    cp = lerpv((0.58, -1.02, 0.58), (0.63, -0.93, 0.61), u)
-    cam(st, cp, Vector((1.0, -0.36, 0.76)), 40, focus="yoshiko", fstop=2.0)
+    cp = lerpv((0.55, 0.06, 1.06), (0.62, -0.02, 1.01), u)
+    tg = lerpv((1.0, -0.68, 0.52), (0.98, -0.70, 0.55), u)
+    cert = st.props["cert"][0].translation
+    rack = ramp(t, d - 1.3, d - 0.4)
+    cam(st, cp, tg, 50, focus=fdist(cp, tg, cert) * (1 - rack) + fdist(cp, tg, (0.6, -1.35, 0.9)) * rack, fstop=2.0)
 
 
 def c704(st, t, d):
@@ -485,13 +488,14 @@ def masako_bow(st, amount, hands_down):
 def c705(st, t, d):
     # 政子の顔（寄り、正面やや下から）。手をついて頭を下げる
     hd = ramp(t, 0.0, 0.9)
-    bow = ramp(t, 0.4, 1.4) * 0.55
+    bow = ramp(t, 0.4, 1.6) * 0.8
     masako_bow(st, bow, hd)
     face(st, "masako", **mixf(F_TEARFUL, F_APOLOGY, ramp(t, 0.5, 1.1)))   # 頭を下げながら目を閉じる
     look(st, "masako", None, (0, 18 * bow, 0))
     yoshiko_lap(st, t)
-    # 望遠の寄り、やや下から。芳子の脇をかすめて政子の顔を撮り、奥の床の間をぼかす。頭を下げるのを追う
-    cam(st, (1.38, -1.02, 0.64), lerpv((0.28, -0.30, 0.78), (0.36, -0.30, 0.64), ramp(t, 0.4, 1.4)), 70, focus="masako", fstop=2.0)
+    # 南東（障子の側）から、政子を斜め前から。畳に手をつき、頭を下げるのを追って下へ振る。芳子は画面の外
+    u = ramp(t, 0.4, 1.6)
+    cam(st, lerpv((0.80, -1.12, 0.64), (0.74, -1.06, 0.60), ease(t / d)), lerpv((0.20, -0.30, 0.60), (0.24, -0.30, 0.48), u), 28, focus="masako", fstop=2.0)
 
 
 def yoshiko_lap(st, t, surprised=0.0, look_down=1.0):
@@ -586,10 +590,10 @@ def c709(st, t, d):
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "masako", **F_JOY_TEARS)
     face(st, "yoshiko", **F_JOY_TEARS)
-    # つないだ手を北から低く、望遠で。後ろの障子の光で手の縁が光る
+    # つないだ手を南の斜め上から。2 人の膝と、重なった手を画面の中心に置き、ゆっくり寄る
     hands = MID + Vector((-0.04, -0.01, 0.40))
-    cp = lerpv((0.62, 0.58, 0.44), (0.60, 0.48, 0.43), ease(t / d))
-    cam(st, cp, hands + Vector((0, 0, 0.02)), 90, focus=hands, fstop=2.0)
+    cp = lerpv((0.70, -0.98, 0.98), (0.66, -0.86, 0.90), ease(t / d))
+    cam(st, cp, hands + Vector((0, 0, 0.01)), 50, focus=hands, fstop=2.0)
 
 
 def c710(st, t, d):
@@ -600,7 +604,7 @@ def c710(st, t, d):
     hands_joined(st, 1.0, 1.0)
     look(st, "yoshiko", lambda: head_pos("masako", st))
     look(st, "masako", lambda: head_pos("yoshiko", st))
-    face(st, "yoshiko", **{**mixf(F_JOY_TEARS, F_JOY, 0.5 * ramp(t, 1.5, 3.5)), "tear": 1.0})   # 少し笑みが深くなる。涙はためたまま
+    face(st, "yoshiko", **{**F_JOY_TEARS, "mth_fun": 0.5 + 0.25 * ramp(t, 1.5, 3.5)})   # 目は細めず（涙の光を見せる）、口元の笑みだけ深くなる
     face(st, "masako", **F_JOY_TEARS)
     # 政子の右肩越しに芳子（望遠）。障子の側から光が当たる
     cam(st, (-0.25, -0.75, 0.90), (0.95, -0.30, 0.80), 85, focus="yoshiko", fstop=1.8)
@@ -616,10 +620,10 @@ def c711(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **F_JOY_TEARS)
     face(st, "masako", **mixf(F_JOY_TEARS, F_TEARS_CLOSED, ramp(t, 3.5, 4.6) * (1 - ramp(t, 7.5, 8.6))))
-    # 北の少し高い所から見下ろし、ゆっくり回り込む。畳に落ちた格子の光の中の 2 人
-    a = math.radians(122 - 64 * ease(t / d))
-    c = MID + Vector((0, -0.05, 0.55))
-    cam(st, c + Vector((math.cos(a) * 1.30, math.sin(a) * 1.30, 0.72)), c, 30, focus="yoshiko", fstop=2.8)
+    # 南（障子の側）から目の高さで、向き合う 2 人の横顔。障子の光が顔に当たる。ゆっくり横へ動き、少し寄る
+    u = ease(t / d)
+    cp = lerpv((0.44, -1.26, 0.74), (0.64, -1.16, 0.76), u)
+    cam(st, cp, MID + Vector((0, 0, 0.74)), 35, focus=fdist(cp, MID + Vector((0, 0, 0.74)), MID + Vector((0, 0, 0.78))), fstop=2.8)
 
 
 def c712(st, t, d):
@@ -630,7 +634,7 @@ def c712(st, t, d):
     a = Vector((-2.9, -5.2, 1.2))
     b = cp + Vector((-0.34, -0.87, 0.40)) * 8      # 太陽（-0.45, -0.72, 0.53）が左上に入り、ゴーストが右下へ出る向き
     tg = a.lerp(b, u)
-    cam(st, cp, tg, 24, focus=fdist(cp, tg, a) * (1 - u) + 12 * u, fstop=4.0)
+    cam(st, cp, tg, 35, focus=1.3 + 10.7 * ramp(u, 0.55, 0.9), fstop=2.0)   # 桜は前半ぼかす（花の形の粗さを見せない）
 
 
 def otedama(st, t):
@@ -664,9 +668,9 @@ def c713(st, t, d):
         look(st, key, lambda o=o, key=key: o.lerp(head_pos("masako" if key == "yoshiko" else "yoshiko", st), 0.5 + 0.5 * math.sin(t * 0.7) ** 2))
     face(st, "masako", **mixf(F_LAUGH, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
     face(st, "yoshiko", **mixf(F_FUN, F_JOY, 0.5 + 0.5 * math.sin(t * 0.9)))
-    # 畳すれすれから見上げる。障子の光を背に、お手玉が宙を舞う。少し寄る
+    # 北東から、座った 2 人の目の高さ。障子の光を背に、お手玉が宙を舞う。少し寄る
     u = ease(t / d)
-    cam(st, lerpv((1.35, 0.60, 0.30), (1.20, 0.45, 0.32), u), MID + Vector((0, -0.10, 0.78)), 30, focus=MID + Vector((0, 0, 0.70)), fstop=2.8)
+    cam(st, lerpv((1.30, 0.62, 0.78), (1.14, 0.48, 0.76), u), MID + Vector((0, -0.08, 0.66)), 32, focus=MID + Vector((0, 0, 0.70)), fstop=2.8)
 
 
 def c714(st, t, d):
@@ -678,13 +682,16 @@ def c714(st, t, d):
     # 肩を寄せる: 内側へ体を傾ける
     st.chars["masako"]["pose"] = add(st.chars["masako"]["pose"], {"J_Bip_C_Spine": [("y", 7 * lean)], "J_Bip_C_Neck": [("y", 6 * lean)]})      # 政子（西）は東（+X）へ
     st.chars["yoshiko"]["pose"] = add(st.chars["yoshiko"]["pose"], {"J_Bip_C_Spine": [("y", -7 * lean)], "J_Bip_C_Neck": [("y", -8 * lean)]})
+    # 夕日を見ていた 2 人が、肩を寄せたあと顔を見合わせる（障子の影に 2 人の横顔が並ぶ）
+    turn = ramp(t, 7.5, 10.0)
     for key in KEYS:
-        look(st, key, Vector((-3.0, -6.0, 1.8)), (0, -6, 0))
+        other = "yoshiko" if key == "masako" else "masako"
+        look(st, key, lambda key=key, other=other: Vector((-3.0, -6.0, 1.8)).lerp(head_pos(other, st), turn), (0, -6 * (1 - turn), 0))
         face(st, key, **F_JOY)
     # 部屋の中から、障子に並んだ 2 人の影。影の寄りから、ゆっくり引いて暗い部屋ごと見せる（左右対称）
     u = ease(ramp(t, 1.0, d - 2.0))
-    cp = lerpv((0.0, -0.45, 0.85), (0.0, 1.10, 0.78), u)
-    tg = lerpv((0.0, -1.35, 0.88), (0.0, -1.35, 0.95), u)
+    cp = lerpv((0.0, -0.45, 1.00), (0.0, 1.10, 0.80), u)
+    tg = lerpv((0.0, -1.35, 1.18), (0.0, -1.35, 0.95), u)   # 寄りでは、頭の影が画面に入る高さ
     cam(st, cp, tg, 50 - 26 * u, focus=fdist(cp, tg, (0.0, -1.35, 0.9)), fstop=4.0)
 
 
