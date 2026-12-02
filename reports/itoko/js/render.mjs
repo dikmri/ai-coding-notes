@@ -48,6 +48,77 @@ function qfromTo(a, b) {
   const q = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + d], l = Math.hypot(...q);
   return q.map((v) => v / l);
 }
+// 着物の胸を平らにする（読み込みの時に 1 回）。着物は体の形に沿って作ったので、胸の丸みが布の上に出る。
+// 明治の着付けは胸を平らに整えるので、胸の上と帯の上を結ぶ線より前（-z）に出た分を下げる。
+// 下げる量は「その場所で一番前にある着物の面」から 1cm 角の格子で決め、着物の重なった布・襟・半襟・胸の肌にも同じ量を使う（重なりの順を保つ）。
+// P・Nrm: メッシュごとの位置と法線（休みの姿勢）。書き換える。返すのは確かめ用の数
+function flattenChest(D, P, Nrm, key) {
+  const ND = D.nodes;
+  const wpos = (i) => { const p = [0, 0, 0]; for (let j = i; j >= 0; j = ND[j].parent) { p[0] += ND[j].t[0]; p[1] += ND[j].t[1]; p[2] += ND[j].t[2]; } return p; };
+  const tipI = ND.map((n, i) => (/^J_Sec_[LR]_Bust2$/.test(n.name) ? i : -1)).filter((i) => i >= 0);
+  const ki = D.meshes.findIndex((m) => new RegExp(`^${key}_kimono(\\.|$)`).test(m.name));
+  if (tipI.length !== 2 || ki < 0) return null;
+  const tips = tipI.map(wpos), yb = (tips[0][1] + tips[1][1]) / 2;
+  const zBody = wpos(ND[ND[tipI[0]].parent].parent)[2];   // 胸の骨の付け根（これより前が体の前の面）
+  const yTop = yb + 0.12, yBot = yb - 0.12, X = 0.17, C = 0.01;   // 線は襟の下と帯の上を結ぶ（頂点の高さで測ると、線が出っ張りの近くを通って平らにならない）
+  const kp = P[ki];
+  let zTop = Infinity, zBot = Infinity;
+  for (let v = 0; v < kp.length; v += 3) {
+    const x = kp[v], y = kp[v + 1], z = kp[v + 2];
+    if (Math.abs(x) > 0.15 || z > zBody) continue;
+    if (Math.abs(y - yTop) < 0.01) zTop = Math.min(zTop, z);
+    if (Math.abs(y - yBot) < 0.015) zBot = Math.min(zBot, z);
+  }
+  if (!Number.isFinite(zTop) || !Number.isFinite(zBot)) return null;
+  const zLine = (y) => zTop + (zBot - zTop) * (yTop - y) / (yTop - yBot);
+  // 格子ごとに一番前の着物の z → 線より前に出た量
+  const gx = Math.ceil((2 * X) / C) + 1, gy = Math.ceil((yTop - yBot) / C) + 1, zmin = new Float32Array(gx * gy).fill(Infinity);
+  const cell = (x, y) => [Math.round((x + X) / C), Math.round((y - yBot) / C)];
+  for (let v = 0; v < kp.length; v += 3) {
+    const x = kp[v], y = kp[v + 1], z = kp[v + 2];
+    if (y < yBot || y > yTop || Math.abs(x) > X || z > zBody) continue;
+    const [i, j] = cell(x, y); zmin[j * gx + i] = Math.min(zmin[j * gx + i], z);
+  }
+  const raw = new Float32Array(gx * gy);
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const z = zmin[j * gx + i]; raw[j * gx + i] = Number.isFinite(z) ? Math.max(0, zLine(yBot + j * C) - z) : 0; }
+  // まわり 3×3 の最大を取ってから 3×3 でならす（ならすだけだと出っ張りの頂点で量が足りず、線まで下がらない）
+  const pass = (src, f) => {
+    const dst = new Float32Array(gx * gy);
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      let s = f === 'max' ? 0 : 0, k = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < gx && jj < gy) { const v = src[jj * gx + ii]; s = f === 'max' ? Math.max(s, v) : s + v; k++; } }
+      dst[j * gx + i] = f === 'max' ? s : s / k;
+    }
+    return dst;
+  };
+  const field = pass(pass(raw, 'max'), 'avg');
+  const sample = (x, y) => {
+    const fx = (x + X) / C, fy = (y - yBot) / C, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j;
+    const at = (ii, jj) => (ii >= 0 && jj >= 0 && ii < gx && jj < gy ? field[jj * gx + ii] : 0);
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - w) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * w;
+  };
+  const ln = norm3([0, zTop - zBot, -(yTop - yBot)]);   // 線の面の、前を向いた法線
+  const target = new RegExp(`^${key}_(kimono|eri|haneri|Body)`);   // 体も下げる（襟元に見える胸の肌が、布の前へ出ないように）
+  let moved = 0, maxD = 0;
+  D.meshes.forEach((m, mi) => {
+    if (!target.test(m.name)) return;
+    const p = P[mi], nr = Nrm[mi];
+    for (let v = 0; v < p.length; v += 3) {
+      const x = p[v], y = p[v + 1], z = p[v + 2];
+      if (y < yBot || y > yTop || Math.abs(x) > X || z > zBody) continue;
+      const d = sample(x, y);
+      if (d <= 1e-5) continue;
+      p[v + 2] = z + d; moved++; maxD = Math.max(maxD, d);
+      const k = Math.min(1, d / 0.006), n2 = norm3([nr[v] * 0.6, ln[1], ln[2]]);
+      const nn = norm3([nr[v] * (1 - k) + n2[0] * k, nr[v + 1] * (1 - k) + n2[1] * k, nr[v + 2] * (1 - k) + n2[2] * k]);
+      nr[v] = nn[0]; nr[v + 1] = nn[1]; nr[v + 2] = nn[2];
+    }
+  });
+  const prof = [];   // DBG: 高さごとの一番前の z（cm）
+  for (let dy = -0.2; dy <= 0.16; dy += 0.02) { let z = Infinity; for (let v = 0; v < kp.length; v += 3) if (Math.abs(kp[v + 1] - (yb + dy)) < 0.006 && Math.abs(kp[v]) < 0.15) z = Math.min(z, kp[v + 2]); prof.push(`${Math.round(dy * 100)}:${(z * 100).toFixed(1)}`); }
+  return { yb: +yb.toFixed(3), zTop: +zTop.toFixed(3), zBot: +zBot.toFixed(3), zBody: +zBody.toFixed(3), tips: tips.map((t) => +(t[2] * 100).toFixed(1)), moved, maxD: +maxD.toFixed(4), prof: prof.join(' ') };
+}
+
 // 揺れもの 1 つ分（VRM 0.x の決まり）
 function springStep(s, pos, rest, dt, spheres) {
   const tail = [pos[0] + rest[0] * s.len, pos[1] + rest[1] * s.len, pos[2] + rest[2] * s.len];
@@ -242,7 +313,7 @@ void main() {
 const FS_SKIN = `#version 300 es
 precision highp float;
 ${LIGHT}
-uniform sampler2D TM, TA, TS; uniform int mode, isOutline, part; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask, rimK, wet;
+uniform sampler2D TM, TA, TS; uniform int mode, isOutline, part, inner; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask, rimK, wet;
 uniform vec3 color, shadeColor, outlineColor, Lk, charLight; uniform vec4 irisUV;
 in vec3 vN, vW; in vec2 vUV; out vec4 O;
 void main() {
@@ -258,6 +329,8 @@ void main() {
   // 縁の光: 太陽（や明るい障子）を背にしているときほど、太陽の側の輪郭が光る
   float bk = clamp(dot(-V, sunDir) * .6 + .4, 0., 1.), rim = smoothstep(.62, .86, 1. - max(dot(N, V), 0.)) * clamp(dot(N, sunDir) + .5, 0., 1.);
   col += sunCol * rim * (.03 + rimK * bk * bk * (.25 + .75 * sh));
+  // 袖と袴の内側: 面の向きが逆に作られていて、表向きの面が内側。内側は陰なので暗くする（明るいままだと、袖口から見える内側が布越しに透けて見える）
+  if ((inner == 1 && gl_FrontFacing) || (inner == 2 && !gl_FrontFacing)) col = shade * charLight * .18;
   if (isOutline == 1) col = outlineColor * mix(vec3(1.), col, outlineMix);
   // 涙をためた目: 瞳の光（モデルの EyeHighlight）を明るくしてにじませ、瞳を少し明るく潤ませる（モデルに涙の形が無いため）
   if (part == 1) col *= 1. + wet * 2.4;
@@ -518,16 +591,18 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const g = cv.getContext('2d');
     g.fillStyle = '#efe8d4'; g.fillRect(0, 0, 600, 440);
     g.strokeStyle = '#6b5a3e'; g.lineWidth = 6; g.strokeRect(22, 22, 556, 396); g.lineWidth = 2; g.strokeRect(34, 34, 532, 372);
-    g.fillStyle = '#2a2018'; g.font = '700 46px "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'修業証書'].forEach((ch, i) => g.fillText(ch, 520, 92 + i * 58));
-    // 本文は読めない細い線（縦書きの行）にする
-    g.fillStyle = '#4a3d30';
-    for (let col = 0; col < 9; col++) {
-      const x = 452 - col * 42, n = 4 + Math.floor(hash1(col) * 6);
-      for (let k = 0; k < n; k++) { const y = 80 + k * 30 + hash1(col * 7 + k) * 6; g.fillRect(x - 9, y, 18 - hash1(k + col) * 6, 3 + hash1(col + k * 3) * 3); }
-    }
-    g.fillStyle = '#b8322a'; g.globalAlpha = .85; g.fillRect(70, 300, 64, 64); g.globalAlpha = 1;
-    g.strokeStyle = '#efe8d4'; g.lineWidth = 3; g.strokeRect(78, 308, 48, 48);
+    const MIN = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif';
+    g.fillStyle = '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 縦書き: 1 列の文字を上から並べる（題は親指に隠れないよう、右の縁から少し内側に置く）
+    const col = (s, x, y0, size, step, weight = 500) => { g.font = `${weight} ${size}px ${MIN}`; [...s].forEach((ch, i) => g.fillText(ch, x, y0 + i * step)); };
+    col('修業證書', 458, 92, 44, 58, 700);
+    col('芳子', 392, 120, 34, 46, 600);
+    col('右ハ本校所定ノ學科ヲ', 336, 72, 27, 33);
+    col('修業シタルコトヲ證ス', 296, 72, 27, 33);
+    col('明治三十二年', 222, 110, 25, 31);
+    col('女學校長', 150, 96, 27, 35);
+    g.fillStyle = '#b8322a'; g.globalAlpha = .85; g.fillRect(84, 258, 58, 58); g.globalAlpha = 1;
+    g.strokeStyle = '#efe8d4'; g.lineWidth = 3; g.strokeRect(91, 265, 44, 44);
     return upload(cv, { flip: true });
   })();
   const certMat = { name: 'cert', kind: 4, base: [1, 1, 1], tex: certTex };
@@ -566,6 +641,8 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       if (im.alpha) jobs.push(image(im.alpha, { srgb: false }).then((t) => { texAlpha[k] = t; }));
     }
     const draws = [], faces = [];
+    const P0 = D.meshes.map((m) => dequant(view(m.pos), m.pos.min, m.pos.max, 3)), N0 = D.meshes.map((m) => octDecode(view(m.nrm)));
+    const flat = /[?&]noflat=1/.test(location.search) ? null : flattenChest(D, P0, N0, key);   // ?noflat=1: 確かめ用（平らにする前の形）
     D.meshes.forEach((m, mi) => {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const attr = (data, loc, size, type, normd, int, dyn) => {
@@ -573,15 +650,17 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
         if (int) gl.vertexAttribIPointer(loc, size, type, 0, 0); else gl.vertexAttribPointer(loc, size, type, normd, 0, 0);
         return b;
       };
-      const pos = dequant(view(m.pos), m.pos.min, m.pos.max, 3);
+      const pos = P0[mi];
       const posBuf = attr(pos, 0, 3, gl.FLOAT, false, false, m.morphs.length > 0);
-      attr(octDecode(view(m.nrm)), 1, 3, gl.FLOAT, false);
+      attr(N0[mi], 1, 3, gl.FLOAT, false);
       const uv = dequant(view(m.uv), m.uv.min, m.uv.max, 2);
       attr(uv, 2, 2, gl.FLOAT, false);
       attr(view(m.jnt), 3, 4, gl.UNSIGNED_BYTE, false, true);
       attr(view(m.wgt), 4, 4, gl.UNSIGNED_BYTE, true);
       if (m.morphs.length) faces.push({ mi, base: pos, cur: new Float32Array(pos), buf: posBuf, morphs: m.morphs.map((x) => ({ idx: view(x.idx), d: view(x.d), scale: x.scale, w: 0 })) });
       const hakama = /_hakama_stand/.test(m.name) ? 'stand' : /_hakama_seiza/.test(m.name) ? 'seiza' : null;
+      // 衣装の内側の面: 右の袖と袴は表向きの面が内側（1）。左の袖は右を鏡に写して作ったので、裏向きの面が内側（2）
+      const inner = /_sleeve_R|_hakama_(stand|seiza)/.test(m.name) ? 1 : /_sleeve_L/.test(m.name) ? 2 : 0;
       for (const p of m.prims) {
         const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); const idx = view(p.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
         const mat = D.materials[p.mat];
@@ -589,7 +668,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
           const b = mat.irisUV ||= [Infinity, Infinity, -Infinity, -Infinity];
           for (const i of idx) { b[0] = Math.min(b[0], uv[i * 2]); b[1] = Math.min(b[1], uv[i * 2 + 1]); b[2] = Math.max(b[2], uv[i * 2]); b[3] = Math.max(b[3], uv[i * 2 + 1]); }
         }
-        draws.push({ vao, ib, count: p.idx.n, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, mat, hakama });
+        draws.push({ vao, ib, count: p.idx.n, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, mat, hakama, inner });
       }
     });
     gl.bindVertexArray(null);
@@ -626,7 +705,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     gl.bindTexture(gl.TEXTURE_2D, jtex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const local = N.map((n) => n.r.slice()), Wp = N.map(() => [0, 0, 0]), Wq = N.map(() => [0, 0, 0, 1]);
     const tmpQ = [0, 0, 0, 1], tmpV = [0, 0, 0], faceV = new Float32Array(TC.faces.length), mouth = [0, 0, 0, 0, 0], jm = new Float32Array(16);
-    const st = { key, ci, draws, faces, texColor, texAlpha, jtex, show: null, hipsW: [0, 0, 0], speaking: false };
+    const st = { key, ci, draws, faces, texColor, texAlpha, jtex, show: null, hipsW: [0, 0, 0], speaking: false, flat };
 
     // 1 コマの姿勢: 骨の向き（track）→ 世界の位置 → 髪の揺れもの → 目線
     st.pose = (F, dt, steps = 1) => {
@@ -812,6 +891,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       if (!filter(d.mat)) continue;
       bindCharMat(prog, c, d.mat, outlinePass);
       if (prog !== P.depthSkin) {
+        gl.uniform1i(prog.u.inner, outlinePass ? 0 : d.inner);
         if (outlinePass) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); } else if (d.mat.cull === 2) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
       }
       gl.bindVertexArray(d.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.ib); gl.drawElements(gl.TRIANGLES, d.count, d.type, 0);
@@ -989,7 +1069,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   }
 
   const ready = Promise.all(jobs).then(() => {
-    const info = { hdr: HDR, samples: SAMPLES, renderer: gl.getParameter(gl.RENDERER), setParts: setParts.length, springs: Object.fromEntries(chars.map((c) => [c.key, c.springCount])), skyMap: `${svmap.w}x${svmap.h}` };
+    const info = { hdr: HDR, samples: SAMPLES, renderer: gl.getParameter(gl.RENDERER), setParts: setParts.length, springs: Object.fromEntries(chars.map((c) => [c.key, c.springCount])), flat: Object.fromEntries(chars.map((c) => [c.key, c.flat])), skyMap: `${svmap.w}x${svmap.h}` };
     log('render.ready', info);
     return info;
   });

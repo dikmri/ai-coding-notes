@@ -159,11 +159,13 @@ def seiza(hips_z=0.29, thigh=-60, knee=150, foot=48, lean=4):
 
 def stand():
     b = {
-        "J_Bip_L_UpperArm": [("y", 70), ("x", -4)],
-        "J_Bip_L_LowerArm": [("z", -12)],
+        # 腕は体に沿わせ、ひじを少し曲げて手を腿の前へ（70 度では腕が開き、マネキンの立ち方に見えた）
+        "J_Bip_L_UpperArm": [("y", 80), ("x", -4)],
+        "J_Bip_L_LowerArm": [("z", -26), ("x", -50)],   # x: 前腕のひねり（手のひらを前ではなく体の側へ）
+        "J_Bip_R_LowerArm": [("z", 26), ("x", 50)],     # 右は明示する（mirror_q は x の成分を残すので、ひねりが逆に効く）
         "J_Bip_L_Shoulder": [("y", 4)],
     }
-    b.update(relaxed_hand(0.8, "L"))
+    b.update(relaxed_hand(1.1, "L"))
     return {"bones": b, "hips": None}
 
 
