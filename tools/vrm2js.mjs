@@ -145,11 +145,13 @@ const meta ={ title: opt('title', vrm.meta.title), author: vrm.meta.author, term
 
 const bytes = pk.bytes();
 const data = { meta, nodes, skins, meshes, materials, images, expressions, humanoid, lookAt, springs, colliders, bin: M.toBase64(bytes) };
-mkdirSync(join(ROOT, 'data'), { recursive: true });
-const out = join(ROOT, 'data', id + '.js');
+// --out <フォルダ> で書き出し先を変えられる（実験レポートのデータなど。既定はプロジェクトの data/）
+const OUT_DIR = opt('out', join(ROOT, 'data'));
+mkdirSync(OUT_DIR, { recursive: true });
+const out = join(OUT_DIR, id + '.js');
 const head = `/* 3D モデル「${meta.title}」（作者: ${meta.author}）のデータ。図鑑の項目が、開いたときだけ読み込む。
  * 利用条件: ${meta.terms}
  * 元の VRM を tools/vrm2js.mjs で変換した（数は詰めてあり、使う項目のコードで戻す）。このデータの利用条件は元のモデルと同じ。 */\n`;
 writeFileSync(out, head + `(window.DEKIRU_DATA ??= {})[${JSON.stringify(id)}] = ${JSON.stringify(data)};\n`);
-console.log(`書き出し: data/${id}.js ・ ${(Buffer.byteLength(readFileSync(out)) / 1048576).toFixed(2)} MB（数のデータ ${(bytes.length / 1048576).toFixed(2)} MB）・ 頂点 ${meshes.reduce((a, m) => a + m.count, 0)} ・ 表情の差分 ${meshes.reduce((a, m) => a + m.morphs.length, 0)} 個`);
+console.log(`書き出し: ${out} ・ ${(Buffer.byteLength(readFileSync(out)) / 1048576).toFixed(2)} MB（数のデータ ${(bytes.length / 1048576).toFixed(2)} MB）・ 頂点 ${meshes.reduce((a, m) => a + m.count, 0)} ・ 表情の差分 ${meshes.reduce((a, m) => a + m.morphs.length, 0)} 個`);
 process.exit(0);
