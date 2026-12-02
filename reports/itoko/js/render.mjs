@@ -112,23 +112,53 @@ const IDENT = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 const hash1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // ---------------------------------------------------------------- 光（カットの光: 昼と夕方）
+//   空と雲: skyTop・skyHor は sRGB、cloudLit・cloudShade は直線の値。paperT: 障子の紙を透ける光の割合。rimK: 逆光の縁の光
+//   volK・volG: 光の筋の空気の濃さと、前へ散る強さ。dustK: 埃の明るさ。bloomK・flareK: にじみとゴースト
+//   sat・lift・gain: 色の調子（彩度、暗い所に足す色、明るい所に掛ける色）
 const LIGHTS = {
-  day: { sun: [1.0, 0.96, 0.9], sunK: 2.4, ambSky: [0.52, 0.62, 0.78], ambGround: [0.34, 0.3, 0.25], indoorMin: 0.48, skyTop: [0.55, 0.72, 0.92], skyHor: [0.93, 0.92, 0.88], skyGain: 1.15, char: [1.0, 0.98, 0.95], haze: 0.006, back: 0.4, expo: 1.0 },
-  evening: { sun: [1.0, 0.66, 0.36], sunK: 3.4, ambSky: [0.34, 0.3, 0.38], ambGround: [0.24, 0.17, 0.13], indoorMin: 0.3, skyTop: [0.42, 0.42, 0.62], skyHor: [1.05, 0.7, 0.46], skyGain: 0.95, char: [0.86, 0.72, 0.62], haze: 0.008, back: 0.62, expo: 1.05 },
+  day: {
+    sun: [1.0, 0.95, 0.86], sunK: 2.6, ambSky: [0.5, 0.6, 0.78], ambGround: [0.36, 0.3, 0.24], indoorMin: 0.42,
+    skyTop: [0.16, 0.4, 0.84], skyHor: [0.76, 0.87, 0.97], skyGain: 1.2, cloudLit: [1.25, 1.22, 1.16], cloudShade: [0.46, 0.53, 0.68],
+    char: [1.0, 0.98, 0.95], haze: 0.006, back: 0.42, expo: 1.0, paperT: 0.3, rimK: 0.7,
+    volK: 0.1, volG: 0.55, dustK: 1.2, bloomK: 0.12, flareK: 0.5, sat: 1.14, lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.96],
+  },
+  evening: {
+    sun: [1.0, 0.62, 0.32], sunK: 3.6, ambSky: [0.34, 0.3, 0.4], ambGround: [0.24, 0.17, 0.13], indoorMin: 0.28,
+    skyTop: [0.24, 0.26, 0.52], skyHor: [1.1, 0.62, 0.38], skyGain: 0.95, cloudLit: [1.4, 0.74, 0.44], cloudShade: [0.34, 0.27, 0.4],
+    char: [0.86, 0.72, 0.62], haze: 0.008, back: 0.62, expo: 1.05, paperT: 0.34, rimK: 0.9,
+    volK: 0.12, volG: 0.6, dustK: 1.4, bloomK: 0.14, flareK: 0.6, sat: 1.15, lift: [0.016, 0.006, 0.02], gain: [1.04, 0.97, 0.9],
+  },
 };
+// 材質ごとの照り（磨いた木・漆）
+const GLOSS = { m_wood_floor: 0.25, m_lacquer: 0.8, m_desk: 0.35, m_wood_dark: 0.18, m_wood: 0.12, m_vase: 0.6 };
 // 暗転（カットの始まりと終わり、秒）
 const FADE_IN = { '7-01': 1.2, '7-14': 0.7 }, FADE_OUT = { '7-13': 0.7, '7-14': 2.2 };
+// カメラの近い面・遠い面（m）と、埃の点の数
+const NEAR = 0.04, FAR = 400, DUST = 900;
 
 // ---------------------------------------------------------------- シェーダー
 const LIGHT = `
-uniform highp sampler2DShadow SM; uniform highp mat4 LVP; uniform float smTexel;
+uniform highp sampler2DShadow SM, SM2; uniform highp mat4 LVP; uniform float smTexel, paperT;
 uniform highp sampler2D SV; uniform highp mat4 SVP;
 uniform vec3 sunDir, sunCol, ambSky, ambGround, camPos, hazeCol; uniform float indoorMin, hazeK;
-float shadowAt(vec3 w) {
+// 太陽の届き方: 影の地図を 2 枚使う。SM は障子の紙も影にした地図、SM2 は紙を除いた地図
+//   SM2 で影 → 柱や格子の影（0）。SM だけで影 → 紙を透けた光（paperT）。どちらも日なた → 1
+float sunVis(vec3 w) {
+  vec4 p = LVP * vec4(w, 1.); vec3 c = p.xyz * .5 + .5;
+  if (c.x <= 0. || c.x >= 1. || c.y <= 0. || c.y >= 1. || c.z >= 1.) return 1.;
+  float a = 0., b = 0.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 q = vec3(c.xy + vec2(x, y) * smTexel, c.z - .0004);
+    a += texture(SM, q); b += texture(SM2, q);
+  }
+  return b / 9. * mix(paperT, 1., a / 9.);
+}
+// 紙を除いた影だけ（紙そのものの裏から透ける光に使う）
+float shadowNoPaper(vec3 w) {
   vec4 p = LVP * vec4(w, 1.); vec3 c = p.xyz * .5 + .5;
   if (c.x <= 0. || c.x >= 1. || c.y <= 0. || c.y >= 1. || c.z >= 1.) return 1.;
   float s = 0.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(SM, vec3(c.xy + vec2(x, y) * smTexel, c.z - .0004));
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(SM2, vec3(c.xy + vec2(x, y) * smTexel, c.z - .0004));
   return s / 9.;
 }
 // 空の見え方: 上から見た場所の高さの地図で、まわり 1.4m の 9 か所の上に屋根や軒が無いかを数える
@@ -152,23 +182,43 @@ void main() { vec4 w = M * vec4(aP, 1.); vW = w.xyz; vN = mat3(M) * aN; vUV = aU
 const FS_STATIC = `#version 300 es
 precision highp float;
 ${LIGHT}
-uniform sampler2D TX; uniform int kind; uniform vec3 base, skyTop, skyHor; uniform float skyGain, back;
+uniform sampler2D TX; uniform int kind; uniform vec3 base, skyTop, skyHor, cloudLit, cloudShade; uniform float skyGain, back, gloss, T;
 in vec3 vW, vN; in vec2 vUV; out vec4 O;
-void main() {
-  if (kind == 2) {                         // 空: 上は薄い青、地平は白っぽい（Blender の空と同じ色）
-    vec3 d = normalize(vW - camPos); float k = pow(max(d.y, 0.), .6);
-    vec3 c = mix(skyHor, skyTop, k) * skyGain + sunCol * .06 * pow(max(dot(d, sunDir), 0.), 16.);
-    O = vec4(c, 1.); return;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 6; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+// 空: 上は濃い青、地平は明るく。太陽の円盤とまわりの輝き、積雲（平面に貼った雲の模様。太陽の側の縁を明るくする）
+vec3 skyCol(vec3 d) {
+  float k = pow(max(d.y, 0.), .45), mu = max(dot(d, sunDir), 0.);
+  vec3 c = mix(skyHor, skyTop, k) * skyGain;
+  c += sunCol * (.025 * pow(mu, 8.) + .16 * pow(mu, 90.)) + sunCol * 8. * smoothstep(.99945, .9997, mu);
+  if (d.y > .005) {
+    vec2 p = d.xz / (d.y + .12) * .32 + vec2(T * .004, T * .0015);
+    float n = fbm(p), cov = smoothstep(.54, .66, n) * smoothstep(.005, .14, d.y);
+    float lit = clamp((n - fbm(p + sunDir.xz * .06)) * 6. + .6, 0., 1.);
+    vec3 cc = mix(cloudShade, cloudLit, lit) + sunCol * .5 * pow(mu, 12.) * (1. - smoothstep(.5, .7, n));
+    c = mix(c, cc * skyGain, cov);
   }
+  return c;
+}
+void main() {
+  if (kind == 2) { O = vec4(skyCol(normalize(vW - camPos)), 1.); return; }
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
   vec3 a = base;
   if (kind != 3) a *= texture(TX, vUV).rgb;
   if (kind == 4 && !gl_FrontFacing) a = base * .9;   // 証書の裏は無地
-  float sh = shadowAt(vW + N * .006), sv = skyVis(vW);
+  float sh = sunVis(vW + N * .006), sv = skyVis(vW);
   vec3 amb = mix(ambGround, ambSky, N.y * .5 + .5) * mix(indoorMin, 1., sv);
   vec3 col = a * (amb + sunCol * max(dot(N, sunDir), 0.) * sh);
-  // 障子の紙と証書: 反対側から日が当たると、透けて明るくなる。影の地図を紙の向こう側で読むので、人の影が紙に映る
-  if (kind == 1 || kind == 4) col += a * sunCol * max(dot(-N, sunDir), 0.) * shadowAt(vW + sunDir * .03) * back;
+  // 磨いた木と漆: 日の照り返しと、明るい外の映り込み
+  if (gloss > 0.) {
+    vec3 V = normalize(camPos - vW), H = normalize(sunDir + V);
+    float fr = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.);
+    col += sunCol * sh * pow(max(dot(N, H), 0.), 90.) * gloss * 1.5;
+    col += hazeCol * fr * gloss * .6 * mix(.35, 1., sv);
+  }
+  // 障子の紙と証書: 反対側から日が当たると、透けて明るくなる。影の地図（紙を除く）を紙の向こう側で読むので、人の影が紙に映る
+  if (kind == 1 || kind == 4) col += a * sunCol * max(dot(-N, sunDir), 0.) * shadowNoPaper(vW + sunDir * .03) * back;
   O = vec4(haze(col, vW), 1.);
 }`;
 
@@ -188,7 +238,7 @@ void main() {
 const FS_SKIN = `#version 300 es
 precision highp float;
 ${LIGHT}
-uniform sampler2D TM, TA, TS; uniform int mode, isOutline; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask;
+uniform sampler2D TM, TA, TS; uniform int mode, isOutline; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask, rimK;
 uniform vec3 color, shadeColor, outlineColor, Lk, charLight;
 in vec3 vN, vW; in vec2 vUV; out vec4 O;
 void main() {
@@ -196,12 +246,14 @@ void main() {
   if (mode == 1 && a < cutoff) discard;
   vec3 lit = color * m.rgb, shade = shadeColor * texture(TS, vUV).rgb;
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
-  float sh = shadowAt(vW + N * .02), sv = skyVis(vW);
+  float sh = sunVis(vW + N * .02), sv = skyVis(vW);
   float hi = mix(1., shadeShift, shadeToony);
   float li = clamp((dot(N, Lk) - shadeShift) / max(1e-4, hi - shadeShift), 0., 1.) * mix(.8, 1., sh);   // 影の中は陰の色が少し増える（アニメの絵なので、髪の影などで顔を汚さない）
   vec3 col = mix(shade, lit, li) * charLight * mix(.82, 1., sv) * mix(.9, 1., sh);
   vec3 V = normalize(camPos - vW);
-  col += sunCol * .04 * pow(1. - max(dot(N, V), 0.), 4.) * sh;
+  // 縁の光: 太陽（や明るい障子）を背にしているときほど、太陽の側の輪郭が光る
+  float bk = clamp(dot(-V, sunDir) * .6 + .4, 0., 1.), rim = smoothstep(.62, .86, 1. - max(dot(N, V), 0.)) * clamp(dot(N, sunDir) + .5, 0., 1.);
+  col += sunCol * rim * (.03 + rimK * bk * bk * (.25 + .75 * sh));
   if (isOutline == 1) col = outlineColor * mix(vec3(1.), col, outlineMix);
   float alpha = mode == 2 ? a * m.a : 1.;
   O = vec4(haze(col, vW), alpha);
@@ -218,18 +270,134 @@ void main() { if (mode != 0) { float a = alphaFromMask > .5 ? texture(TA, vUV).r
 
 const VS_FULL = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0, 1); }`;
-const FS_POST = `#version 300 es
+const HASH = `float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`;
+// 深さの値（0〜1）→ カメラからの前向きの距離（m）
+const LINZ = `uniform float zn, zf; float linZ(float d) { float n = d * 2. - 1.; return 2. * zn * zf / (zf + zn - n * (zf - zn)); }`;
+
+// 舞う埃: カメラのまわり 6m の箱の中に、時刻で決まる位置の点を置く。日の当たる所だけ光る（足し算で描く）
+const VS_DUST = `#version 300 es
 precision highp float;
-uniform sampler2D C; uniform vec2 R; uniform float fade, expo, T; out vec4 O;
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+${LIGHT}
+uniform mat4 VP; uniform float T, pxK, dustK; uniform vec3 camF;
+out float vA;
+float h(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+void main() {
+  float i = float(gl_VertexID);
+  vec3 b = vec3(h(i * 1.31), h(i * 2.17 + 3.1), h(i * 3.71 + 7.3)) * 6.;
+  b += vec3(sin(T * .21 + i), sin(T * .13 + i * 1.7) * .6 - T * .012, cos(T * .17 + i * .9)) * .18;
+  vec3 p = camPos + mod(b - camPos + 3., 6.) - 3.;
+  float z = dot(p - camPos, camF), vis = sunVis(p);
+  vA = vis * (.5 + .5 * h(i * 5.3)) * dustK * smoothstep(.15, .5, z) * smoothstep(3., 2.4, length(p - camPos));
+  gl_Position = vA > .002 ? VP * vec4(p, 1.) : vec4(2., 2., 2., 1.);
+  gl_PointSize = clamp(pxK * .0035 / max(z, .05), 1.5, 28.);
+}`;
+const FS_DUST = `#version 300 es
+precision highp float;
+uniform vec3 sunCol; in float vA; out vec4 O;
+void main() { float r = length(gl_PointCoord - .5) * 2.; O = vec4(sunCol * vA * (1. - smoothstep(.3, 1., r)), 1.); }`;
+
+// 光の筋（半分の大きさで描く）: 画素の奥までの線の上を 24 か所調べ、日の当たる所の空気の明るさを足す。太陽の方を見るほど強い
+const FS_VOL = `#version 300 es
+precision highp float;
+${LIGHT}
+${HASH}
+${LINZ}
+uniform highp sampler2D D; uniform vec2 R; uniform vec3 camR, camU, camF; uniform vec2 tanH; uniform float volK, volG, maxD;
+out vec4 O;
 void main() {
   vec2 uv = gl_FragCoord.xy / R;
-  vec3 col = texture(C, uv).rgb * expo;
-  vec3 bl = (textureLod(C, uv, 3.).rgb * .5 + textureLod(C, uv, 5.).rgb * .3 + textureLod(C, uv, 6.5).rgb * .2) * expo;
-  col += max(bl - .9, 0.) * .3;                                   // 明るい紙や空のにじみ
+  float z = min(linZ(texture(D, uv).r), maxD);
+  vec3 rd = camF + (uv.x * 2. - 1.) * tanH.x * camR + (uv.y * 2. - 1.) * tanH.y * camU;
+  float j = hash(gl_FragCoord.xy), acc = 0.;
+  for (int i = 0; i < 24; i++) {
+    vec3 p = camPos + rd * (z * (float(i) + j) / 24.);
+    vec4 q = LVP * vec4(p, 1.); vec3 c = q.xyz * .5 + .5;
+    float a = 1., b = 1.;
+    if (c.x > 0. && c.x < 1. && c.y > 0. && c.y < 1. && c.z < 1.) { a = texture(SM, c); b = texture(SM2, c); }
+    // 部屋の中の空気だけを数える（まわり 1.2m の 5 か所とも屋根の下。軒の下の縁側や外の空気の明るさは haze が受け持つ）
+    float roof = 1.;
+    for (int k = 0; k < 5; k++) {
+      vec2 o = k == 0 ? vec2(0.) : vec2(k == 1 ? 1.2 : k == 2 ? -1.2 : 0., k == 3 ? 1.2 : k == 4 ? -1.2 : 0.);
+      vec4 s4 = SVP * vec4(p.x + o.x, p.y + .1, p.z + o.y, 1.); vec3 sc = s4.xyz * .5 + .5;
+      roof *= (sc.x <= 0. || sc.x >= 1. || sc.y <= 0. || sc.y >= 1.) ? 0. : 1. - step(sc.z, texture(SV, sc.xy).r + .001);
+    }
+    acc += roof * b * mix(paperT * .2, 1., a);
+  }
+  float mu = dot(normalize(rd), sunDir), g2 = volG * volG;
+  float ph = .3 + .7 * (1. - g2) / pow(1. + g2 - 2. * volG * mu, 1.5) / 4.;
+  O = vec4(sunCol * acc / 24. * z * length(rd) * volK * ph, 1.);
+}`;
+
+// 被写界深度: 薄いレンズの式で、ピントからの距離に応じたぼけの大きさ（画素）を決め、黄金角のらせんで周りを集める（1 回で描く）
+const FS_DOF = `#version 300 es
+precision highp float; precision highp sampler2D;
+${LINZ}
+uniform sampler2D C; uniform highp sampler2D D; uniform vec2 R; uniform float focus, band, cocK, maxR, radStep;
+out vec4 O;
+// ピントの前後 band（m）はぼかさない（顔の奥行きの分。アニメの絵なので顔は全体をくっきりさせる）
+float coc(float z) { return min(cocK * max(abs(z - focus) - band, 0.) / z, maxR); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / R;
+  vec3 c0 = texture(C, uv).rgb;
+  if (maxR < .75) { O = vec4(c0, 1.); return; }
+  float cz = linZ(texture(D, uv).r), cs = coc(cz);
+  vec3 col = c0; float tot = 1., r = radStep, ang = 0.;
+  for (int i = 0; i < 96; i++) {
+    if (r >= maxR) break;
+    vec2 tc = uv + vec2(cos(ang), sin(ang)) * r / R;
+    vec3 sc = texture(C, tc).rgb; float sz = linZ(texture(D, tc).r), ss = coc(sz);
+    if (sz > cz) ss = min(ss, cs * 2.);
+    float m = smoothstep(r - .5, r + .5, ss);
+    col += mix(col / tot, sc, m); tot += 1.;
+    ang += 2.39996323; r += radStep / r;
+  }
+  O = vec4(col / tot, 1.);
+}`;
+
+// 仕上げ: レンズの歪み（広角ほど樽型）と色ずれ → 光の筋を足す → にじみ（霧のフィルターのような柔らかさ）→ ゴーストとハロー → 太陽の光芒
+//         → 明るさの調子（ACES）→ 色の調子（彩度・暗い所と明るい所の色味）→ 周辺の暗さ → 粒子 → 暗転
+const FS_POST = `#version 300 es
+precision highp float; precision highp sampler2D;
+${HASH}
+uniform sampler2D C, V; uniform highp sampler2D D; uniform vec2 R, sunUV; uniform float fade, expo, T, distK, caK, bloomK, flareK, sunOn, sat;
+uniform vec3 lift, gain;
+out vec4 O;
+vec2 bend(vec2 uv, float k) { vec2 c = (uv - .5) * vec2(R.x / R.y, 1.); float r2 = dot(c, c), m = .25 * (R.x * R.x / (R.y * R.y) + 1.); return .5 + (uv - .5) * (1. + k * r2) / (1. + k * m); }
+vec3 bright(vec2 uv, float lod, float thr) { return max(textureLod(C, uv, lod).rgb * expo - thr, 0.); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / R, d = bend(uv, distK);
+  vec2 c2 = (d - .5) * vec2(R.x / R.y, 1.); vec2 e = (d - .5) * caK * dot(c2, c2) / (.25 * (R.x * R.x / (R.y * R.y) + 1.));
+  vec3 col = vec3(texture(C, d + e).r, texture(C, d).g, texture(C, d - e).b) * expo;
+  col += texture(V, d).rgb * expo;
+  // にじみ: 細かい mip から粗い mip まで重ねる。明るい所ほど強く、赤みを少し残す（フィルムのハレーション）
+  vec3 b = textureLod(C, d, 2.).rgb * .18 + textureLod(C, d, 3.5).rgb * .27 + textureLod(C, d, 5.).rgb * .3 + textureLod(C, d, 6.5).rgb * .25;
+  b *= expo;
+  col = mix(col, b, bloomK * .35) + max(b - .9, 0.) * vec3(1., .8, .62) * bloomK * 2.;
+  // ゴースト（画面の中心をはさんで反対側に出る、明るい所の映り）とハロー
+  vec2 gv = (.5 - d) * .62; vec3 fl = vec3(0.);
+  for (int i = 1; i < 5; i++) {
+    vec2 s = d + gv * float(i); float w = pow(max(1. - length(s - .5) / .72, 0.), 4.);
+    fl += bright(s, 5., 1.6) * w * mix(vec3(.4, .65, 1.), vec3(1., .6, .35), float(i) / 4.) * .6;
+  }
+  vec2 hv = normalize(gv + 1e-5) * .36; float hw = pow(max(1. - length(d + hv - .5) / .7, 0.), 5.);
+  fl += bright(d + hv, 4., 1.6) * hw * vec3(1., .85, .9) * .5;
+  col += fl * flareK;
+  // 太陽の光芒: 太陽が画面にあり、何にも隠れていない分だけ
+  if (sunOn > 0.) {
+    float vis = 0.;
+    for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3 - 1), float(i / 3 - 1)) * .008; vis += step(.99999, texture(D, sunUV + o).r); }
+    vis *= sunOn / 9.;
+    vec2 q = (uv - sunUV) * vec2(R.x / R.y, 1.); float l = length(q), a = atan(q.y, q.x);
+    float star = pow(abs(cos(a * 3.)), 60.) + pow(abs(cos(a * 3. + .52)), 90.) * .6;
+    vec3 sc = vec3(1., .9, .75);
+    col += sc * vis * (exp(-l * 12.) * .6 + star * exp(-l * 5.) * .45 + exp(-abs(q.y) * 120.) * exp(-abs(q.x) * 2.5) * .3);
+  }
   col = col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14);
-  col *= .62 + .38 * pow(16. * uv.x * uv.y * (1. - uv.x) * (1. - uv.y), .2);
-  col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)) + (hash(gl_FragCoord.xy + fract(T * 7.) * 517.) - .5) * .012;
+  float lum = dot(col, vec3(.2126, .7152, .0722));
+  col = max(mix(vec3(lum), col, sat), 0.);
+  col = col * gain + lift * (1. - col);
+  col *= .6 + .4 * pow(16. * uv.x * uv.y * (1. - uv.x) * (1. - uv.y), .22);
+  col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)) + (hash(gl_FragCoord.xy + fract(T * 7.) * 517.) - .5) * .014;
   O = vec4(col * fade, 1.);
 }`;
 
@@ -252,13 +420,15 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   const P = {
     stat: program(VS_STATIC, FS_STATIC), skin: program(VS_SKIN, FS_SKIN),
     depth: program(VS_STATIC, FS_DEPTH), depthSkin: program(VS_SKIN, FS_DEPTH_SKIN), post: program(VS_FULL, FS_POST),
+    dust: program(VS_DUST, FS_DUST), vol: program(VS_FULL, FS_VOL), dof: program(VS_FULL, FS_DOF),
   };
-  // 画像の番号: 0 影の地図、1 空の見え方、2〜5 材質の絵、6 骨
-  for (const pr of [P.stat, P.skin, P.depthSkin]) {
+  // 画像の番号: 0 影の地図、1 空の見え方、2〜5 材質の絵、6 骨、7 場面の深さ、8 影の地図（紙を除く）、9 場面の色、10 光の筋、11 ぼかした場面
+  for (const pr of [P.stat, P.skin, P.depthSkin, P.dust, P.vol]) {
     gl.useProgram(pr.p);
-    for (const [n, unit] of [['SM', 0], ['SV', 1], ['TX', 2], ['TM', 2], ['TA', 3], ['TS', 4], ['TW', 5], ['J', 6]]) if (pr.u[n]) gl.uniform1i(pr.u[n], unit);
+    for (const [n, unit] of [['SM', 0], ['SV', 1], ['TX', 2], ['TM', 2], ['TA', 3], ['TS', 4], ['TW', 5], ['J', 6], ['D', 7], ['SM2', 8]]) if (pr.u[n]) gl.uniform1i(pr.u[n], unit);
   }
-  gl.useProgram(P.post.p); gl.uniform1i(P.post.u.C, 0);
+  gl.useProgram(P.dof.p); gl.uniform1i(P.dof.u.C, 9); gl.uniform1i(P.dof.u.D, 7);
+  gl.useProgram(P.post.p); gl.uniform1i(P.post.u.C, 11); gl.uniform1i(P.post.u.V, 10); gl.uniform1i(P.post.u.D, 7);
 
   // ---- 絵 ----
   const white = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, white);
@@ -281,7 +451,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   const jobs = [];
   for (const [name, m] of Object.entries(A.set.materials)) {
     const kind = { lit: 0, paper: 1, sky: 2, plain: 3 }[m.kind] ?? 0;
-    const mat = { name, kind, base: m.color || [1, 1, 1], tex: white };
+    const mat = { name, kind, base: m.color || [1, 1, 1], tex: white, gloss: GLOSS[name] || 0 };
     if (kind === 0 || kind === 1) mat.base = [1, 1, 1];
     if (m.file) jobs.push(image(A.base + 'data/' + m.file, { flip: true }).then((t) => {
       mat.tex = t; gl.bindTexture(gl.TEXTURE_2D, t);
@@ -450,6 +620,10 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       skin.joints.forEach((n, j) => { trs(Wp[n], Wq[n], jm); mul(jm, ibm.subarray(j * 16, j * 16 + 16), jdata.subarray(j * 16, j * 16 + 16)); });
       gl.bindTexture(gl.TEXTURE_2D, jtex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, skin.joints.length, 0, gl.RGBA, gl.FLOAT, jdata);
       st.hipsW = Wp[H.hips]; st.headW = Wp[H.head];
+      // ピントを合わせる点（両目の間）と、顔の向き
+      const le = Wp[H.leftEye], re = Wp[H.rightEye];
+      st.eyeW = le && re && H.leftEye >= 0 && H.rightEye >= 0 ? [(le[0] + re[0]) / 2, (le[1] + re[1]) / 2, (le[2] + re[2]) / 2] : Wp[H.head];
+      st.faceF = qrot(Wq[H.head], [0, 0, -1]);
     };
     st.resetSprings = () => { for (const s of springs.values()) s.cur = s.prev = null; };
     // 表情: 眉・目・口の部品（track）、話している間の口の形（あいうえお）、まばたき
@@ -486,15 +660,29 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   // ---- 描く入れ物 ----
   const FMT = HDR ? gl.RGBA16F : gl.RGBA8;
   const SAMPLES = Math.min(4, gl.getInternalformatParameter(gl.RENDERBUFFER, FMT, gl.SAMPLES)?.[0] || 0);
-  const scene = { w: 0, h: 0, ms: gl.createFramebuffer(), color: gl.createRenderbuffer(), depth: gl.createRenderbuffer(), fb: gl.createFramebuffer(), tex: gl.createTexture() };
+  const scene = { w: 0, h: 0, ms: gl.createFramebuffer(), color: gl.createRenderbuffer(), depth: gl.createRenderbuffer(), fb: gl.createFramebuffer(), tex: gl.createTexture(), dtex: gl.createTexture(),
+    vol: { fb: gl.createFramebuffer(), tex: gl.createTexture(), w: 0, h: 0 }, dof: { fb: gl.createFramebuffer(), tex: gl.createTexture() } };
+  // 色の入れ物（unit の番号に結びつけたまま作る。描く先と読む元が同じにならないよう、番号を分けてある）
+  function colorTarget(unit, fb, tex, w, h, mips) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, FMT, w, h, 0, gl.RGBA, HDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  }
   function sizeScene(w, h) {
     if (scene.w === w && scene.h === h) return;
     scene.w = w; scene.h = h;
-    gl.bindTexture(gl.TEXTURE_2D, scene.tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, FMT, w, h, 0, gl.RGBA, HDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    colorTarget(11, scene.dof.fb, scene.dof.tex, w, h, true);
+    scene.vol.w = Math.ceil(w / 2); scene.vol.h = Math.ceil(h / 2);
+    colorTarget(10, scene.vol.fb, scene.vol.tex, scene.vol.w, scene.vol.h, false);
+    // 深さ: 4 か所で調べた深さを 1 つにまとめて写し、被写界深度と光の筋で読む
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scene.tex, 0);
+    colorTarget(9, scene.fb, scene.tex, w, h, false);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, scene.dtex, 0);
     gl.bindRenderbuffer(gl.RENDERBUFFER, scene.color);
     if (SAMPLES) gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMPLES, FMT, w, h); else gl.renderbufferStorage(gl.RENDERBUFFER, FMT, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, scene.color);
@@ -514,7 +702,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     return { tex: t, fb, w, h };
   }
-  const SMS = 2048, smap = depthTarget(SMS, SMS, true);
+  const SMS = 2048, smap = depthTarget(SMS, SMS, true), smap2 = depthTarget(SMS, SMS, true);
   // 空の見え方の地図: 動かない場所を真上から 1 回だけ描く
   const svW = Math.max(1, bounds[3] - bounds[0]), svD = Math.max(1, bounds[5] - bounds[2]), svS = 2048 / Math.max(svW, svD);
   const svmap = depthTarget(Math.ceil(svW * svS), Math.ceil(svD * svS), false);
@@ -551,7 +739,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
 
   function drawStatic(prog, mesh, mat, M, main) {
     if (main) {
-      gl.uniform1i(prog.u.kind, mat.kind); gl.uniform3fv(prog.u.base, mat.base);
+      gl.uniform1i(prog.u.kind, mat.kind); gl.uniform3fv(prog.u.base, mat.base); gl.uniform1f(prog.u.gloss, mat.gloss || 0);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, mat.tex);
     }
     gl.uniformMatrix4fv(prog.u.M, false, M);
@@ -609,7 +797,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
 
     // カメラ
     const asp = width / height;
-    const V = viewMat(camV.pos, camV.fwd, camV.up), Pm = perspective(camV.fov[0], asp, 0.04, 400), VP = mul(Pm, V);
+    const V = viewMat(camV.pos, camV.fwd, camV.up), Pm = perspective(camV.fov[0], asp, NEAR, FAR), VP = mul(Pm, V);
     // 太陽の影の地図: カメラの 3m 先を中心に 11m 四方。1 画素の幅に合わせて中心をそろえ、動いても影の縁がちらつかないようにする
     const fwd = norm3(camV.fwd), ctr = [camV.pos[0] + fwd[0] * 3, camV.pos[1] + fwd[1] * 3, camV.pos[2] + fwd[2] * 3];
     const upL = Math.abs(sunDir[1]) > 0.98 ? [0, 0, 1] : [0, 1, 0], LV = viewMat([0, 0, 0], [-sunDir[0], -sunDir[1], -sunDir[2]], upL);
@@ -618,14 +806,16 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const cz = LV[2] * ctr[0] + LV[6] * ctr[1] + LV[10] * ctr[2];
     const LVP = mul(ortho(cx - HALF, cx + HALF, cy - HALF, cy + HALF, -cz - 30, -cz + 30), LV);
 
-    // 1. 影の地図
-    gl.bindFramebuffer(gl.FRAMEBUFFER, smap.fb); gl.viewport(0, 0, SMS, SMS);
-    gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    // 1. 影の地図（2 枚: 障子の紙も影にしたものと、紙を除いたもの）
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.VP, false, LVP);
-    eachStatic((mesh, mat, M) => drawStatic(P.depth, mesh, mat, M, false), false);
-    gl.useProgram(P.depthSkin.p); gl.uniformMatrix4fv(P.depthSkin.u.VP, false, LVP);
-    for (const c of chars) if (c.show) drawChar(P.depthSkin, c, (m) => m.mode !== 'blend' || m.queue < 3100, false);
+    for (const [map, paper] of [[smap, true], [smap2, false]]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, map.fb); gl.viewport(0, 0, SMS, SMS); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(P.depth.p); gl.uniformMatrix4fv(P.depth.u.VP, false, LVP);
+      eachStatic((mesh, mat, M) => { if (paper || mat.kind !== 1) drawStatic(P.depth, mesh, mat, M, false); }, false);
+      gl.useProgram(P.depthSkin.p); gl.uniformMatrix4fv(P.depthSkin.u.VP, false, LVP);
+      for (const c of chars) if (c.show) drawChar(P.depthSkin, c, (m) => m.mode !== 'blend' || m.queue < 3100, false);
+    }
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // 2. 場面（明るさの幅の広い絵、1 画素を 4 か所で調べて描く）
@@ -638,35 +828,101 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       gl.uniformMatrix4fv(u.VP, false, VP); gl.uniformMatrix4fv(u.LVP, false, LVP); gl.uniformMatrix4fv(u.SVP, false, SVP);
       gl.uniform1f(u.smTexel, 1 / SMS); gl.uniform3fv(u.sunDir, sunDir); gl.uniform3fv(u.sunCol, sunCol);
       gl.uniform3fv(u.ambSky, L.ambSky); gl.uniform3fv(u.ambGround, L.ambGround); gl.uniform1f(u.indoorMin, L.indoorMin);
-      gl.uniform3fv(u.camPos, camV.pos); gl.uniform3fv(u.hazeCol, hazeCol); gl.uniform1f(u.hazeK, L.haze);
+      gl.uniform3fv(u.camPos, camV.pos); gl.uniform3fv(u.hazeCol, hazeCol); gl.uniform1f(u.hazeK, L.haze); gl.uniform1f(u.paperT, L.paperT);
     };
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smap.tex);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, svmap.tex);
+    const bindShadows = () => {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, smap.tex);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, svmap.tex);
+      gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, smap2.tex);
+    };
+    bindShadows();
     gl.disable(gl.CULL_FACE);
     gl.useProgram(P.stat.p); common(P.stat);
     gl.uniform3fv(P.stat.u.skyTop, lin(L.skyTop)); gl.uniform3fv(P.stat.u.skyHor, lin(L.skyHor)); gl.uniform1f(P.stat.u.skyGain, L.skyGain); gl.uniform1f(P.stat.u.back, L.back);
+    gl.uniform3fv(P.stat.u.cloudLit, L.cloudLit); gl.uniform3fv(P.stat.u.cloudShade, L.cloudShade); gl.uniform1f(P.stat.u.T, t);
     eachStatic((mesh, mat, M) => drawStatic(P.stat, mesh, mat, M, true), true);
     // 人: 光は太陽と、カメラの側から少し（顔が暗くなりすぎないように）
     gl.useProgram(P.skin.p); common(P.skin);
     const Lk = norm3([sunDir[0] * 0.55 - fwd[0] * 0.45, sunDir[1] * 0.55 - fwd[1] * 0.45 + 0.25, sunDir[2] * 0.55 - fwd[2] * 0.45]);
-    gl.uniform3fv(P.skin.u.Lk, Lk); gl.uniform3fv(P.skin.u.charLight, L.char);
+    gl.uniform3fv(P.skin.u.Lk, Lk); gl.uniform3fv(P.skin.u.charLight, L.char); gl.uniform1f(P.skin.u.rimK, L.rimK);
     const vis = chars.filter((c) => c.show);
     for (const c of vis) drawChar(P.skin, c, (m) => m.mode !== 'blend', false);
     for (const c of vis) drawChar(P.skin, c, (m) => m.outlineWidth > 0 && m.mode !== 'blend', true);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     for (const c of vis) drawChar(P.skin, c, (m) => m.mode === 'blend', false);
-    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
-    if (SAMPLES) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fb); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
-    gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.generateMipmap(gl.TEXTURE_2D);
+    // 埃（足し算）
+    const tanY = Math.tan(camV.fov[0] / 2), camR = norm3(cross(fwd, camV.up)), camU = cross(camR, fwd);
+    gl.useProgram(P.dust.p); common(P.dust); bindShadows();
+    gl.uniform1f(P.dust.u.T, t); gl.uniform1f(P.dust.u.pxK, height / (2 * tanY)); gl.uniform1f(P.dust.u.dustK, L.dustK); gl.uniform3fv(P.dust.u.camF, fwd);
+    gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(null); gl.drawArrays(gl.POINTS, 0, DUST);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    if (SAMPLES) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fb); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
+    gl.disable(gl.DEPTH_TEST);
 
-    // 3. 仕上げ（明るさの調子・にじみ・周辺の暗さ・暗転）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height); gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(P.post.p);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex);
-    const fade = still ? 1 : cur.fade;
-    gl.uniform2f(P.post.u.R, width, height); gl.uniform1f(P.post.u.fade, fade); gl.uniform1f(P.post.u.expo, L.expo); gl.uniform1f(P.post.u.T, t);
+    // 3. 光の筋（半分の大きさ）
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.vol.fb); gl.viewport(0, 0, scene.vol.w, scene.vol.h);
+    gl.useProgram(P.vol.p); common(P.vol); bindShadows();
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
+    gl.uniform2f(P.vol.u.R, scene.vol.w, scene.vol.h); gl.uniform3fv(P.vol.u.camR, camR); gl.uniform3fv(P.vol.u.camU, camU); gl.uniform3fv(P.vol.u.camF, fwd);
+    gl.uniform2f(P.vol.u.tanH, tanY * asp, tanY); gl.uniform1f(P.vol.u.zn, NEAR); gl.uniform1f(P.vol.u.zf, FAR);
+    gl.uniform1f(P.vol.u.volK, L.volK); gl.uniform1f(P.vol.u.volG, L.volG); gl.uniform1f(P.vol.u.maxD, 8);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return { cut: cur.cut.id, frame: Math.round(cur.F0), fade, speaking: chars.filter((c) => c.speaking).map((c) => c.key), draws: stats.draws };
+
+    // 4. 被写界深度
+    const lens = lensAt(cur.F, fwd, camR, camU, tanY, asp, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.dof.fb); gl.viewport(0, 0, width, height);
+    gl.useProgram(P.dof.p);
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, scene.tex);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
+    gl.uniform2f(P.dof.u.R, width, height); gl.uniform1f(P.dof.u.zn, NEAR); gl.uniform1f(P.dof.u.zf, FAR);
+    gl.uniform1f(P.dof.u.focus, lens.focus); gl.uniform1f(P.dof.u.band, lens.band); gl.uniform1f(P.dof.u.cocK, lens.cocK); gl.uniform1f(P.dof.u.maxR, lens.maxR); gl.uniform1f(P.dof.u.radStep, lens.radStep);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, scene.dof.tex); gl.generateMipmap(gl.TEXTURE_2D);
+
+    // 5. 仕上げ（レンズの歪みと色ずれ・にじみ・ゴースト・太陽の光芒・明るさと色の調子・周辺の暗さ・暗転）
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height);
+    gl.useProgram(P.post.p);
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, scene.vol.tex);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
+    const fade = still ? 1 : cur.fade;
+    // 太陽が画面のどこにあるか（画面の外や後ろなら光芒を出さない）
+    const sp = [camV.pos[0] + sunDir[0] * 300, camV.pos[1] + sunDir[1] * 300, camV.pos[2] + sunDir[2] * 300];
+    const sw = VP[3] * sp[0] + VP[7] * sp[1] + VP[11] * sp[2] + VP[15];
+    const sx = (VP[0] * sp[0] + VP[4] * sp[1] + VP[8] * sp[2] + VP[12]) / sw * 0.5 + 0.5, sy = (VP[1] * sp[0] + VP[5] * sp[1] + VP[9] * sp[2] + VP[13]) / sw * 0.5 + 0.5;
+    const edge = Math.min(sx, 1 - sx, sy, 1 - sy), sunOn = sw > 0 && edge > 0.02 ? Math.min(1, (edge - 0.02) / 0.08) : 0;
+    const u = P.post.u;
+    gl.uniform2f(u.R, width, height); gl.uniform1f(u.fade, fade); gl.uniform1f(u.expo, L.expo); gl.uniform1f(u.T, t);
+    gl.uniform1f(u.distK, lens.distK); gl.uniform1f(u.caK, lens.caK); gl.uniform1f(u.bloomK, L.bloomK); gl.uniform1f(u.flareK, L.flareK);
+    gl.uniform2f(u.sunUV, sx, sy); gl.uniform1f(u.sunOn, sunOn);
+    gl.uniform1f(u.sat, L.sat); gl.uniform3fv(u.lift, L.lift); gl.uniform3fv(u.gain, L.gain);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return { cut: cur.cut.id, frame: Math.round(cur.F0), fade, speaking: chars.filter((c) => c.speaking).map((c) => c.key), draws: stats.draws, lens: { mm: +lens.mm.toFixed(1), fstop: lens.fstop, focus: +lens.focus.toFixed(2), maxR: +lens.maxR.toFixed(1), src: lens.src } };
+  }
+
+  // レンズ: 焦点距離は画角から（縦 24mm の撮像面）。ピントと絞りは track にあればそれを使い、無ければ画面の中心に近い人の頭に合わせる
+  const focusV = [0], fstopV = [0];
+  function lensAt(F, fwd, camR, camU, tanY, asp, height) {
+    const mm = 12 / tanY;
+    let focus = 0, fstop = 2.8, src = 'auto';
+    if (camT.focus) { focus = sampleVec(camT.focus.f, camT.focus.v, 1, F, focusV)[0]; src = 'track'; }
+    if (camT.fstop) fstop = sampleVec(camT.fstop.f, camT.fstop.v, 1, F, fstopV)[0];
+    if (!(focus > 0)) {
+      let best = Infinity;
+      for (const c of chars) {
+        if (!c.show || !c.eyeW) continue;
+        const v = [c.eyeW[0] - camV.pos[0], c.eyeW[1] - camV.pos[1], c.eyeW[2] - camV.pos[2]], z = dot(v, fwd);
+        if (z < 0.12) continue;
+        // 画面の中心に近い顔ほど、こちらを向いている顔ほど選ぶ（後ろ頭は後回し）
+        const x = dot(v, camR) / (z * tanY * asp), y = dot(v, camU) / (z * tanY), back = dot(c.faceF, v) > 0 ? 1.5 : 0, s = x * x + y * y + back;
+        if (Math.abs(x) < 1.1 && Math.abs(y) < 1.2 && s < best) { best = s; focus = z; }
+      }
+      if (!(focus > 0)) { focus = 30; fstop = 64; src = 'none'; }   // 合わせる人がいない: ぼかさない
+    }
+    const f = mm / 1000, S = Math.max(focus, f * 2);
+    const cocK = f * f / (fstop * (S - f)) / 0.024 * height;
+    const band = Math.max(0.06, S * 0.12), cap = 0.013 * height, maxR = Math.min(cap, Math.max(cocK, cocK * Math.max(S - band - 0.2, 0) / 0.2));
+    return { mm, fstop, focus, src, cocK, maxR, band: Math.max(0.06, S * 0.12), radStep: Math.max(0.5, maxR * maxR / 128),
+      distK: Math.min(0.1, Math.max(0, 1.4 / mm - 0.02)), caK: 0.004 + Math.min(0.006, Math.max(0, 0.12 / mm - 0.002)) };
   }
 
   const ready = Promise.all(jobs).then(() => {
