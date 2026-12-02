@@ -1009,6 +1009,24 @@ def build(key):
     st = STYLE[key]
     coll = arm.users_collection[0]
     log = {}
+    # IK などの制約が効いたままだと、体の元の形が T ポーズにならず、重みの写しが狂う（胸の布が前腕に付く）。
+    # 作る間だけ人の骨の制約を止める
+    muted = []
+    for pb in arm.pose.bones:
+        if pb.name.startswith("J_Bip_"):
+            for cst in pb.constraints:
+                if not cst.mute:
+                    cst.mute = True
+                    muted.append(cst)
+    try:
+        return _build(key, arm, st, coll, log)
+    finally:
+        for cst in muted:
+            cst.mute = False
+
+
+def _build(key, arm, st, coll, log):
+    import rig
     rig.reset(arm)
     bpy.context.view_layer.update()
     log["strip"] = strip_body(key)

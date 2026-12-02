@@ -104,6 +104,14 @@ def set_hips(arm, pos):
     pb.location = b.matrix_local.to_3x3().inverted() @ delta
 
 
+def place(arm, pos, yaw_deg=0.0):
+    """アーマチュアを床の pos に置き、上から見て yaw_deg 回す（0 = -Y を向く、90 = +X を向く）。
+    アーマチュアの回転は四元数なので rotation_euler は効かない"""
+    arm.location = Vector(pos)
+    arm.rotation_mode = 'QUATERNION'
+    arm.rotation_quaternion = Quaternion(Vector((0, 0, 1)), math.radians(yaw_deg))
+
+
 def key_pose(arm, frame, bones=None):
     for pb in arm.pose.bones:
         if bones is not None and pb.name not in bones:
