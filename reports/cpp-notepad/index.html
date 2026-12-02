@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>C++ でメモ帳を作る — 12 のメモリ安全ルールと Rust との比較 ― AI コーディングノート</title>
+<meta name="description" content="C++20 + GTK4 でメモ帳「墨」を作り、AI に守らせる 12 のメモリ安全ルールを決めた。ASan/UBSan・fuzz・Valgrind で確かめ、同じ画面を Rust + GTK4 でも作って起動・メモリ・検索・ビルド時間を比較した実験レポート。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+body { font-size: 0.9375rem; }
+.report {
+  --c-cpp: light-dark(#c23b22, #ff6e4e);
+  --c-rust: light-dark(#26407c, #9db6ff);
+  max-inline-size: 60rem; margin-inline: auto; padding: 2rem 1rem 5rem;
+}
+.report :is(p, ul, ol, .note, details) { max-inline-size: 44rem; }
+.report p, .report li { text-wrap: pretty; }
+.report a { overflow-wrap: anywhere; }
+.kicker { margin: 0; color: var(--ink-2); font-weight: 600; font-size: 0.875rem; }
+.report h1 { margin: 0.2em 0 0.4em; font: 800 clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.lede { font-size: 1.0625rem; }
+.report h2 { margin: 3.5rem 0 1rem; padding-top: 0.6em; border-top: 2px solid var(--ink); font: 700 clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem)/1.4 var(--serif); text-wrap: balance; }
+.report h3 { margin: 2.2rem 0 0.6rem; font-size: 1.0625rem; }
+.report figure { margin: 1.5rem 0; }
+.report figure img { display: block; inline-size: 100%; block-size: auto; border-radius: var(--r); border: 1px solid var(--rule); background: var(--paper-2); }
+.report figcaption { margin-top: 0.4rem; color: var(--ink-2); font-size: 0.875rem; }
+.small { color: var(--ink-2); font-size: 0.875rem; }
+.note { margin: 1.5rem 0; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }
+.toc { columns: 2 14rem; font-size: 0.9375rem; }
+.answer { font-size: 1.0625rem; font-weight: 700; }
+.nowrap { white-space: nowrap; }
+.report code { font-family: var(--mono); font-size: 0.875em; overflow-wrap: anywhere; }
+.report pre { overflow-x: auto; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); font-size: 0.8125rem; line-height: 1.6; }
+.report pre code { overflow-wrap: normal; white-space: pre; }
+.report table { border-collapse: collapse; font-size: 0.9375rem; }
+.report caption { text-align: start; font-weight: 700; padding-bottom: 0.4rem; }
+.report th, .report td { padding: 0.45em 0.8em; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.report thead th { border-bottom: 2px solid var(--ink-3); }
+.report tbody th { font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end !important; }
+.table-wrap { overflow: auto; max-inline-size: 100%; margin: 1rem 0 1.5rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
+.shots figure { margin: 0; }
+.shots figcaption { min-block-size: 3.2em; }
+.diagram { display: block; inline-size: 100%; block-size: auto; margin: 1rem 0 0.4rem; }
+.diagram text { font-family: var(--sans); }
+.chart { display: block; inline-size: 100%; block-size: auto; margin: 0.8rem 0 0; }
+.chart text { font-family: var(--sans); }
+.chart .muted { fill: var(--ink-2); }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { stroke: var(--ink-3); stroke-width: 1; }
+.chart .bar-cpp { fill: var(--c-cpp); }
+.chart .bar-rust { fill: var(--c-rust); }
+.chart .val { fill: var(--ink); font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.4rem 0 0; color: var(--ink-2); font-size: 0.875rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.4em; }
+.legend i { inline-size: 0.9em; block-size: 0.9em; border-radius: 2px; display: inline-block; }
+.legend .cpp i { background: var(--c-cpp); }
+.legend .rust i { background: var(--c-rust); }
+.rules { counter-reset: rule; list-style: none; padding: 0; }
+.rules > li { counter-increment: rule; margin: 0 0 1.1rem; padding: 0.8rem 0 0.8rem 2.6rem; border-bottom: 1px solid var(--rule); position: relative; }
+.rules > li::before { content: counter(rule); position: absolute; left: 0; top: 0.8rem; inline-size: 1.8rem; block-size: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 0.875rem/1 var(--mono); }
+.rules h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.rules p { margin: 0.2rem 0; }
+.pill { display: inline-block; padding: 0.1em 0.5em; border: 1px solid var(--rule); border-radius: 999px; font: 600 0.75rem/1.4 var(--mono); color: var(--ink-2); }
+.ok { color: var(--success, #2f7a45); font-weight: 700; }
+.bad { color: var(--shu); font-weight: 700; }
+.foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.875rem; }
+@media (max-width: 700px) {
+  .shots { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+  <h1>C++ でメモ帳を作る — <span class="nowrap">12 のメモリ安全ルール</span>と Rust との比較</h1>
+  <p class="lede">C++20 と GTK4 で、ローカル優先のメモ帳「墨 / Sumi」を作りました。AI に書かせても壊れにくいように 12 のルールを決め、ASan・UBSan・fuzz・Valgrind で確かめています。同じ画面・同じ保存形式を Rust + GTK4 でも作り、起動・メモリ・検索・ビルド時間を同じ PC で測りました。</p>
+
+  <p class="note"><strong>先に結論。</strong> このアプリの範囲では、C++ は「規約 + 道具」で十分に安全に書けました。ただし安全性を保証するのは規約ではなく、ASan/UBSan と fuzz です。Rust は規約違反の多くをコンパイル時に止めますが、<code>RefCell</code> の borrow のように実行時に落ちるものも残ります。起動とメモリは言語より <strong>GTK4 の土台</strong>で決まり、C++ と Rust の差はほとんどありませんでした。</p>
+
+  <nav aria-label="目次">
+    <h2 style="margin-top:2rem">目次</h2>
+    <ol class="toc">
+      <li><a href="#app">できたもの</a></li>
+      <li><a href="#rules">12 のルール</a></li>
+      <li><a href="#impl">実装と所有権</a></li>
+      <li><a href="#verify">メモリ安全の検証</a></li>
+      <li><a href="#rust">Rust との比較</a></li>
+      <li><a href="#conclusion">結論</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="app">できたもの</h2>
+  <p>「墨」は、左にメモ一覧、中央に紙、下に文字数と保存状態を置いた 1 枚の窓です。最初の行が題になり、本文は UTF-8 のプレーンテキスト 1 ファイル。入力は 500 ms の debounce で自動保存し、メモの切替・終了時はすぐに書き出します。検索は本文全体、ASCII は大文字小文字を無視します。明暗の配色、集中モード（F9）、キーボード操作（Ctrl+N / Ctrl+F / Ctrl+S）も付けました。</p>
+
+  <figure>
+    <img src="img/light.webp" width="1475" height="950" fetchpriority="high" alt="墨のメイン画面。左に暗い色のメモ一覧、右にクリーム色の紙、上に SUMI の題の帯。設計メモが開いている">
+    <figcaption>メイン画面。GTK4 の部品に CSS を当て、左の一覧だけ暗い墨色にした。スクリーンショットは実際の窓（1180 × 760、表示倍率 1.25）。</figcaption>
+  </figure>
+
+  <div class="shots">
+    <figure>
+      <img src="img/dark.webp" width="1475" height="950" loading="lazy" alt="暗い配色の墨。紙と一覧が黒に近い色になり、朱色の印が残る">
+      <figcaption>暗い配色。右上の ☾ か Ctrl+Shift+D で切り替える。CSS の <code>.dark</code> だけでなく GTK の <code>gtk-application-prefer-dark-theme</code> も切り替える。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/search.webp" width="1475" height="950" loading="lazy" alt="検索欄に「設計」と入り、一覧が 2 件に絞られている">
+      <figcaption>検索。「設計」で 2 件に絞られ、選択中のメモが結果に無ければ先頭の結果を開く。件数は一覧の右上に出る。</figcaption>
+    </figure>
+  </div>
+
+  <figure>
+    <img src="img/focus.webp" width="1475" height="950" loading="lazy" alt="集中モード。左の一覧が消え、紙が窓いっぱいに広がっている">
+    <figcaption>集中モード（F9）。一覧を隠すだけで、保存形式も編集の流れも変えない。右下の状態表示が「集中モード」になる。</figcaption>
+  </figure>
+
+  <p>保存は「1 メモ = 1 ファイル」です。ファイル名は <code>[A-Za-z0-9_-]</code> の id、中身は本文だけ。書き込みは同じディレクトリの <code>.tmp</code> に書いてから <code>rename</code> するので、途中で落ちても半端なファイルが残りません。データの場所は <code>$SUMI_DATA_DIR</code>、未設定なら <code>~/.local/share/sumi</code> です。</p>
+
+  <h2 id="rules">12 のルール</h2>
+  <p>ルールの目的は「Rust の borrow checker を C++ で再発明する」ことではありません。<strong>AI が書いたコードを、レビューと道具で機械的に怪しいと分かる形に寄せる</strong>ことです。速さと軽さは犠牲にしない範囲で、例外は小さな C 境界に閉じ込めます。全文は <a href="src/RULES.md">RULES.md</a> に置きました。</p>
+
+  <ol class="rules">
+    <li>
+      <h3>所有権を型で表す</h3>
+      <p><code>new</code>/<code>delete</code> を直接書かず、<code>std::unique_ptr</code>・<code>std::vector</code>・<code>std::string</code> に持たせる。C では生成関数と破棄関数を対にし、<code>goto cleanup</code> の飛び先を 1 つに固定する。</p>
+    </li>
+    <li>
+      <h3>生ポインタは非所有だけ。名前で示す</h3>
+      <p>借りるだけの参照は <code>const T*</code> か <code>T&amp;</code>。関数名かコメントで「借りる」「free する」「所有権を移す」を明示する。このアプリの <code>find()</code> は「借りるだけ」を返す。</p>
+    </li>
+    <li>
+      <h3>C の資源は必ず RAII で包む</h3>
+      <p>GTK の <code>GObject</code>、<code>g_free</code> の文字列、<code>FILE*</code>、fd、<code>mmap</code> はデストラクタで解放する小さな型に入れる。アプリ側に生の <code>g_object_unref</code> を散らさない。</p>
+    </li>
+    <li>
+      <h3><code>string_view</code> と <code>span</code> はその場だけ</h3>
+      <p>メンバーに保存しない、関数から返さない、一時文字列から作った view を次の文で使わない。保存するなら <code>std::string</code> にコピーする。</p>
+    </li>
+    <li>
+      <h3><code>malloc</code>/<code>free</code> を直接書かない</h3>
+      <p>C API が確保したメモリは返り値をその場で RAII に包む。このアプリでは <code>g_free</code> 用の deleter を持つ <code>GCharPtr</code> を使う。</p>
+    </li>
+    <li>
+      <h3>境界と初期化</h3>
+      <p>ローカルは <code>{}</code> で初期化。外部入力の添字は <code>.at()</code> か明示的な範囲チェック。配列は <code>std::array</code>/<code>vector</code>/<code>span</code>。release でも <code>-D_GLIBCXX_ASSERTIONS</code> を有効にする。</p>
+    </li>
+    <li>
+      <h3>整数の型を混ぜない</h3>
+      <p><code>size_t</code> と <code>int</code> を混ぜず、<code>-Wconversion -Wsign-conversion</code> を警告で終わらせない。GTK の <code>int</code> 長さへは範囲を確認してから <code>static_cast</code> する。</p>
+    </li>
+    <li>
+      <h3>コールバックの寿命を先に決める</h3>
+      <p>GTK のシグナルに <code>this</code> を渡すなら、窓より先に <code>App</code> を壊さない。このアプリは <code>App</code> を <code>main</code> のスタックに置き、<code>g_application_run</code> の後に破棄する。<code>g_timeout_add</code> の source id はメンバーに持ち、破棄時に <code>g_source_remove</code> する。</p>
+    </li>
+    <li>
+      <h3>UI は 1 スレッド。別スレッドは <code>std::jthread</code></h3>
+      <p>GTK のウィジェットは UI スレッドからしか触らない。重い処理は <code>std::jthread</code> で join し、結果は <code>g_idle_add</code> で戻す。<code>detach</code> と <code>std::thread</code> の放置をしない。</p>
+    </li>
+    <li>
+      <h3>例外は RAII の内側だけ</h3>
+      <p>デストラクタは <code>noexcept</code>。C のコールバック境界を例外が越えないようにする。<code>new</code> の失敗を <code>nullptr</code> で判定しない。</p>
+    </li>
+    <li>
+      <h3>C との境界に所有権を書く</h3>
+      <p><code>extern "C"</code>、C 構造体、<code>g_free</code> の要否をコメントに書く。C 側に例外を出さない。<code>reinterpret_cast</code> は C 境界の 1 箇所だけ。</p>
+    </li>
+    <li>
+      <h3>道具で機械的に確かめる</h3>
+      <p>ASan + UBSan、警告ゼロ、ストアのランダム操作 fuzz、Valgrind。CI では ASan ビルドを 1 つ必ず通す。規約は「読むもの」ではなく「テストで壊れていないことを示すもの」にする。</p>
+    </li>
+  </ol>
+
+  <p>AI に渡すときは、次の 7 行をプロンプトの先頭に置くのが効きました。長い規約を毎回読ませるより、禁止事項を短く固定する方が守られやすいです。</p>
+  <pre><code>C++20。所有権は unique_ptr / vector / string。new/delete と malloc/free は禁止。
+生ポインタは非所有のみ。string_view は保存しない。C の資源は RAII で包む。
+GTK のコールバックは this の寿命をコメントで示す。timeout の source_id は必ず remove。
+整数は size_t を基本にし、int への変換は範囲チェックして static_cast。
+外部入力の添字は .at()。例外を C コールバックの外へ出さない。
+テストは ASan+UBSan で通す。警告はゼロ。
+迷ったら、所有権が 1 つに見える最も単純な形にする。</code></pre>
+
+  <h2 id="impl">実装と所有権</h2>
+  <p>アプリは 3 層です。GTK の部品（見た目と入力）、<code>NoteStore</code>（メモの本文とファイル）、その間の小さな <code>App</code>（選択・保存・検索）。GTK の <code>GtkTextBuffer</code> は表示のためだけに持ち、保存する本文の正本は <code>NoteStore</code> に置きます。ウィジェットは親が所有し、<code>App</code> は借りるだけです。</p>
+
+  <svg class="diagram" viewBox="0 0 760 330" role="img" aria-labelledby="d-title d-desc">
+    <title id="d-title">墨の所有権とデータの流れ</title>
+    <desc id="d-desc">GTK4 のウィンドウとテキストビューが入力を App に渡し、App が NoteStore を更新し、NoteStore がファイルを書く。GTK の参照は GObjectPtr が解放する。</desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="var(--ink-3)"/>
+      </marker>
+    </defs>
+    <rect x="20" y="30" width="210" height="78" rx="10" fill="var(--card)" stroke="var(--rule)"/>
+    <text x="38" y="58" fill="var(--ink)" font-size="14" font-weight="700">GTK4 / Wayland</text>
+    <text x="38" y="80" fill="var(--ink-2)" font-size="12">GtkWindow, ListBox, TextView</text>
+    <text x="38" y="96" fill="var(--ink-2)" font-size="12">GtkTextBuffer（表示のみ）</text>
+
+    <rect x="275" y="30" width="210" height="78" rx="10" fill="var(--card)" stroke="var(--c-cpp)" stroke-width="2"/>
+    <text x="293" y="58" fill="var(--ink)" font-size="14" font-weight="700">App（C++）</text>
+    <text x="293" y="80" fill="var(--ink-2)" font-size="12">選択・検索・自動保存</text>
+    <text x="293" y="96" fill="var(--ink-2)" font-size="12">コールバックの寿命を管理</text>
+
+    <rect x="530" y="30" width="210" height="78" rx="10" fill="var(--card)" stroke="var(--rule)"/>
+    <text x="548" y="58" fill="var(--ink)" font-size="14" font-weight="700">NoteStore</text>
+    <text x="548" y="80" fill="var(--ink-2)" font-size="12">vector&lt;Note&gt;（本文の正本）</text>
+    <text x="548" y="96" fill="var(--ink-2)" font-size="12">search / create / update</text>
+
+    <rect x="530" y="205" width="210" height="72" rx="10" fill="var(--paper-2)" stroke="var(--rule)"/>
+    <text x="548" y="233" fill="var(--ink)" font-size="14" font-weight="700">~/.local/share/sumi</text>
+    <text x="548" y="255" fill="var(--ink-2)" font-size="12">1 メモ = 1 つの .md</text>
+    <text x="548" y="271" fill="var(--ink-2)" font-size="12">tmp + rename で原子的に</text>
+
+    <rect x="275" y="205" width="210" height="72" rx="10" fill="var(--paper-2)" stroke="var(--rule)"/>
+    <text x="293" y="233" fill="var(--ink)" font-size="14" font-weight="700">GObjectPtr&lt;T&gt;</text>
+    <text x="293" y="255" fill="var(--ink-2)" font-size="12">ref / sink / unref を RAII に</text>
+    <text x="293" y="271" fill="var(--ink-2)" font-size="12">g_free は GCharPtr</text>
+
+    <line x1="230" y1="69" x2="270" y2="69" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="485" y1="69" x2="525" y2="69" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="635" y1="108" x2="635" y2="200" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="380" y1="108" x2="380" y2="200" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="240" y="58" fill="var(--ink-2)" font-size="11">signal</text>
+    <text x="495" y="58" fill="var(--ink-2)" font-size="11">update</text>
+    <text x="645" y="158" fill="var(--ink-2)" font-size="11">write</text>
+    <text x="390" y="158" fill="var(--ink-2)" font-size="11">owns</text>
+
+    <rect x="20" y="205" width="210" height="72" rx="10" fill="var(--paper-2)" stroke="var(--rule)"/>
+    <text x="38" y="233" fill="var(--ink)" font-size="14" font-weight="700">検証</text>
+    <text x="38" y="255" fill="var(--ink-2)" font-size="12">ASan + UBSan</text>
+    <text x="38" y="271" fill="var(--ink-2)" font-size="12">4,000 回のランダム操作 fuzz</text>
+  </svg>
+  <p class="small">図の箱は「所有するもの」と「借りるもの」を分けている。GTK の部品は親が所有し、<code>App</code> は非所有のポインタで触る。GTK の参照カウントだけは <code>GObjectPtr</code> が持つ。</p>
+
+  <p>GTK の C API は、<code>gtk_*_new()</code> が floating reference を返し、親に追加すると所有権が移る、という規則です。これを手で書くと <code>unref</code> の漏れや二重解放が起きます。このアプリでは次の 1 つの型に閉じ込めました。</p>
+
+  <pre><code>template &lt;typename T&gt;
+class GObjectPtr {
+ public:
+  explicit GObjectPtr(T* object, bool sink) noexcept : object_(object) {
+    if (object_ != nullptr &amp;&amp; sink) g_object_ref_sink(object_);
+  }
+  ~GObjectPtr() { if (object_ != nullptr) g_object_unref(object_); }
+  // copy 禁止、move 可
+ private:
+  T* object_ = nullptr;
+};</code></pre>
+
+  <p>保存は、本文をいったん <code>.tmp</code> に書いてから <code>rename</code> します。失敗したらメモリ上の本文も元に戻すので、画面とディスクが食い違いません。ファイル名は生成した id だけで、<code>../</code> のような外部入力は <code>valid_id()</code> で弾きます。</p>
+
+  <h2 id="verify">メモリ安全の検証</h2>
+  <p>「規約を守った」だけでは証拠にならないので、次の 4 つを実際に走らせました。環境は GCC 14.2、GTK 4.18.6、Linux 6.12、Rust 1.100.0 です。</p>
+
+  <div class="table-wrap">
+    <table>
+      <caption>実行した検証と結果</caption>
+      <thead><tr><th>検証</th><th>コマンド</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><th>ASan + UBSan（ストア）</th><td><code>build-asan/sumi_tests</code></td><td class="ok">0 エラー / 0 リーク</td></tr>
+        <tr><th>ASan + UBSan（fuzz）</th><td><code>build-asan/sumi_fuzz</code></td><td class="ok">4,000 操作で 0 エラー</td></tr>
+        <tr><th>ASan（GUI 起動）</th><td><code>SUMI_BENCH_STARTUP=1 build-asan/sumi</code></td><td class="ok">アプリ由来 0 リーク</td></tr>
+        <tr><th>Valgrind（ストア）</th><td><code>valgrind --leak-check=full build/sumi_tests</code></td><td class="ok">0 リーク</td></tr>
+        <tr><th>警告</th><td><code>-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2</code></td><td class="ok">0 警告</td></tr>
+        <tr><th>Rust テスト</th><td><code>cargo test --release --offline</code></td><td class="ok">4 tests passed</td></tr>
+        <tr><th>Rust clippy</th><td><code>cargo clippy --release --offline</code></td><td class="ok">0 警告</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>ASan の GUI 起動では、アプリのコード由来のリークは 0 でした。LSan が報告したのは fontconfig のプロセス寿命キャッシュ <strong>351,238 バイト / 11,047 個</strong>だけで、これは <code>leak:libfontconfig.so</code> で抑制しています。GTK のグローバルキャッシュはプロセスが終わるまで意図的に残るものが多く、アプリの所有権の漏れと混ぜて数えると誤解します。</p>
+
+  <div class="note">
+    <p><strong>fuzz の中身。</strong> 4,000 回のランダム操作（作成・本文更新・削除・再読み込み）のたびに、メモリ上の状態とディスクから読み直した状態を比較しました。ASan/UBSan 付きで、<code>NoteStore</code> の <code>vector</code> の再確保・<code>string_view</code> の借用・一時ファイルの rename を通しています。テストは <a href="src/note_store.cpp">note_store.cpp</a> と <a href="src/app.cpp">app.cpp</a> にあります。</p>
+  </div>
+
+  <p>UI も実際に操作して確かめました。<code>wtype</code> で本文に <code>hello</code> を打つと 500 ms 後にファイルへ反映され、Ctrl+N で新しい id のファイルが増え、Ctrl+F と検索欄の絞り込みが動きました。スクリーンショットの検索・集中モードも、環境変数で同じ画面を再現したものです。</p>
+
+  <h2 id="rust">Rust との比較</h2>
+  <p>比較は「同じ GTK4・同じ CSS・同じ保存形式・同じ機能」で Rust 版を作って行いました。GTK のバージョンも表示環境も同じです。言語の差だけを見るため、GTK のバージョンやテーマ、レンダラー（cairo）を揃えています。</p>
+
+  <figure>
+    <img src="img/rust.webp" width="1475" height="950" loading="lazy" alt="Rust 版の墨。C++ 版と同じ配置、同じ色、同じメモ一覧">
+    <figcaption>Rust + gtk4-rs 版。CSS と保存形式を共有しているので、見た目はほぼ同じ。経過時間の表示だけが撮影時刻で変わる。</figcaption>
+  </figure>
+
+  <div class="legend" aria-hidden="true"><span class="cpp"><i></i>C++20</span><span class="rust"><i></i>Rust 1.100</span></div>
+
+  <figure>
+    <figcaption><strong>起動時間（ミリ秒、最初のフレームで終了）</strong> — 短いほど速い。6 メモと 10,000 メモの 2 条件。ハイパーファイン 20 回 / 10 回の平均。</figcaption>
+    <svg class="chart" viewBox="0 0 720 245" role="img" aria-label="起動時間。C++ 6 メモ 258.5ms、Rust 254.5ms、C++ 10k 463.2ms、Rust 480.9ms">
+      <line class="grid" x1="170" y1="20" x2="170" y2="220"/>
+      <line class="grid" x1="270" y1="20" x2="270" y2="220"/>
+      <line class="grid" x1="370" y1="20" x2="370" y2="220"/>
+      <line class="grid" x1="470" y1="20" x2="470" y2="220"/>
+      <line class="grid" x1="570" y1="20" x2="570" y2="220"/>
+      <text class="muted" x="170" y="238" font-size="11">0</text>
+      <text class="muted" x="270" y="238" font-size="11">100</text>
+      <text class="muted" x="370" y="238" font-size="11">200</text>
+      <text class="muted" x="470" y="238" font-size="11">300</text>
+      <text class="muted" x="570" y="238" font-size="11">400</text>
+      <text class="muted" x="650" y="238" font-size="11">ms</text>
+      <text class="muted" x="160" y="42" font-size="12" text-anchor="end">C++ / 6</text>
+      <rect class="bar-cpp" x="170" y="28" width="258.5" height="18" rx="3"/>
+      <text class="val" x="436.5" y="42" font-size="11">258.5</text>
+      <text class="muted" x="160" y="72" font-size="12" text-anchor="end">Rust / 6</text>
+      <rect class="bar-rust" x="170" y="58" width="254.5" height="18" rx="3"/>
+      <text class="val" x="432.5" y="72" font-size="11">254.5</text>
+      <text class="muted" x="160" y="112" font-size="12" text-anchor="end">C++ / 10k</text>
+      <rect class="bar-cpp" x="170" y="98" width="463.2" height="18" rx="3"/>
+      <text class="val" x="641.2" y="112" font-size="11">463.2</text>
+      <text class="muted" x="160" y="142" font-size="12" text-anchor="end">Rust / 10k</text>
+      <rect class="bar-rust" x="170" y="128" width="480.9" height="18" rx="3"/>
+      <text class="val" x="658.9" y="142" font-size="11">480.9</text>
+      <text class="muted" x="170" y="180" font-size="11">GTK4 の初期化が約 200 ms。10k ではストアの読み込みが上乗せされる。</text>
+      <text class="muted" x="170" y="198" font-size="11">C++ の読み込みは 128.5 ms、Rust は 149.8 ms（下の表）。</text>
+    </svg>
+  </figure>
+
+  <figure>
+    <figcaption><strong>常駐メモリ（MiB、起動 1.6 秒後）</strong> — 同じ GTK4 なので言語差は 0.3 MiB 程度。10k メモでも 5 MiB しか増えない。</figcaption>
+    <svg class="chart" viewBox="0 0 680 225" role="img" aria-label="常駐メモリ。C++ 6 メモ 78.6MiB、Rust 78.9MiB、C++ 10k 83.7MiB、Rust 82.7MiB">
+      <line class="grid" x1="170" y1="20" x2="170" y2="200"/>
+      <line class="grid" x1="270" y1="20" x2="270" y2="200"/>
+      <line class="grid" x1="370" y1="20" x2="370" y2="200"/>
+      <line class="grid" x1="470" y1="20" x2="470" y2="200"/>
+      <line class="grid" x1="570" y1="20" x2="570" y2="200"/>
+      <text class="muted" x="170" y="218" font-size="11">0</text>
+      <text class="muted" x="270" y="218" font-size="11">20</text>
+      <text class="muted" x="370" y="218" font-size="11">40</text>
+      <text class="muted" x="470" y="218" font-size="11">60</text>
+      <text class="muted" x="570" y="218" font-size="11">80</text>
+      <text class="muted" x="650" y="218" font-size="11">MiB</text>
+      <text class="muted" x="160" y="42" font-size="12" text-anchor="end">C++ / 6</text>
+      <rect class="bar-cpp" x="170" y="28" width="393" height="18" rx="3"/>
+      <text class="val" x="571" y="42" font-size="11">78.6</text>
+      <text class="muted" x="160" y="72" font-size="12" text-anchor="end">Rust / 6</text>
+      <rect class="bar-rust" x="170" y="58" width="394.5" height="18" rx="3"/>
+      <text class="val" x="572.5" y="72" font-size="11">78.9</text>
+      <text class="muted" x="160" y="112" font-size="12" text-anchor="end">C++ / 10k</text>
+      <rect class="bar-cpp" x="170" y="98" width="418.5" height="18" rx="3"/>
+      <text class="val" x="596.5" y="112" font-size="11">83.7</text>
+      <text class="muted" x="160" y="142" font-size="12" text-anchor="end">Rust / 10k</text>
+      <rect class="bar-rust" x="170" y="128" width="413.5" height="18" rx="3"/>
+      <text class="val" x="591.5" y="142" font-size="11">82.7</text>
+      <text class="muted" x="170" y="178" font-size="11">GTK4 の既定 GL レンダラーでは 135 MiB。cairo を既定にして 79 MiB に下げた。</text>
+    </svg>
+  </figure>
+
+  <figure>
+    <figcaption><strong>実行ファイルの大きさ（KiB、strip 後）</strong> — どちらも GTK4 を動的リンク。C++ 版が約 4 分の 1。</figcaption>
+    <svg class="chart" viewBox="0 0 680 150" role="img" aria-label="バイナリサイズ。C++ 132KiB、Rust 519KiB">
+      <line class="grid" x1="170" y1="20" x2="170" y2="125"/>
+      <line class="grid" x1="270" y1="20" x2="270" y2="125"/>
+      <line class="grid" x1="370" y1="20" x2="370" y2="125"/>
+      <line class="grid" x1="470" y1="20" x2="470" y2="125"/>
+      <line class="grid" x1="570" y1="20" x2="570" y2="125"/>
+      <text class="muted" x="170" y="143" font-size="11">0</text>
+      <text class="muted" x="270" y="143" font-size="11">150</text>
+      <text class="muted" x="370" y="143" font-size="11">300</text>
+      <text class="muted" x="470" y="143" font-size="11">450</text>
+      <text class="muted" x="570" y="143" font-size="11">600</text>
+      <text class="muted" x="650" y="143" font-size="11">KiB</text>
+      <text class="muted" x="160" y="42" font-size="12" text-anchor="end">C++</text>
+      <rect class="bar-cpp" x="170" y="28" width="88" height="18" rx="3"/>
+      <text class="val" x="266" y="42" font-size="11">132</text>
+      <text class="muted" x="160" y="82" font-size="12" text-anchor="end">Rust</text>
+      <rect class="bar-rust" x="170" y="68" width="346" height="18" rx="3"/>
+      <text class="val" x="524" y="82" font-size="11">519</text>
+    </svg>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <caption>同じ GTK4 で作った 2 版の比較</caption>
+      <thead><tr><th>項目</th><th class="num">C++20</th><th class="num">Rust 1.100</th><th>差</th></tr></thead>
+      <tbody>
+        <tr><th>起動（6 メモ）</th><td class="num">258.5 ms</td><td class="num">254.5 ms</td><td>ほぼ同じ。GTK 初期化が支配的</td></tr>
+        <tr><th>起動（10k メモ）</th><td class="num">463.2 ms</td><td class="num">480.9 ms</td><td>C++ が 18 ms 速い（読み込み差）</td></tr>
+        <tr><th>常駐 RSS（6 メモ）</th><td class="num">78.6 MiB</td><td class="num">78.9 MiB</td><td>ほぼ同じ</td></tr>
+        <tr><th>常駐 RSS（10k メモ）</th><td class="num">83.7 MiB</td><td class="num">82.7 MiB</td><td>Rust が 1 MiB 少ない</td></tr>
+        <tr><th>実行ファイル（strip 後）</th><td class="num">132 KiB</td><td class="num">519 KiB</td><td>C++ が約 1/4</td></tr>
+        <tr><th>クリーンビルド</th><td class="num">8.1 s</td><td class="num">101.7 s</td><td>Rust は 64 crate をコンパイル</td></tr>
+        <tr><th>アプリのコード</th><td class="num">約 1,250 行</td><td class="num">約 1,130 行</td><td>CSS 214 行は別</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <caption>10,000 メモ（3.5 MB）のストア操作。5 回の中央値</caption>
+      <thead><tr><th>操作</th><th class="num">C++</th><th class="num">Rust</th><th>備考</th></tr></thead>
+      <tbody>
+        <tr><th>全件読み込み</th><td class="num">128.5 ms</td><td class="num">149.8 ms</td><td>1 ファイルずつ read。I/O と確保が大半</td></tr>
+        <tr><th>「設計」検索</th><td class="num">4.16 ms</td><td class="num">3.49 ms</td><td>3.5 MB を走査。Rust が少し速い</td></tr>
+        <tr><th>空検索（全件）</th><td class="num">0.069 ms</td><td class="num">0.022 ms</td><td>どちらも一瞬。差は 0.05 ms</td></tr>
+        <tr><th>ヒット件数</th><td class="num">9,621</td><td class="num">9,621</td><td>同じコーパス・同じ検索規則</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>注目すべきは、<strong>同じ GUI ツールキットを使うと言語の差がほぼ消える</strong>ことです。起動は GTK の初期化が約 200 ms、メモリは GTK とフォントが約 79 MiB。C++ の <code>vector&lt;Note&gt;</code> と Rust の <code>Vec&lt;Note&gt;</code> の差は、10,000 メモでも数 MiB です。C++ が速いのは主にファイル読み込みの実装差で、Rust が遅いのは <code>read_to_string</code> の確保と UTF-8 検証のぶんです。検索は Rust の <code>windows</code> の方が少し速い、という程度。</p>
+
+  <h3>安全性の差はどこに出るか</h3>
+  <p>C++ 版は 12 の規約と ASan/UBSan/fuzz で「このアプリの範囲では」安全です。ただし、規約を破ったコードをコンパイラが止めるわけではありません。Rust 版は safe Rust の範囲で use-after-free やデータ競合をコンパイル時に拒否します。一方で、GTK の参照カウントや <code>RefCell</code> の borrow は実行時のままです。実際、Rust 版の最初の実装は次の形で <code>RefCell already borrowed</code> に落ちました。</p>
+
+  <pre><code>// 落ちる: state.borrow() の一時値が if let の本体まで生きる
+if let Some(id) = state.borrow().current_id.clone() {
+    load_note(&amp;state, &amp;id); // load_note の中で borrow_mut() → panic
+}
+
+// 直す: 先に値を取り出して borrow を終わらせる
+let initial_id = state.borrow().current_id.clone();
+if let Some(id) = initial_id {
+    load_note(&amp;state, &amp;id);
+}</code></pre>
+
+  <p>つまり「Rust なら何も考えなくてよい」わけではありません。C++ の <code>string_view</code> の寿命、Rust の <code>RefCell</code> の borrow は、どちらも設計の規約が要ります。違いは、C++ は違反が未定義動作になり得るのに対し、Rust は多くの場合 panic で止まる、という点です。</p>
+
+  <div class="note">
+    <p><strong>軽さの結論。</strong> GTK4 を使う限り、C++ でも Rust でも 79 MiB です。このアプリの「軽さ」は GTK4 の土台で決まっています。もっと軽くしたいなら、言語を変えるより先にツールキットを変えるべきです。参考までに、この環境の kargui（Rust の自作 GUI）のメモ帳例は debug ビルドで 28.7 MiB でした。ただし別の GUI なので、上の表とは同列に並べられません。</p>
+  </div>
+
+  <h2 id="conclusion">結論</h2>
+  <p class="answer">C++ で「Rust の代わり」を目指すなら、12 の規約 + ASan/UBSan + fuzz で、この規模のアプリは安全に書ける。ただし保証はツールが握る。Rust は規約違反の多くをコンパイル時に止めるが、<code>RefCell</code> のような実行時の失敗は残る。速さと軽さは言語より GUI ツールキットで決まり、同じ GTK4 なら両者の差はほぼない。</p>
+
+  <ul>
+    <li><strong>新規で、安全性を最優先するなら Rust。</strong> 借用の設計をコンパイラに検査させられる。GTK4 を使うなら gtk4-rs で、見た目はこの記事とほぼ同じにできる。</li>
+    <li><strong>C++ を使うなら、規約を短く固定し、ASan/UBSan を CI の必須にする。</strong> 所有権は <code>unique_ptr</code>/<code>vector</code>/<code>string</code> に寄せ、C の資源は RAII に閉じる。</li>
+    <li><strong>軽さを最優先するなら、ツールキットを選ぶ。</strong> GTK4 は便利だが 79 MiB。kargui のような自作フレームワークなら 20〜30 MiB 台を狙える。言語の差はその次の問題。</li>
+    <li><strong>「メモ帳」の正解は、保存形式が単純で、壊れても 1 ファイルで済むこと。</strong> 1 メモ 1 ファイル + tmp/rename は、言語を問わず効く。</li>
+  </ul>
+
+  <p>ソースは <a href="src/note_store.cpp">note_store.cpp</a>、<a href="src/gtk_raii.hpp">gtk_raii.hpp</a>、<a href="src/app.cpp">app.cpp</a>、Rust 版は <a href="src/main.rs">main.rs</a> と <a href="src/store.rs">store.rs</a> に置いています。ビルドは <code>cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build build</code>、Rust は <code>cargo build --release</code> です。</p>
+
+  <p class="foot"><a href="../">実験レポート一覧へ戻る</a> ・ <a href="../../">図鑑の表紙へ</a></p>
+</article>
+</main>
+</body>
+</html>
