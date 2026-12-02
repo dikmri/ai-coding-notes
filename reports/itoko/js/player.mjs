@@ -1,10 +1,15 @@
 // 再生プレーヤー（レポートの中と、プレーヤーだけのページで共通）。
-// ・声（12 本・1.2 MB）は「再生」を押したときに初めて読み、Web Audio の時計で、セリフの時刻に鳴らす。絵は同じ時計の時刻で描く
+// ・声（12 本・1.2 MB）と曲（Suno、2.0 MB）は「再生」を押したときに初めて読み、Web Audio の時計で鳴らす。絵は同じ時計の時刻で描く
+// ・曲は、声が鳴る間だけ音量を下げる（mix.mjs の折れ線）
 // ・「ページいっぱい」（ブラウザの窓いっぱい）と「全画面」（モニター全体）に切り替えられる。字幕は出す・消すを選べる
 // ・?capture=1 では音を鳴らさず、window.__itoko.renderAt(t) で 1 コマずつ描けるようにする（確かめの道具用）。?t=秒 で始める位置
 import { loadAll, fmtTime, fmtTimeJa, NAMES } from './data.mjs';
 import { createRenderer } from './render.mjs';
 import { voiceAt } from './track.mjs';
+import { duckCurve, gainAt } from './mix.mjs';
+
+// 曲: 0 秒から鳴らす。ふだんは声より約 7 dB 下、声の間は約 15 dB 下（曲と声はどちらも約 -16 LUFS）
+const MUSIC = { file: 'bgm-s7.m4a', base: 0.45, duck: 0.17, attack: 0.5, release: 1.2 };
 import { log, watchErrors, logFile } from './log.mjs';
 
 const base = new URL('../', import.meta.url).href;
@@ -98,6 +103,7 @@ function setupPlayer() {
   const cutEl = document.getElementById('cut');
   const toolbar = root.querySelector('[role="toolbar"]');
   let actx = null, gain = null, srcs = [], bufs = null, loading = null;
+  let musicBuf = null, musicGain = null, musicCurve = null;
   let playing = false, offset = Math.max(0, Number(params.get('t')) || 0), startAt = 0, perfStart = 0;
   let raf = 0, visible = true, lastDrawT = null, lastCut = '';
   let perf = { frames: 0, worst: 0, since: performance.now(), last: 0 };
@@ -157,15 +163,30 @@ function setupPlayer() {
     if (loading) return loading;
     loading = (async () => {
       const t0 = performance.now();
-      setStatus('声を読んでいます…');
+      setStatus('声と曲を読んでいます…');
       const out = {};
       let bytes = 0;
+      // 曲は読めなくても、声だけで再生を続ける
+      const music = (async () => {
+        try {
+          const res = await fetch(`${base}media/${MUSIC.file}`);
+          if (!res.ok) throw new Error(`${MUSIC.file} ${res.status}`);
+          const ab = await res.arrayBuffer();
+          const size = ab.byteLength;   // decodeAudioData のあとは中身が空になる
+          musicBuf = await actx.decodeAudioData(ab);
+          musicCurve = duckCurve(A.track.voices, MUSIC);
+          log('music.decode', { bytes: size, duration: +musicBuf.duration.toFixed(2), curvePoints: musicCurve.length, ms: Math.round(performance.now() - t0) });
+        } catch (err) {
+          log('error.music', { msg: String(err) }, `error ${err.message}`);
+        }
+      })();
       await Promise.all(A.track.voices.map(async (v) => {
         const res = await fetch(`${base}media/${v.name}.m4a`);
         if (!res.ok) throw new Error(`${v.name}.m4a ${res.status}`);
         const ab = await res.arrayBuffer(); bytes += ab.byteLength;
         out[v.name] = await actx.decodeAudioData(ab);
       }));
+      await music;
       bufs = out;
       log('voices.decode', { count: Object.keys(out).length, bytes, sampleRate: actx.sampleRate, ms: Math.round(performance.now() - t0) });
       setStatus('');
@@ -202,6 +223,16 @@ function setupPlayer() {
       if (v.at >= from) s.start(startAt + v.at); else s.start(now, from - v.at);
       srcs.push(s);
     }
+    // 曲: その時刻から鳴らし、声の間だけ音量を下げる折れ線を、その時刻から先だけ当てる
+    if (musicBuf && musicGain && from < musicBuf.duration) {
+      const g = musicGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(gainAt(musicCurve, from), now);
+      for (const [t, v] of musicCurve) if (t > from) g.linearRampToValueAtTime(v, startAt + t);
+      const s = actx.createBufferSource(); s.buffer = musicBuf; s.connect(musicGain);
+      s.start(now, from);
+      srcs.push(s);
+    }
   }
 
   async function play(via) {
@@ -212,6 +243,7 @@ function setupPlayer() {
     if (actx) {
       if (actx.state === 'suspended') await actx.resume();
       if (!gain) { gain = actx.createGain(); gain.gain.value = Number(vol.value) / 100; gain.connect(actx.destination); }
+      if (!musicGain) { musicGain = actx.createGain(); musicGain.gain.value = MUSIC.base; musicGain.connect(gain); }
       if (!bufs) { playBtn.disabled = true; try { await loadVoices(); } finally { playBtn.disabled = false; } }
     }
     if (offset >= R.duration - 0.05) offset = 0;
@@ -219,7 +251,7 @@ function setupPlayer() {
     playing = true;
     startVoices(offset);
     perf = { frames: 0, worst: 0, since: performance.now(), last: 0 };
-    log('play', { pos: +offset.toFixed(2), via, mode: mode(), state: actx?.state ?? 'none', outputLatency: actx?.outputLatency ?? null, voices: bufs ? Object.keys(bufs).length : 0 });
+    log('play', { pos: +offset.toFixed(2), via, mode: mode(), state: actx?.state ?? 'none', outputLatency: actx?.outputLatency ?? null, voices: bufs ? Object.keys(bufs).length : 0, music: !!musicBuf });
     updateButtons();
     loop();
   }
@@ -278,7 +310,7 @@ function setupPlayer() {
       const ft = performance.now() - t0, gap = perf.last ? now - perf.last : 0;
       perf.last = now; perf.frames++; perf.worst = Math.max(perf.worst, gap); perf.cpu = Math.max(perf.cpu || 0, ft);
       if (now - perf.since > 10000) {
-        log('perf', { fps: +((perf.frames * 1000) / (now - perf.since)).toFixed(1), worstMs: Math.round(perf.worst), cpuMs: +perf.cpu.toFixed(1), pos: +t.toFixed(1), mode: mode(), backing: `${canvas.width}x${canvas.height}`, visible });
+        log('perf', { fps: +((perf.frames * 1000) / (now - perf.since)).toFixed(1), worstMs: Math.round(perf.worst), cpuMs: +perf.cpu.toFixed(1), pos: +t.toFixed(1), mode: mode(), backing: `${canvas.width}x${canvas.height}`, visible, musicGain: musicGain ? +musicGain.gain.value.toFixed(3) : null, musicExpect: musicCurve ? +gainAt(musicCurve, t).toFixed(3) : null });
         perf = { frames: 0, worst: 0, since: now, last: now };
       }
       if (t >= R.duration) {
