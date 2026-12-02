@@ -35854,3 +35854,647 @@ figcaption { font-size: 12px; color: var(--muted); }
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261202-micromort-range', c: 'trend', lv: 2, date: '2026-12-02',
+  t: '日常の行動で亡くなる確率を「100 万分の 1」の単位で並べ、件数の少ない統計の 90% の幅を、ポアソン分布の正確な区間とロジットで計算する（Micromorts）',
+  y: 'にちじょうの こうどうで なくなる かくりつを ひゃくまんぶんの いちの たんいで ならべ けんすうの すくない とうけいの きゅうじゅっぱーせんとの はばを ぽあそんぶんぷの せいかくな くかんと ろじっとで けいさんする まいくろもーと',
+  tags: ['Micromorts', 'マイクロモート', 'ポアソン分布', '不完全ガンマ関数', 'ロジット', 'table', 'input type=range', 'ImageData'],
+  d: 'hugo0.com の「Micromorts: how likely is this to kill you?」を元にした。2026-12-01 に Hacker News の上位に入った（取得時 365 点・189 件のコメント）。'
+    + 'マイクロモートは 100 万分の 1 の死亡の確率を 1 とする単位で、Ronald Howard さんが 1970 年代に提案し、David Spiegelhalter さんが広めた。'
+    + 'ページは飛行機・仕事・運動・手術など 177 の行動について、国の統計や事故の記録などの一次資料から「死者 ÷ 回数」を計算し、90% の幅を付けて並べている。物差しは米国の平均的な 30 歳が 1 日に受ける危険（3.48）。画面では、危険の大きさを磁器の人形の大きさで比べる。\n\n'
+    + 'ページは、90% の幅を「件数のばらつき（ポアソン分布の正確な区間）」と「モデルへの疑いの倍率 k」の 2 つから作り、ロジットの尺度で合わせると文章で説明している。式そのものは書かれていない。'
+    + 'この見本は、公開されている表の数から式を推定して、一から書いた。件数の区間を最もありそうな値との比の対数にし、ln k と二乗和の平方根で合わせて、ロジットの尺度で当てる。'
+    + 'こう計算すると、表で死者の数と回数が載っている 57 行のうち 54 行で、幅がページの値と 0.2% 以内で一致した。残りの 3 行は上側だけ倍率を大きくした行で、行の説明に書かれた上側の倍率（潜水は 3）を使うと、潜水の行も一致した。\n\n'
+    + '表には、ページから 17 行を選んで数を写した。行の名前を押すと、計算の途中と、ページの値との差が出る。死者・回数・倍率を書き換えることもできる。'
+    + '「データの量」は死者と回数を同じ倍率で変える。データを減らすと件数のばらつきで幅が広がり、増やしても幅は倍率 k より狭くならない。'
+    + '東海道新幹線のように 0 件の行でも、最もありそうな値は 0 のまま、上の端（約 3 件 ÷ 回数）は言える。'
+    + '下の図は、その確率で何回も試したときに亡くなる回を、乱数で引いて赤くする。確率が 0.1% 未満なら 100 万回（1000 × 1000 の点。赤い点は大きく描く）、0.1% 以上なら 1 万回（100 × 100 のます。赤い面積の割合が確率と同じ）を描く。\n\n'
+    + '再現できていない所: この見本は死者の数と回数が載っている行だけを扱う。率だけが載っている行（幅は倍率 k だけで決まる）と、仮定を置いた推定の行は入れていない。'
+    + '人形の絵・割れる動き・音、各行の一次資料の引用は再現していない。数はページの表から写したもので、一次資料までは確かめていない。'
+    + '行ごとに対象の人たち（資格のある降下者、検査を通ったドナーなど）が違うので、ここの数がそのまま自分の危険になるとは限らない。',
+  p: '件数が少ないと、たまたまの差が大きい。死者 d 件のポアソン分布の正確な 90% 区間は、正則化された不完全ガンマ関数 P(a, x) を使って、下の端は P(d, x) = 0.05、上の端は P(d + 1, x) = 0.95 となる x として求まる。'
+    + 'P は級数と連分数で計算し、x は二分法と Newton 法で解く。0 件でも上の端は −ln 0.05 ≈ 3.0 件になる（「3 の法則」と同じ考え方）。'
+    + '2 つの幅を対数で二乗和の平方根で合わせ、ロジット ln(p ÷ (1 − p)) の尺度で動かすので、確率の大きい行（エベレストやスペースシャトル）でも幅が 100% を超えない。'
+    + '表は caption と th のある table で、対数の目盛りの位置を % で決めて CSS で置く。試した回の点は、重ならない位置を途中までのシャッフルで選び、ImageData を Uint32Array で塗る。つまみは label 付きの input type="range" で、値を output と aria-valuetext で伝える。',
+  refs: [
+    { title: 'Micromorts: how likely is this to kill you?（hugo0.com）', url: 'https://hugo0.com/micromorts' },
+    { title: 'Hacker News: Micromorts – visualizing your chances of dying doing everyday activities', url: 'https://news.ycombinator.com/item?id=50715275' },
+    { title: 'Micromort（Wikipedia）', url: 'https://en.wikipedia.org/wiki/Micromort' },
+  ],
+  html: `
+<div class="mm">
+  <div class="ctl">
+    <label>データの量 <input id="scale" type="range" min="-2" max="2" step="0.25" value="0" aria-describedby="scalehelp"> <output id="scalev" for="scale">×1</output></label>
+    <label><input id="usek" type="checkbox" checked> 疑いの倍率 k を入れる</label>
+    <p id="scalehelp">死者と回数を同じ倍率で増やしたり減らしたりする（死者は四捨五入）。行の名前を押すと、右に計算の途中が出る。</p>
+  </div>
+  <div class="main">
+    <div class="tw" tabindex="0" role="region" aria-labelledby="cap">
+      <table>
+        <caption id="cap">1 回あたりの死亡の確率（マイクロモート ＝ 100 万分の 1）。点は最もありそうな値、線は 90% の幅、縦の破線は米国の 30 歳の 1 日（3.48）</caption>
+        <thead><tr><th scope="col" class="rh">行動</th><th scope="col" class="num">死者 / 回数</th><th scope="col" class="axh"><span class="vh">対数の目盛り</span><div class="axis" id="axis" aria-hidden="true"></div></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <section class="det" aria-labelledby="dt">
+      <h3 id="dt"></h3>
+      <p id="dwhere" class="muted"></p>
+      <div class="inp">
+        <label>死者 <input id="ed" type="number" min="0" step="1" inputmode="numeric"></label>
+        <label>回数 <input id="en" type="number" min="1" step="any" inputmode="decimal"></label>
+        <label>倍率 k <input id="ek" type="number" min="1" max="20" step="0.1" inputmode="decimal"></label>
+        <label>上側の k <input id="eku" type="number" min="1" max="20" step="0.1" inputmode="decimal"></label>
+        <button id="reset" type="button">元の数に戻す</button>
+      </div>
+      <p id="emsg" class="warn" role="status"></p>
+      <ol id="steps"></ol>
+      <p id="sum"></p>
+      <p id="cmp" class="muted"></p>
+      <div class="dots">
+        <canvas id="dots" width="1000" height="1000" role="img" aria-label="試した回のうち亡くなる回の点"></canvas>
+        <div class="dside">
+          <label>使う値 <select id="which"><option value="mu">最もありそう</option><option value="lo">90% の下の端</option><option value="hi">90% の上の端</option></select></label>
+          <button id="roll" type="button">もう一度試す</button>
+          <p id="dtext"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <span class="probe" id="pbg" aria-hidden="true"></span><span class="probe" id="pdot" aria-hidden="true"></span>
+</div>`,
+  css: `
+:root {
+  color-scheme: light dark;
+  --fg: light-dark(#1c2128, #e3e7ed);
+  --muted: light-dark(#5b6470, #9aa3ae);
+  --bg: light-dark(#f7f8fa, #12151a);
+  --panel: light-dark(#ffffff, #1a1e24);
+  --line: light-dark(#d5dae0, #2f3540);
+  --grid: light-dark(#e6e9ee, #252a33);
+  --sel: light-dark(#e3ecfb, #1f2d44);
+  --rng: light-dark(#5a6b85, #8fa2bf);
+  --dot: light-dark(#c62828, #ff6b6b);
+  --yard: light-dark(#2f7d4f, #5fcf8e);
+  --cv-bg: light-dark(#eef1f5, #20252d);
+  --warn: light-dark(#b3261e, #ff8a80);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.mm { container-type: inline-size; padding: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.ctl { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 13px; }
+.ctl label { display: flex; gap: 6px; align-items: center; }
+.ctl p { margin: 0; flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+input[type="range"] { accent-color: var(--rng); inline-size: 9em; }
+input[type="checkbox"] { accent-color: var(--rng); }
+output { font-variant-numeric: tabular-nums; min-inline-size: 3.5em; }
+.main { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (width >= 860px) {
+  .main { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+.tw { overflow: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.tw:focus-visible { outline: 2px solid var(--rng); outline-offset: 2px; }
+table { inline-size: 100%; border-collapse: separate; border-spacing: 0; }
+caption { caption-side: top; text-align: start; padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
+th, td { padding: 0; vertical-align: middle; }
+thead th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: start; padding: 2px 6px; border-block-end: 1px solid var(--line); }
+th.rh { inline-size: 36%; }
+.num { inline-size: 7.2em; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: end; padding-inline: 4px; white-space: nowrap; }
+thead th.num { text-align: end; }
+tbody tr + tr > * { border-block-start: 1px solid var(--grid); }
+tbody th { font-weight: 400; }
+tbody th button { display: block; inline-size: 100%; text-align: start; font: inherit; font-size: 12.5px; line-height: 1.3; color: inherit; background: none; border: 0; border-radius: 4px; padding: 4px 6px; cursor: pointer; }
+tbody th button:hover { background: var(--grid); }
+tbody th button[aria-pressed="true"] { background: var(--sel); font-weight: 600; }
+tbody th button:focus-visible { outline: 2px solid var(--rng); outline-offset: -2px; }
+.axh { position: relative; }
+.axis { position: relative; block-size: 1.4em; }
+.axis span { position: absolute; inset-block-start: 0; translate: -50% 0; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.axis span:first-child { translate: 0 0; }
+.axis span:last-child { translate: -100% 0; }
+td.bar { padding-inline: 6px; }
+.track { position: relative; block-size: 22px; background-image: repeating-linear-gradient(to right, var(--grid) 0 1px, transparent 1px 10%); background-size: calc(100% - 1px) 100%; background-repeat: no-repeat; }
+.yard { position: absolute; inset-block: 0; inline-size: 0; border-inline-start: 1.5px dashed var(--yard); }
+.rng { position: absolute; inset-block-start: 50%; block-size: 3px; translate: 0 -50%; background: var(--rng); border-radius: 2px; transition: inset-inline-start .25s, inline-size .25s; }
+.dot { position: absolute; inset-block-start: 50%; inline-size: 9px; block-size: 9px; translate: -50% -50%; border-radius: 50%; background: var(--dot); transition: inset-inline-start .25s; }
+.cut { position: absolute; inset-block-start: 50%; translate: 0 -50%; font-size: 9px; line-height: 1; color: var(--rng); }
+.cut.l { inset-inline-start: -4px; }
+.cut.r { inset-inline-end: -4px; }
+.vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .rng, .dot { transition: none; } }
+.det { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; min-inline-size: 0; }
+.det h3 { margin: 0; font-size: 15px; }
+.muted { color: var(--muted); font-size: 12px; }
+.det p { margin: 4px 0; }
+.inp { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; margin-block: 4px; }
+.inp label { display: flex; gap: 4px; align-items: center; }
+.inp input { font: inherit; font-family: var(--mono); inline-size: 8.5em; }
+#ek, #eku { inline-size: 4.8em; }
+button { font: inherit; padding: 3px 10px; }
+.warn { color: var(--warn); font-size: 12px; min-block-size: 0; }
+.warn:empty { display: none; }
+#steps { margin: 4px 0; padding-inline-start: 1.4em; font-size: 12.5px; }
+#steps li + li { margin-block-start: 2px; }
+#steps code, #sum code { font-family: var(--mono); font-size: 12px; }
+#sum { font-weight: 600; }
+.dots { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: start; margin-block-start: 6px; }
+#dots { inline-size: min(100%, 260px); aspect-ratio: 1; block-size: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; }
+.dside { flex: 1 1 12em; min-inline-size: 0; display: grid; gap: 6px; justify-items: start; font-size: 12.5px; }
+.dside label { display: flex; gap: 6px; align-items: center; }
+.dside select { font: inherit; }
+#dtext { margin: 0; }
+.probe { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+#pbg { color: var(--cv-bg); }
+#pdot { color: var(--dot); }
+@container (width < 520px) {
+  .num { display: none; }
+  th.rh { inline-size: 44%; }
+  .axis .sub { display: none; }
+}
+.thumb .ctl, .thumb .det, .thumb .num, .thumb caption { display: none; }
+.thumb th.rh { inline-size: 42%; }`,
+  core() {
+    // Micromorts の 90% の幅の計算。DOM を使わない
+    // 米国の平均的な 30 歳が 1 日に受ける危険（2024 年の米国の生命表から。Micromorts のページの物差し）
+    const MM_DAY = 3.48;
+    // 数は Micromorts のページが公開している表（details.json）から写した。pub はページが示す 90% の幅
+    const MM_ROWS = [
+      { key: 'sky', name: 'スカイダイビング 1 回', where: '米国 2019〜2025 年。降下と着地の間の死亡', d: 91, n: 24570000, k: 1.5, pub: [2.3753, 5.7584] },
+      { key: 'run', name: 'マラソンかハーフに 1 回出る', where: '米国 2000〜2010 年。走っている間とゴール直後の心停止', d: 42, n: 10900000, k: 1.5, pub: [2.3623, 6.2284] },
+      { key: 'kidney', name: '腎臓を 1 つ提供する手術', where: '米国 1994〜2009 年の生体ドナー。手術から 90 日以内の死亡', d: 25, n: 80347, k: 1.2, pub: [207.22, 455.19] },
+      { key: 'scuba', name: 'スキューバダイビング 1 本', where: '米国 2006〜2015 年。本数は調査からの推定で多めの見込みのため、上側だけ倍率 3', d: 563, n: 306000000, k: 2, kUp: 3, pub: [0.91653, 5.5314] },
+      { key: 'de', name: '車で 1,000 km 走る（ドイツ）', where: '2023〜2025 年の平均。道路を使う人全員の死者を走った距離で割る', d: 2805, n: 716567000, k: 1.5, pub: [2.6065, 5.8787] },
+      { key: 'no', name: '車で 1,000 km 走る（ノルウェー）', where: '2023〜2025 年の平均。数え方はドイツと同じ', d: 102, n: 45830000, k: 1.5, pub: [1.4334, 3.4474] },
+      { key: 'rail', name: '米国の鉄道で 1,000 km 乗る', where: '通勤鉄道と Amtrak、2000〜2009 年。列車事故での乗客の死亡', d: 70, n: 262340000, k: 1.3, pub: [0.19086, 0.37087] },
+      { key: 'moto', name: 'オートバイで 1,000 km 走る', where: '米国 2024 年。運転する人と後ろに乗る人', d: 6228, n: 35793420, k: 1.5, pub: [115.94, 261.11] },
+      { key: 'shinkansen', name: '東海道新幹線に 1 回乗る', where: '1964 年から。乗客が亡くなる事故は 0 件なので上の端だけ', d: 0, n: 7000000000, k: 1.5, pub: [0, 0.000642] },
+      { key: 'tandem', name: 'パラグライダーの二人乗り 1 回', where: 'トルコのババダー（Babadağ）2020〜2021 年。0 件なので上の端だけ', d: 0, n: 187639, k: 1.3, pub: [0, 20.755] },
+      { key: 'base', name: 'ベースジャンプ 1 回', where: 'ノルウェーのシェラーグ（Kjerag）1995〜2005 年', d: 9, n: 20850, k: 1.5, pub: [200.57, 859.16] },
+      { key: 'everest', name: 'エベレストの遠征に 1 回加わる', where: 'ネパール側 1970〜2010 年。ベースキャンプより上での、原因を問わない死亡', d: 136, n: 9335, k: 1.5, pub: [9513.4, 22216] },
+      { key: 'football', name: 'アメフトの 1 シーズン', where: '米国 2025 年。組織だった試合と練習', d: 7, n: 4200000, k: 1.5, pub: [0.7065, 3.5266] },
+      { key: 'canyon', name: 'グランドキャニオンに 1 回行く', where: '米国 2007〜2024 年。園内での、原因を問わない死亡', d: 198, n: 82611849, k: 1.5, pub: [1.5699, 3.6559] },
+      { key: 'lightning', name: '1 年暮らして雷に打たれる', where: '米国 2023〜2024 年。人口 × 年で割る', d: 28, n: 676917219, k: 1.5, pub: [0.024345, 0.069145] },
+      { key: 'shuttle', name: 'スペースシャトルに 1 回乗る', where: 'NASA 1981〜2011 年。打ち上げから帰還まで（2 回の事故で 14 人）', d: 14, n: 852, k: 1.2, pub: [9687.2, 26355] },
+      { key: 'hip', name: '人工股関節の手術', where: 'イングランドとウェールズ 2003〜2011 年。手術から 90 日以内の、原因を問わない死亡', d: 1743, n: 409096, k: 1.3, pub: [3270.6, 5547.8] },
+    ];
+
+    // ガンマ関数の対数（Lanczos の近似、g = 7・9 項）
+    function mmLnGamma(x) {
+      const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+      if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - mmLnGamma(1 - x);
+      const y = x - 1, t = y + 7.5;
+      let a = c[0];
+      for (let i = 1; i < 9; i++) a += c[i] / (y + i);
+      return 0.5 * Math.log(2 * Math.PI) + (y + 0.5) * Math.log(t) - t + Math.log(a);
+    }
+
+    // 正則化された下側の不完全ガンマ関数 P(a, x)。ポアソン分布の累積確率と同じ量
+    // （P(d + 1, λ) = 平均 λ のポアソン分布で d + 1 件以上が出る確率）
+    function mmGammaP(a, x) {
+      if (x <= 0) return 0;
+      const lg = a * Math.log(x) - x - mmLnGamma(a);
+      if (x < a + 1) {
+        // 級数
+        let sum = 1 / a, term = sum, ap = a;
+        for (let i = 0; i < 100000; i++) {
+          ap += 1;
+          term *= x / ap;
+          sum += term;
+          if (Math.abs(term) < Math.abs(sum) * 1e-16) break;
+        }
+        return Math.min(1, sum * Math.exp(lg));
+      }
+      // 連分数（修正 Lentz 法）で上側 Q を求め、1 から引く
+      const tiny = 1e-300;
+      let b = x + 1 - a, cc = 1 / tiny, dd = 1 / b, h = dd;
+      for (let i = 1; i < 100000; i++) {
+        const an = -i * (i - a);
+        b += 2;
+        dd = an * dd + b;
+        if (Math.abs(dd) < tiny) dd = tiny;
+        cc = b + an / cc;
+        if (Math.abs(cc) < tiny) cc = tiny;
+        dd = 1 / dd;
+        const del = dd * cc;
+        h *= del;
+        if (Math.abs(del - 1) < 1e-16) break;
+      }
+      return Math.max(0, 1 - Math.exp(lg) * h);
+    }
+
+    // P(a, x) = q となる x。二分法で囲み、密度を使った Newton の一歩で詰める
+    function mmGammaInv(q, a) {
+      if (!(q > 0)) return 0;
+      if (!(q < 1)) return Infinity;
+      let lo = 0, hi = Math.max(1, a);
+      while (mmGammaP(a, hi) < q) hi *= 2;
+      let x = (lo + hi) / 2;
+      for (let i = 0; i < 300; i++) {
+        const p = mmGammaP(a, x);
+        if (p < q) lo = x; else hi = x;
+        const dens = Math.exp((a - 1) * Math.log(x) - x - mmLnGamma(a));
+        let nx = x - (p - q) / dens;
+        if (!(nx > lo && nx < hi)) nx = (lo + hi) / 2;
+        if (Math.abs(nx - x) <= 1e-13 * Math.max(1, x)) { x = nx; break; }
+        x = nx;
+      }
+      return x;
+    }
+
+    // 死者 d 件のポアソン分布の、正確な 90% 区間（下と上に 5% ずつ残す）
+    function mmPoisson90(d) {
+      return [d > 0 ? mmGammaInv(0.05, d) : 0, mmGammaInv(0.95, d + 1)];
+    }
+
+    const mmLogit = (p) => Math.log(p / (1 - p));
+    const mmExpit = (z) => 1 / (1 + Math.exp(-z));
+
+    // 死者 d・回数 n・疑いの倍率 k（kUp は上側の倍率）から、最もありそうな値と 90% の幅をマイクロモートで返す
+    // 1) 件数のばらつきはポアソン分布の正確な区間を、最もありそうな値との比の対数で表す
+    // 2) 疑いの倍率は「90% が ×/÷ k に入る」なので、対数で ln k の幅
+    // 3) 2 つの幅を二乗和の平方根で合わせ、ロジットの尺度で当てる（確率が 1 を超えない）
+    // 0 件のときは上の端だけで、ポアソンの上の端に倍率をかける
+    function mmRange(d, n, k, kUp) {
+      const ku = kUp || k;
+      const [L, U] = mmPoisson90(d);
+      const lkLo = Math.log(k), lkHi = Math.log(ku);
+      if (d === 0) {
+        return { mu: 0, lo: 0, hi: 1e6 * Math.min(1, (U / n) * ku), L, U, lkLo, lkHi, zero: true };
+      }
+      const p = Math.min(d / n, 1 - 1e-12);
+      const dl = Math.log(d / L), du = Math.log(U / d);
+      const sl = Math.sqrt(dl * dl + lkLo * lkLo), su = Math.sqrt(du * du + lkHi * lkHi);
+      const z = mmLogit(p);
+      return { mu: 1e6 * d / n, lo: 1e6 * mmExpit(z - sl), hi: 1e6 * mmExpit(z + su), L, U, dl, du, lkLo, lkHi, sl, su, z, p, zero: false };
+    }
+
+    // 死者と回数を同じ倍率 s で変える（死者は整数に丸める）
+    function mmScaled(row, s) {
+      return { d: Math.round(row.d * s), n: row.n * s };
+    }
+
+    // 3 桁ごとのカンマ
+    function mmComma(x) {
+      return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    // 小数を有効数字 sig 桁にし、余計な 0 を落とす
+    function mmSig(v, sig) {
+      if (v === 0) return '0';
+      if (!isFinite(v)) return String(v);
+      const e = Math.floor(Math.log10(Math.abs(v)));
+      const dec = Math.max(0, sig - 1 - e);
+      let s = Math.abs(v).toFixed(Math.min(20, dec));
+      if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+      const [ip, fp] = s.split('.');
+      return (v < 0 ? '-' : '') + mmComma(ip) + (fp ? '.' + fp : '');
+    }
+
+    // マイクロモートの表示。100 以上は整数、1〜100 は 3 桁、1 未満は 2 桁
+    function mmFmt(v) {
+      if (v === 0) return '0';
+      if (v >= 100) return mmComma(Math.round(v));
+      return mmSig(v, v >= 1 ? 3 : 2);
+    }
+
+    // 大きな数を万・億で（回数の表示用）
+    function mmBig(n) {
+      if (n >= 1e8) return mmSig(n / 1e8, 3) + ' 億';
+      if (n >= 1e4) return mmSig(n / 1e4, 3) + ' 万';
+      if (n >= 100) return mmComma(Math.round(n));
+      return mmSig(n, 2);
+    }
+
+    // 「約 N 回に 1 回」
+    function mmOneIn(mu) {
+      if (!(mu > 0)) return '';
+      const N = 1e6 / mu;
+      if (N < 1.05) return 'ほぼ確実';
+      let t;
+      if (N >= 1e12) t = mmSig(N / 1e12, 2) + ' 兆';
+      else if (N >= 1e8) t = mmSig(N / 1e8, 2) + ' 億';
+      else if (N >= 1e4) t = mmSig(N / 1e4, 2) + ' 万';
+      else t = mmSig(N, 2) + ' ';
+      return '約 ' + t + '回に 1 回';
+    }
+
+    // 米国の 30 歳の何日分の危険か（1 日未満は時間か分で）
+    function mmDayText(mu) {
+      if (!(mu > 0)) return '';
+      const days = mu / MM_DAY;
+      if (days >= 365) return mmSig(days / 365.25, 2) + ' 年分';
+      if (days >= 1) return mmSig(days, 2) + ' 日分';
+      const hours = days * 24;
+      if (hours >= 1) return mmSig(hours, 2) + ' 時間分';
+      const mins = hours * 60;
+      if (mins >= 1) return mmSig(mins, 2) + ' 分ぶん';
+      return mmSig(mins * 60, 2) + ' 秒ぶん';
+    }
+
+    // 種を決められる乱数（mulberry32）
+    function mmRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // trials 回（既定は 100 万回）のうち亡くなる回数を、確率 mu / 100 万で 1 回だけ引く
+    // 平均が小さいときはポアソン分布をそのまま、大きいときは正規分布で近づける
+    function mmCount(mu, rnd, trials) {
+      const N = trials || 1e6;
+      const p = Math.min(1, Math.max(0, mu) / 1e6);
+      const lam = p * N;
+      if (lam === 0) return 0;
+      if (lam < 30) {
+        const L = Math.exp(-lam);
+        let k = 0, q = 1;
+        do { k++; q *= rnd(); } while (q > L);
+        return Math.min(N, k - 1);
+      }
+      const sd = Math.sqrt(lam * (1 - p));
+      const u1 = Math.max(1e-12, rnd()), u2 = rnd();
+      const zz = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      return Math.max(0, Math.min(N, Math.round(lam + sd * zz)));
+    }
+
+    // 0〜N−1 から重ならない count 個を選ぶ（途中までのシャッフル）
+    function mmPickCells(N, count, rnd) {
+      const a = new Int32Array(N);
+      for (let i = 0; i < N; i++) a[i] = i;
+      const m = Math.min(N, count);
+      for (let i = 0; i < m; i++) {
+        const j = i + Math.floor(rnd() * (N - i));
+        const t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return Array.from(a.subarray(0, m));
+    }
+  },
+  js() {
+    const byId = (id) => document.getElementById(id);
+    const rowsEl = byId('rows'), scaleEl = byId('scale'), scaleOut = byId('scalev'), useK = byId('usek');
+    const edEl = byId('ed'), enEl = byId('en'), ekEl = byId('ek'), ekuEl = byId('eku');
+    const msgEl = byId('emsg'), stepsEl = byId('steps'), sumEl = byId('sum'), cmpEl = byId('cmp');
+    const cv = byId('dots'), whichEl = byId('which'), dtextEl = byId('dtext');
+    const AX0 = -4, AX1 = 6; // 目盛りは 10^-4 から 10^6（100 万 ＝ 確実）まで
+    const edits = {};
+    let selKey = 'sky', seed = 1;
+
+    if (window.THUMB) document.body.classList.add('thumb');
+
+    function xPct(v) {
+      if (!(v > 0)) return 0;
+      return Math.min(100, Math.max(0, (Math.log10(v) - AX0) / (AX1 - AX0) * 100));
+    }
+    function scaleFactor() { return Math.pow(10, Number(scaleEl.value)); }
+    function scaleText(s) { return '×' + mmSig(s, s < 1 ? 1 : 2); }
+
+    // 行の今の数（手で直した数・データの量・倍率の有無を反映）
+    function current(row) {
+      const base = edits[row.key] || row;
+      const s = scaleFactor();
+      const sc = mmScaled(base, s);
+      const k = useK.checked ? base.k : 1;
+      const kUp = useK.checked ? (base.kUp || base.k) : 1;
+      return { d: sc.d, n: sc.n, k, kUp, s, edited: !!edits[row.key] };
+    }
+
+    // 並びは公開されている値の小さい順（0 件の行は上の端で並べる）で 1 回だけ決める
+    const order = MM_ROWS.slice().sort((a, b) => (a.d ? a.d / a.n * 1e6 : a.pub[1] / 3) - (b.d ? b.d / b.n * 1e6 : b.pub[1] / 3));
+    const cells = {};
+
+    function buildAxis() {
+      const ax = byId('axis');
+      // 並び順を保つために配列で持つ（オブジェクトだと '0' や '2' のキーが先に並ぶ）
+      const labels = [[-4, '0.0001'], [-2, '0.01', 'sub'], [0, '1'], [2, '100'], [4, '1 万', 'sub'], [6, '100 万']];
+      for (const [e, t, cls] of labels) {
+        const sp = document.createElement('span');
+        sp.textContent = t;
+        if (cls) sp.className = cls;
+        sp.style.insetInlineStart = xPct(Math.pow(10, e)) + '%';
+        ax.append(sp);
+      }
+    }
+
+    function buildRows() {
+      for (const row of order) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = row.name;
+        b.dataset.key = row.key;
+        b.setAttribute('aria-pressed', 'false');
+        th.append(b);
+        const num = document.createElement('td');
+        num.className = 'num';
+        const bar = document.createElement('td');
+        bar.className = 'bar';
+        const tk = document.createElement('div');
+        tk.className = 'track';
+        const yard = document.createElement('div');
+        yard.className = 'yard';
+        yard.style.insetInlineStart = xPct(MM_DAY) + '%';
+        const rng = document.createElement('div');
+        rng.className = 'rng';
+        const dot = document.createElement('div');
+        dot.className = 'dot';
+        const cl = document.createElement('span');
+        cl.className = 'cut l';
+        cl.textContent = '◀';
+        cl.setAttribute('aria-hidden', 'true');
+        const cr = document.createElement('span');
+        cr.className = 'cut r';
+        cr.textContent = '▶';
+        cr.setAttribute('aria-hidden', 'true');
+        const say = document.createElement('span');
+        say.className = 'vh';
+        tk.append(yard, rng, dot, cl, cr);
+        bar.append(tk, say);
+        tr.append(th, num, bar);
+        rowsEl.append(tr);
+        cells[row.key] = { b, num, rng, dot, cl, cr, say };
+      }
+    }
+
+    function drawRows() {
+      for (const row of order) {
+        const c = current(row), el = cells[row.key];
+        const r = mmRange(c.d, c.n, c.k, c.kUp);
+        el.num.textContent = mmComma(c.d) + ' / ' + mmBig(c.n);
+        const a = r.lo > 0 ? xPct(r.lo) : 0, z = xPct(r.hi);
+        el.rng.style.insetInlineStart = a + '%';
+        el.rng.style.inlineSize = Math.max(0.4, z - a) + '%';
+        el.dot.hidden = r.zero;
+        el.dot.style.insetInlineStart = xPct(r.mu) + '%';
+        el.cl.hidden = !(r.zero || r.lo < Math.pow(10, AX0));
+        el.cr.hidden = !(r.hi > Math.pow(10, AX1) * 0.999);
+        el.say.textContent = r.zero
+          ? `0 件。上の端 ${mmFmt(r.hi)}`
+          : `最もありそう ${mmFmt(r.mu)}、90% の幅 ${mmFmt(r.lo)}〜${mmFmt(r.hi)}`;
+        el.b.setAttribute('aria-pressed', String(row.key === selKey));
+      }
+    }
+
+    function fillInputs() {
+      const row = MM_ROWS.find((x) => x.key === selKey);
+      const base = edits[selKey] || row;
+      edEl.value = base.d;
+      enEl.value = base.n;
+      ekEl.value = base.k;
+      ekuEl.value = base.kUp || base.k;
+      msgEl.textContent = '';
+    }
+
+    function f4(x) { return mmSig(x, 4); }
+    function f3(x) { return x.toFixed(3).replace(/^-/, '−'); }
+    function li(html) { const e = document.createElement('li'); e.innerHTML = html; return e; }
+
+    function drawDetail() {
+      const row = MM_ROWS.find((x) => x.key === selKey);
+      const c = current(row);
+      const r = mmRange(c.d, c.n, c.k, c.kUp);
+      byId('dt').textContent = row.name;
+      byId('dwhere').textContent = row.where + (c.s !== 1 ? `。データの量 ${scaleText(c.s)} で、死者 ${mmComma(c.d)}・回数 ${mmBig(c.n)}` : '');
+      stepsEl.replaceChildren();
+      if (r.zero) {
+        stepsEl.append(
+          li(`死者は 0 件なので、最もありそうな値は 0。`),
+          li(`それでも上の端は言える。0 件のポアソン分布で「平均 λ なら 0 件が出る確率が 5%」になる λ は <code>−ln 0.05 = ${f4(r.U)}</code> 件。`),
+          li(`回数で割り、上側の倍率をかける: <code>10⁶ × ${f4(r.U)} ÷ ${mmBig(c.n)} × ${c.kUp} = ${mmFmt(r.hi)}</code>`),
+        );
+        sumEl.textContent = `90% の幅は 0〜${mmFmt(r.hi)} マイクロモート（多くても ${mmOneIn(r.hi)}）`;
+      } else {
+        stepsEl.append(
+          li(`最もありそうな値: <code>10⁶ × ${mmComma(c.d)} ÷ ${mmBig(c.n)} = ${mmFmt(r.mu)}</code>`),
+          li(`死者 ${mmComma(c.d)} 件の、ポアソン分布の正確な 90% 区間: <code>${f4(r.L)}〜${f4(r.U)}</code> 件（不完全ガンマ関数 P(${mmComma(c.d)}, x) = 0.05 と P(${mmComma(c.d)} + 1, x) = 0.95 を解く）`),
+          li(`比の対数にすると、下へ <code>ln(${mmComma(c.d)} ÷ ${f4(r.L)}) = ${f3(r.dl)}</code>、上へ <code>ln(${f4(r.U)} ÷ ${mmComma(c.d)}) = ${f3(r.du)}</code>`),
+          li(`疑いの倍率 k（90% が ×/÷ k に入る）の幅: 下 <code>ln ${c.k} = ${f3(r.lkLo)}</code>、上 <code>ln ${c.kUp} = ${f3(r.lkHi)}</code>`),
+          li(`二乗和の平方根で合わせる: 下 <code>${f3(r.sl)}</code>、上 <code>${f3(r.su)}</code>`),
+          li(`確率をロジット <code>ln(p ÷ (1 − p)) = ${f3(r.z)}</code> に直して、下へ ${f3(r.sl)}、上へ ${f3(r.su)} 動かして戻す: <code>${mmFmt(r.lo)}〜${mmFmt(r.hi)}</code>`),
+        );
+        sumEl.textContent = `${mmFmt(r.mu)} マイクロモート、${mmOneIn(r.mu)}。米国の 30 歳の ${mmDayText(r.mu)}の危険`;
+      }
+      if (!c.edited && c.s === 1 && useK.checked) {
+        const e1 = row.pub[0] ? Math.abs(r.lo / row.pub[0] - 1) : r.lo;
+        const e2 = Math.abs(r.hi / row.pub[1] - 1);
+        cmpEl.textContent = `Micromorts のページの 90% の幅は ${mmFmt(row.pub[0])}〜${mmFmt(row.pub[1])}。この計算との差は ${mmSig(Math.max(e1, e2) * 100, 2)}%。`;
+      } else {
+        cmpEl.textContent = '数を変えているので、ページの値とは比べない。';
+      }
+      drawDots(r);
+    }
+
+    // Canvas に描く色は、その色を付けた要素の計算済みの色から読む（light-dark() の式のままでは使えないため）
+    function rgbOf(id, fb) {
+      const m = getComputedStyle(byId(id)).color.match(/[\d.]+/g);
+      return m && m.length >= 3 ? [Number(m[0]), Number(m[1]), Number(m[2])] : fb;
+    }
+
+    // 試す回数を点の並びにして、亡くなる回を赤くする
+    // 確率が 0.1% 未満なら 100 万回（1000 × 1000 の点。赤い点は見やすく大きく描く）、
+    // 0.1% 以上なら 1 万回（100 × 100 のます。1 ますが 1 回なので、赤い面積の割合が確率と同じ）
+    function drawDots(r) {
+      const which = whichEl.value;
+      const mu = which === 'lo' ? r.lo : which === 'hi' ? r.hi : r.mu;
+      const fine = mu < 1000;
+      const side = fine ? 1000 : 100, N = side * side, cell = 1000 / side;
+      const rnd = mmRng(seed * 7919 + 17);
+      const count = mmCount(mu, rnd, N);
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(1000, 1000);
+      const px = new Uint32Array(img.data.buffer);
+      const bg = rgbOf('pbg', [238, 241, 245]), fg = rgbOf('pdot', [198, 40, 40]);
+      const pack = (c) => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+      px.fill(pack(bg));
+      const red = pack(fg);
+      // 100 万回のときは、縮めて表示しても消えないよう 5 × 5 以上で描く（少ないときはもっと大きく）
+      const sz = fine ? (count <= 60 ? 15 : count <= 600 ? 9 : 5) : cell - 2;
+      const cells = mmPickCells(N, count, rnd);
+      for (const idx of cells) {
+        const cx = idx % side, cy = (idx / side) | 0;
+        const x0 = fine ? cx - (sz >> 1) : cx * cell + 1, y0 = fine ? cy - (sz >> 1) : cy * cell + 1;
+        for (let yy = Math.max(0, y0); yy < Math.min(1000, y0 + sz); yy++) {
+          const off = yy * 1000;
+          for (let xx = Math.max(0, x0); xx < Math.min(1000, x0 + sz); xx++) px[off + xx] = red;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const lab = which === 'lo' ? '90% の下の端' : which === 'hi' ? '90% の上の端' : '最もありそうな値';
+      const howMany = fine ? '100 万回（1000 × 1000 の点）' : '1 万回（100 × 100 のます）';
+      const note = fine ? `赤い点は見やすいように ${sz} × ${sz} の大きさで描いている。` : '1 ますが 1 回なので、赤い面積の割合が確率と同じになる。';
+      dtextEl.textContent = r.zero && which !== 'hi'
+        ? `観測は 0 件なので、${lab}では 1 回も起きない。上の端を選ぶと、多い場合の数が分かる。`
+        : count === 0
+          ? `${lab}（${mmFmt(mu)}）で ${howMany}試すと、この乱数では亡くなる回が 1 回も出なかった。`
+          : `${lab}（${mmFmt(mu)}）で ${howMany}試すと、この乱数では ${mmComma(count)} 回が亡くなる回になった。${note}`;
+      cv.setAttribute('aria-label', `${fine ? '100 万' : '1 万'}回のうち ${mmComma(count)} 回が亡くなる回の点`);
+    }
+
+    function drawAll() {
+      const s = scaleFactor();
+      scaleOut.textContent = scaleText(s);
+      scaleEl.setAttribute('aria-valuetext', 'データの量 ' + scaleText(s));
+      drawRows();
+      // 小窓では右の計算と点を隠しているので描かない
+      if (!window.THUMB) drawDetail();
+    }
+
+    // 手で直した数を読む（おかしな数のときは使わない）
+    function readEdits() {
+      const row = MM_ROWS.find((x) => x.key === selKey);
+      const d = Number(edEl.value), n = Number(enEl.value), k = Number(ekEl.value), ku = Number(ekuEl.value);
+      let bad = '';
+      if (!(Number.isInteger(d) && d >= 0)) bad = '死者は 0 以上の整数にする。';
+      else if (!(n > 0)) bad = '回数は 0 より大きくする。';
+      else if (d > n) bad = '死者が回数より多くはならない。';
+      else if (!(k >= 1 && ku >= 1)) bad = '倍率は 1 以上にする（1 は疑いなし）。';
+      else if (d > 1e9) bad = '死者は 10 億件までにする。';
+      msgEl.textContent = bad;
+      if (bad) return;
+      const same = d === row.d && n === row.n && k === row.k && ku === (row.kUp || row.k);
+      if (same) delete edits[selKey];
+      else edits[selKey] = { d, n, k, kUp: ku === k ? undefined : ku };
+      drawAll();
+    }
+
+    rowsEl.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-key]');
+      if (!b) return;
+      selKey = b.dataset.key;
+      fillInputs();
+      drawAll();
+    });
+    scaleEl.addEventListener('input', drawAll);
+    useK.addEventListener('change', drawAll);
+    for (const el of [edEl, enEl, ekEl, ekuEl]) el.addEventListener('input', readEdits);
+    byId('reset').addEventListener('click', () => { delete edits[selKey]; fillInputs(); drawAll(); });
+    whichEl.addEventListener('change', drawDetail);
+    byId('roll').addEventListener('click', () => { seed++; drawDetail(); });
+    // 明暗が切り替わったら点を描き直す
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawDetail);
+
+    buildAxis();
+    buildRows();
+    fillInputs();
+    drawAll();
+
+    // 一覧の小窓では、データの量を行き来させて幅が伸び縮みする様子を見せる
+    if (window.THUMB) {
+      let t = 0;
+      setInterval(() => {
+        t += 1;
+        const v = Math.round(Math.sin(t / 6) * 8) / 4;
+        if (String(v) !== scaleEl.value) { scaleEl.value = String(v); drawAll(); }
+      }, 180);
+    }
+  },
+});

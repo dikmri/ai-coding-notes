@@ -5122,3 +5122,115 @@ test('キャッシュの休憩: 1 日の作業は種で決まり、休憩の長�
     assert.equal(r[0].r.misses, d.pauses.filter((m) => m * 60 > 300).length, d.label);
   }
 });
+
+const MICRO = 'tr-20261202-micromort-range';
+
+test('マイクロモート: 不完全ガンマ関数とポアソン分布の正確な 90% 区間', () => {
+  const { mmGammaP, mmGammaInv, mmPoisson90, mmLnGamma } = trendCore(MICRO, ['mmGammaP', 'mmGammaInv', 'mmPoisson90', 'mmLnGamma']);
+  // ln Γ(n) = ln (n − 1)!
+  assert.ok(near(mmLnGamma(1), 0, 1e-12));
+  assert.ok(near(mmLnGamma(5), Math.log(24), 1e-12));
+  assert.ok(near(mmLnGamma(10.5), 13.940625219403763, 1e-10));
+  // P(1, x) = 1 − e^−x、P(a, x) は x について増える
+  for (const x of [0.1, 1, 3, 10]) assert.ok(near(mmGammaP(1, x), 1 - Math.exp(-x), 1e-12), String(x));
+  assert.equal(mmGammaP(3, 0), 0);
+  let prev = 0;
+  for (let x = 0.5; x < 40; x += 0.5) { const p = mmGammaP(7.5, x); assert.ok(p >= prev); prev = p; }
+  // 逆関数は元に戻る（小さい a から大きい a まで）
+  for (const a of [0.5, 1, 4, 91, 2805, 6228, 1e5]) {
+    for (const q of [0.05, 0.5, 0.95]) {
+      const x = mmGammaInv(q, a);
+      assert.ok(near(mmGammaP(a, x), q, 1e-9), a + ' ' + q);
+    }
+  }
+  // 既知の値: 0 件の上の端は −ln 0.05、4 件はカイ二乗分布の表の値 ÷ 2
+  assert.equal(mmPoisson90(0)[0], 0);
+  assert.ok(near(mmPoisson90(0)[1], -Math.log(0.05), 1e-9));
+  const [l4, u4] = mmPoisson90(4);
+  assert.ok(near(l4, 2.7326368 / 2, 1e-6));
+  assert.ok(near(u4, 18.307038 / 2, 1e-6));
+  // 件数が多いと区間は d ± 1.645√d に近づく
+  const [l, u] = mmPoisson90(10000);
+  assert.ok(Math.abs(l - (10000 - 164.5)) < 3 && Math.abs(u - (10000 + 164.5)) < 3, l + ' ' + u);
+});
+
+test('マイクロモート: 17 行の 90% の幅が Micromorts のページの値と 0.05% 以内で一致する', () => {
+  const { MM_ROWS, mmRange } = trendCore(MICRO, ['MM_ROWS', 'mmRange']);
+  assert.equal(MM_ROWS.length, 17);
+  assert.equal(new Set(MM_ROWS.map((r) => r.key)).size, 17);
+  for (const r of MM_ROWS) {
+    const x = mmRange(r.d, r.n, r.k, r.kUp);
+    assert.ok(x.lo <= x.mu && x.mu <= x.hi, r.key);
+    if (r.d === 0) {
+      assert.equal(x.lo, 0, r.key);
+      assert.equal(x.mu, 0, r.key);
+    } else {
+      assert.ok(Math.abs(x.lo / r.pub[0] - 1) < 5e-4, r.key + ' lo ' + x.lo);
+    }
+    assert.ok(Math.abs(x.hi / r.pub[1] - 1) < 5e-4, r.key + ' hi ' + x.hi);
+  }
+});
+
+test('マイクロモート: 倍率 1 は件数のばらつきだけ、倍率を上げると幅が広がり、確率は 100 万を超えない', () => {
+  const { mmRange, mmPoisson90, mmScaled } = trendCore(MICRO, ['mmRange', 'mmPoisson90', 'mmScaled']);
+  // 確率が小さいとき、k = 1 の幅はポアソン区間 ÷ 回数とほぼ同じ
+  const [L, U] = mmPoisson90(91);
+  const a = mmRange(91, 24570000, 1);
+  assert.ok(Math.abs(a.lo / (1e6 * L / 24570000) - 1) < 1e-5);
+  assert.ok(Math.abs(a.hi / (1e6 * U / 24570000) - 1) < 1e-5);
+  const b = mmRange(91, 24570000, 1.5), c = mmRange(91, 24570000, 1.5, 3);
+  assert.ok(b.lo < a.lo && b.hi > a.hi);
+  assert.ok(near(c.lo, b.lo, 1e-12) && c.hi > b.hi);
+  // 件数が多くても、幅は倍率 k より狭くならない
+  const big = mmRange(910000, 245700000000, 1.5);
+  assert.ok(big.hi / big.mu > 1.49 && big.mu / big.lo > 1.49);
+  // 確率が大きくても 100 万（確実）を超えない
+  const h = mmRange(1500, 2208, 3);
+  assert.ok(h.hi < 1e6 && h.lo > 0 && h.lo < h.mu);
+  const all = mmRange(5, 5, 2);
+  assert.ok(all.hi <= 1e6 && all.lo < all.hi);
+  assert.ok(mmRange(0, 2, 3).hi <= 1e6);
+  // データの量: 死者は四捨五入、回数はそのまま
+  assert.deepEqual([mmScaled({ d: 91, n: 1000 }, 0.01).d, mmScaled({ d: 91, n: 1000 }, 0.01).n], [1, 10]);
+  assert.equal(mmScaled({ d: 9, n: 20850 }, 0.01).d, 0);
+});
+
+test('マイクロモート: 数の書き方と、100 万回の中の回数の引き方', () => {
+  const { mmFmt, mmBig, mmOneIn, mmDayText, mmCount, mmRng, mmPickCells } = trendCore(MICRO, ['mmFmt', 'mmBig', 'mmOneIn', 'mmDayText', 'mmCount', 'mmRng', 'mmPickCells']);
+  assert.equal(mmFmt(0), '0');
+  assert.equal(mmFmt(15566.6), '15,567');
+  assert.equal(mmFmt(3.7037), '3.7');
+  assert.equal(mmFmt(0.041364), '0.041');
+  assert.equal(mmFmt(0.00064194), '0.00064');
+  assert.equal(mmBig(24570000), '2,457 万');
+  assert.equal(mmBig(7000000000), '70 億');
+  assert.equal(mmBig(852), '852');
+  assert.equal(mmOneIn(3.7037), '約 27 万回に 1 回');
+  assert.equal(mmOneIn(14568.8), '約 69 回に 1 回');
+  assert.equal(mmOneIn(0), '');
+  assert.equal(mmDayText(3.48 * 2), '2 日分');
+  assert.equal(mmDayText(3.48 / 24 * 3), '3 時間分');
+  assert.equal(mmDayText(3.48 * 365.25 * 11), '11 年分');
+  // 同じ種なら同じ回数、平均の近くに出る
+  assert.equal(mmCount(3.7, mmRng(5)), mmCount(3.7, mmRng(5)));
+  assert.equal(mmCount(0, mmRng(5)), 0);
+  let sum = 0;
+  const rnd = mmRng(9);
+  for (let i = 0; i < 2000; i++) sum += mmCount(3.7, rnd);
+  assert.ok(Math.abs(sum / 2000 - 3.7) < 0.2, String(sum / 2000));
+  let s2 = 0;
+  for (let i = 0; i < 300; i++) s2 += mmCount(14569, rnd);
+  assert.ok(Math.abs(s2 / 300 - 14569) < 30, String(s2 / 300));
+  assert.ok(mmCount(999999, rnd) <= 1e6);
+  // 1 万回で試すときは平均が 1/100 になり、回数を超えない
+  let s3 = 0;
+  for (let i = 0; i < 300; i++) s3 += mmCount(14569, rnd, 1e4);
+  assert.ok(Math.abs(s3 / 300 - 145.69) < 3, String(s3 / 300));
+  assert.equal(mmCount(1e6, rnd, 1e4), 1e4);
+  // 選ぶますは重ならず、範囲の中
+  const cells = mmPickCells(1e4, 9000, mmRng(3));
+  assert.equal(cells.length, 9000);
+  assert.equal(new Set(cells).size, 9000);
+  assert.ok(cells.every((x) => Number.isInteger(x) && x >= 0 && x < 1e4));
+  assert.equal(mmPickCells(10, 50, mmRng(3)).length, 10);
+});
