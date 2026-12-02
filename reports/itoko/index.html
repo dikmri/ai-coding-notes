@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude と Blender の MCP で、どこまでアニメを作れるか（「いとこ同志」場面 7 の試作）― AI コーディングノート</title>
+<meta name="description" content="Claude が Blender を MCP で操作し、宮本百合子「いとこ同志」の場面 7（政子と芳子の仲直り）を 3D のアニメにした試作。衣装・部屋・演技・カメラをコードで作り、ページの中の WebGL2 でその場で描いて再生する。MCP でできたこと、できなかったことと、その理由も記録する。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="itoko.css">
+<link rel="stylesheet" href="player-ui.css">
+<script type="module" src="js/player.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">試せる実験 ・ 2026 年 12 月 3 日 ・ 試作（声が出ます）</p>
+  <h1>Claude と Blender の MCP で、どこまでアニメを作れるか（「いとこ同志」場面 7 の試作）</h1>
+  <p class="lede">Claude が Blender を MCP で操作して、3D のアニメをどこまで作れるかを試しています。原作は宮本百合子の短編「いとこ同志」です。舞台は明治 31〜32 年ごろの東京の女学校で、いとこ同士の政子と芳子が、仲たがいのあとで仲直りします。</p>
+  <p class="lede">このページの試作は場面 7 です。終業式の日、政子が袴をはいたまま芳子の部屋へ来て謝ります。14 カット、2 分 41 秒です。衣装・部屋・演技・カメラは、Claude が Blender の Python を MCP で送って作りました。絵は動画ではなく、このページの中で WebGL2 を使ってその場で描いています。</p>
+
+  <section class="wp" id="player" aria-label="再生プレーヤー">
+    <div class="wp-stage">
+      <div class="it-screen">
+        <canvas id="stage" width="1280" height="720" role="img"
+          aria-label="明治の座敷で、袴姿の政子が芳子に謝り、二人が仲直りする 3D のアニメ。場面の流れとセリフは、下のセリフの全文に書いてある。"></canvas>
+        <p id="sub" class="it-sub"></p>
+      </div>
+    </div>
+    <div class="wp-bar">
+      <div class="it-tools" role="toolbar" aria-label="再生の操作" focusgroup="toolbar wrap">
+        <button type="button" id="play" class="wp-play" disabled>再生</button>
+        <button type="button" id="restart" disabled>最初から</button>
+        <button type="button" id="prev" disabled>前のカット</button>
+        <button type="button" id="next" disabled>次のカット</button>
+        <button type="button" id="subs" aria-pressed="true">字幕</button>
+        <button type="button" id="fit" aria-pressed="false">ページいっぱい</button>
+        <button type="button" id="fullscreen" aria-pressed="false" hidden>全画面</button>
+      </div>
+      <label class="wp-seek">
+        <span class="wp-vh">再生位置</span>
+        <input type="range" id="seek" min="0" max="161" step="0.01" value="0" disabled>
+      </label>
+      <span id="time" class="wp-time" aria-hidden="true">0:00 / 2:40</span>
+      <span id="cut" class="it-cut">カット 7-01（1/14）</span>
+      <label class="wp-vol">
+        <span>音量</span>
+        <input type="range" id="volume" min="0" max="100" step="1" value="80">
+      </label>
+      <span id="status" class="wp-status" role="status">データを読んでいます…</span>
+    </div>
+  </section>
+  <p class="small">「再生」を押すと声が出ます。声のファイル（12 本・1.2 MB）は、再生を押したときに初めて読みます。人と部屋のデータ（約 8.6 MB）は、ページを開いたときに読みます。音楽はまだ入っていません。「ページいっぱい」はブラウザの窓いっぱいに、「全画面」はモニター全体に広げます（Esc で戻ります）。広げている間は、スペースで再生と一時停止、← → で 5 秒、Shift を押しながら ← → で 1 カット動きます。<a href="player/">プレーヤーだけのページ</a>もあります。</p>
+
+  <details class="it-script">
+    <summary>セリフの全文（12 本）</summary>
+    <ol id="script"></ol>
+  </details>
+
+  <h2 id="what">作ったもの</h2>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>試作で作ったもの</caption>
+      <thead><tr><th scope="col">もの</th><th scope="col">中身</th><th scope="col">作り方</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">人</th><td data-label="中身">芳子は千駄ヶ谷 篠、政子は AvatarSample_A（どちらも VRoid のサンプルのモデル）</td><td data-label="中身">VRM のアドオンで Blender に読み込んだ。元の服は使わず、作った衣装を着せた</td></tr>
+        <tr><th scope="row">衣装</th><td data-label="中身">着物・半襟・衿・袖・袴（立ち姿と正座の 2 種類）・リボン</td><td data-label="作り方">形・布の模様（政子は縞、芳子は井桁の絣）・骨への付け方まで、Python のコードで作った（costume.py）</td></tr>
+        <tr><th scope="row">場所</th><td data-label="中身">六畳の部屋（畳・柱・長押・竿縁天井・床の間・襖・障子・文机）、縁側、庭、家の外観</td><td data-label="作り方">形も絵（畳・木目・漆喰など）もコードで作った（sets.py）</td></tr>
+        <tr><th scope="row">演技とカメラ</th><td data-label="中身">正座・お辞儀・証書を持つ・手を取る・お手玉・肩を寄せる、表情、目線、14 のカメラ</td><td data-label="作り方">時刻を渡すと、その瞬間の姿勢・表情・カメラを返す関数（scene7.py）。キーフレームは使わない。歩きだけは人の動きの記録を使った</td></tr>
+        <tr><th scope="row">声</th><td data-label="中身">12 本（語り 8・政子 2・芳子 2）。声の長さからカットの長さを決めた</td><td data-label="作り方">手元の Irodori-TTS で合成。声の種類（乱数の種）は仮で、作者が選ぶ</td></tr>
+        <tr><th scope="row">プレーヤー</th><td data-label="中身">このページの上と、プレーヤーだけのページ</td><td data-label="作り方">Blender で決めた動きを 1 秒 24 コマで書き出し、ブラウザの WebGL2 で描く。髪の揺れ・目の向き・口の形・まばたきはブラウザで計算する</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="could">MCP でできたこと</h2>
+  <p>使った MCP は Blender Lab MCP（1.0.3）です。Claude は Blender の Python を 1 回ずつ送り、結果を JSON で受け取ります。Blender の画面を操作するのではなく、コードで操作します。</p>
+  <ul>
+    <li><strong>Blender の中の作業は、ほぼ全部コードで書けました。</strong>モデルの読み込み、布の形を作る、骨に付ける、材質と絵、部屋の組み立て、光、カメラ、描き出し、書き出しです。</li>
+    <li><strong>確かめの絵を自分で描いて見られました。</strong>EEVEE で 1280×720 の絵を描くと、2 枚目からは 1 枚 0.5 秒ほどです。カットごとに 3 か所の絵を描き、Claude が見て直しました。描いた確かめの絵は合わせて 114 枚です。さらに、絵だけを別の Claude（点検係）に見せて点検させ、カメラと席の位置を直しました。</li>
+    <li><strong>長い処理も分ければ通りました。</strong>3858 コマの姿勢を Blender で計算して骨の向きを読む作業は、全部で約 10 分かかります。1 回の命令を 240 コマ（約 35 秒）に分け、17 回に分けて送りました。</li>
+  </ul>
+
+  <h2 id="could-not">できなかったこと・難しかったことと、その理由</h2>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>つまずいた所</caption>
+      <thead><tr><th scope="col">起きたこと</th><th scope="col">なぜ起きたか</th><th scope="col">どうしたか</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">衣装の胸の布が、前腕の動きにつられて破片のように崩れた</th><td data-label="なぜ起きたか">布の重みを体から写す間も、腕の IK（制約）が効いていた。体が T ポーズに戻らず、腕の近くの重みが胸の布へ写った。Blender はエラーを出さない</td><td data-label="どうしたか">確かめの絵で見つけ、作る間は制約を止めるようにした</td></tr>
+        <tr><th scope="row">人の向きを変えるコードが効かなかった</th><td data-label="なぜ起きたか">アーマチュアの回転が四元数の方式で、送ったオイラー角の値が使われていなかった。これもエラーは出ない</td><td data-label="どうしたか">置いて向ける関数を作り、四元数で回すようにした</td></tr>
+        <tr><th scope="row">表情を付けても顔が変わらなかった</th><td data-label="なぜ起きたか">顔の形の名前の大文字・小文字が、コードで探した名前と違った。名前が合わないと、何も起きずに終わる</td><td data-label="どうしたか">確かめの絵で気づき、大文字・小文字を問わずに照合するようにした</td></tr>
+        <tr><th scope="row">動きの良し悪しを見るのが難しい</th><td data-label="なぜ起きたか">MCP が返すのは、命令の結果と静止画だけ。動いている所は見られないので、1 カットを 3 枚の静止画で判断した</td><td data-label="どうしたか">ブラウザのプレーヤーで通して動かした。7-09 の手の動きは、まだ読み取りにくい</td></tr>
+        <tr><th scope="row">髪が Blender の中では揺れない</th><td data-label="なぜ起きたか">揺れるようにするには、物理の計算をコマごとに焼き込む手間がかかる</td><td data-label="どうしたか">髪の揺れはプレーヤーで計算した（VRM の揺れものの決まり）</td></tr>
+        <tr><th scope="row">音楽が入っていない</th><td data-label="なぜ起きたか">Suno の公式 MCP は、作者のアカウントでのサインインが要る。Claude はサインインしない</td><td data-label="どうしたか">作者のサインインを待っている</td></tr>
+        <tr><th scope="row">足した MCP を、その会話の中で使えなかった</th><td data-label="なぜ起きたか">Claude Code は、MCP の道具を会話を始めたときに読み込む</td><td data-label="どうしたか">新しい会話で制作を続けた</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="cost">時間とトークン</h2>
+  <p>Blender の MCP を使った制作の会話（衣装から、このプレーヤーまで）の数です。計画と道具の導入は別の会話で行ったので、含めていません。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>制作の会話（2026 年 12 月 3 日 0 時 12 分〜1 時 55 分）</caption>
+      <thead><tr><th scope="col">項目</th><th scope="col">数</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">時間</th><td class="num">約 1 時間 45 分</td></tr>
+        <tr><th scope="row">Blender の MCP の呼び出し</th><td class="num">52 回</td></tr>
+        <tr><th scope="row">確かめの絵（EEVEE）</th><td class="num">114 枚</td></tr>
+        <tr><th scope="row">Claude が書いた文字（出力のトークン）</th><td class="num">約 45 万</td></tr>
+        <tr><th scope="row">読み直した文脈（キャッシュから読んだトークン）</th><td class="num">約 6,400 万</td></tr>
+        <tr><th scope="row">新しく読んだ文脈（キャッシュに書いたトークン）</th><td class="num">約 100 万</td></tr>
+        <tr><th scope="row">点検係（別の Claude、1 回）</th><td class="num">約 15 万</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="how">作り方の流れ</h2>
+  <ol class="steps">
+    <li><strong>モデルを読み込む</strong>VRM のアドオン（4.10.5）で Blender 5.3 に読み込みます。骨・顔の形・材質を JSON にして、Claude が中身を読みました。</li>
+    <li><strong>衣装を作る</strong>着物と袴の形をコードで作り、体の重みを写して骨に付けます。正座のときは、袴の形を正座用に替えます。</li>
+    <li><strong>部屋を作る</strong>畳や柱の寸法を決めて組み立てます。障子は開け閉めできるようにしました。</li>
+    <li><strong>演出を書く</strong>時刻 t からその瞬間の状態（人の位置と姿勢、表情、目線の先、小道具、障子、光、カメラ）を返す関数を、カットごとに書きます。カットの長さは声の長さで決まります。</li>
+    <li><strong>確かめる</strong>カットごとに静止画を描いて見ます。点検係にも見せ、指摘を直します。</li>
+    <li><strong>書き出す</strong>人は VRM に書き出し、図鑑と同じ道具（tools/vrm2js.mjs）でブラウザ用のデータにします。部屋の形と、3858 コマの骨・カメラ・小道具の動きは、自前の形で書き出します。直線で補える所を間引いて、動きは 331 KB になりました。</li>
+    <li><strong>再生する</strong>このページのプレーヤーが、時刻ごとに動きを読み、WebGL2 で描きます。太陽の影、障子に映る影絵（7-14）、髪の揺れ、口の形もここで計算します。</li>
+  </ol>
+
+  <h2 id="todo">まだできていないこと</h2>
+  <ul>
+    <li>音楽（Suno）。</li>
+    <li>声の種類の選択。いまの声は仮です。</li>
+    <li>7-09 で手を取る動きが読み取りにくいこと。7-11 と 7-13 で、袖が少し体にめり込むこと。</li>
+    <li>30 分の全体。この試作で作り方を確かめてから進めます。</li>
+    <li>プレーヤーは Chrome（画面なし・音なし）で確かめました。Safari・Firefox・スマートフォンでは、まだ確かめていません。</li>
+  </ul>
+
+  <h2 id="credits">クレジット</h2>
+  <ul>
+    <li>原作: 宮本百合子「いとこ同志」（青空文庫の本文）。</li>
+    <li>3D モデル: 千駄ヶ谷 篠（VRoid のベータ版のサンプル、CC0）、AvatarSample_A（VRoid Project）。衣装と表情の組み合わせは Claude が作りました。</li>
+    <li>動き: Bandai Namco Research Motiondataset（CC BY-NC 4.0）。7-01 と 7-02 の歩きに使いました。</li>
+    <li>声: Irodori-TTS（MIT）で合成しました。</li>
+    <li>道具: Blender 5.3、VRM Add-on for Blender、Blender Lab MCP。作ったのは Claude（Opus 5.5）です。</li>
+  </ul>
+
+  <p class="foot">2026 年 12 月 3 日（試作）。<a href="../">実験レポートの一覧へ戻る</a> ・ <a href="../../">図鑑の表紙へ</a></p>
+</article>
+</main>
+</body>
+</html>
