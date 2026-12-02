@@ -36498,3 +36498,790 @@ button { font: inherit; padding: 3px 10px; }
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261203-hybrid-kem', c: 'trend', lv: 3, date: '2026-12-03',
+  t: '耐量子の鍵交換 X25519MLKEM768 を JavaScript だけで一から動かし、X25519 が破られても鍵が分からない様子と、暗号文を 1 ビット変えたときの動きを見る（NSA の耐量子暗号の勧告）',
+  y: 'たいりょうしの かぎこうかん えっくすにまんごせんごひゃくじゅうきゅう えむえるけむななひゃくろくじゅうはち を じゃばすくりぷとだけで いちから うごかし えっくすにまんごせんごひゃくじゅうきゅうが やぶられても かぎが わからない ようすと あんごうぶんを いちびっと かえたときの うごきを みる えぬえすえーの たいりょうしあんごうの かんこく',
+  tags: ['NSA の勧告', 'X25519MLKEM768', 'ML-KEM', 'FIPS 203', 'X25519', 'SHA-3', 'NTT', 'BigInt', 'Canvas', 'scheduler.yield'],
+  d: 'NSA（米国家安全保障局）が 2026-12-02 に出した勧告「NSA Advises Immediate Transition to Post-Quantum Cryptography」を元にした。2026-12-03 の Hacker News で 1 位（取得時 1322 点・769 件のコメント）で、上位には Filippo Valsorda さんの解説や、WireGuard と OpenSSH の耐量子暗号の話も並んだ。'
+    + '勧告は、AI の会社が米国政府に「今使われている暗号の一部の安全性に関わる発見」を伝えたとして、国家安全保障の仕組みを耐量子暗号（ML-KEM と ML-DSA）へすぐ移すように求めている。'
+    + 'Filippo さんはこれを、P-256 や X25519 など 256 ビットの楕円曲線が思っていたより弱くなったという意味に読み、まず鍵交換を ML-KEM との組み合わせ（ハイブリッド）へ移すように書いている。'
+    + '同じ記事によると、勧告はハイブリッドの鍵交換を IETF の RFC 10024 に従って設定するように書いており、今いちばん広く使える X25519MLKEM768 を認めた形になっている。発見の中身は公開されていない。\n\n'
+    + 'この見本は、その X25519MLKEM768 の鍵交換を、ブラウザの JavaScript だけで一から動かす。'
+    + 'ML-KEM-768（NIST の FIPS 203）は、SHA-3 と SHAKE の中身（Keccak）、多項式の NTT、小さな係数の取り出し、暗号文の丸め、失敗を知らせない仕組み（暗黙の拒否）まで自分で書いた。X25519（RFC 7748）は BigInt で書いた。'
+    + 'クライアントは ML-KEM の公開鍵 1184 B と X25519 の公開鍵 32 B をつないだ 1216 B を送り、サーバーは ML-KEM の暗号文 1088 B と X25519 の公開鍵 32 B をつないだ 1120 B を返す。'
+    + '両方が持つ共有の秘密は、ML-KEM の 32 B と X25519 の 32 B をつないだ 64 B で、TLS 1.3 ではこれが鍵の計算に入る。'
+    + '12-01 の項目「格子暗号（LWE）を公開鍵だけから LLL で破る」は小さな LWE を破る見本だった。ここでは標準の大きさ（次数 256、q = 3329）で、実際に使われている鍵交換を動かす。\n\n'
+    + '「X25519 が破られたと仮定する」に印を付けると、盗聴者は X25519 の 32 B を計算できるが、ML-KEM の 32 B は分からないので、鍵は決まらない。'
+    + '「暗号文を 1 ビット変えて届ける」では、クライアントは失敗を知らせずに別の鍵を返すので、共有の秘密が一致しない。'
+    + '円の図は、クライアントが暗号文を開くときの 256 個の係数で、0 の近くなら 0、q/2（1665）の近くなら 1 と読む。ノイズでずれても、境目（q/4 ≈ 832）まで離れているので正しく読める。'
+    + 'テストでは、node 24 の ML-KEM-768（OpenSSL）と比べて、鍵の種から作った公開鍵が 1 バイトも違わないこと、互いの公開鍵で包んで開いた鍵が一致すること、1 ビット変えた暗号文で同じ別の鍵を返すことを確かめた。X25519 は RFC 7748 の例の値と一致する。\n\n'
+    + '再現できていない所: 本物の TLS の流れ（ClientHello、HKDF での鍵の計算、証明書の署名）は入れていない。署名の耐量子化（ML-DSA）も扱っていない。'
+    + 'この見本の計算は、かかる時間が秘密の値によって変わる書き方なので、実際の通信には使えない。'
+    + 'X25519 が「破られた」場面は、見本の中でサーバーの X25519 の秘密鍵を盗聴者に渡して作った物で、攻撃そのものは再現していない。'
+    + 'ブラウザに組み込みの ML-KEM（WebCrypto の新しいアルゴリズム）は、まだ 1 つのエンジンにしか無いので使っていない。',
+  p: 'ML-KEM は、公開鍵 t = A·s + e（A は種から作る 3 × 3 の多項式の行列、s と e は係数が −2〜2 の多項式）から s を求めるのが難しいこと（Module-LWE）を安全性の元にしている。'
+    + '多項式の掛け算は、q = 3329 と 1 の 256 乗根 ζ = 17 を使う NTT で、係数を 2 つずつ組にした掛け算に変えて速くする。'
+    + 'サーバーは 32 B の乱数 m の各ビットを 0 か q/2 の係数にして v に足し、u と v を 10 ビットと 4 ビットに丸めて送る。'
+    + 'クライアントが v − sᵀu を計算すると、m の係数にノイズが乗った値が出るので、0 と q/2 のどちらに近いかで m を読む。'
+    + '読んだ m から同じ手順で暗号文を作り直し、届いた物と 1 ビットでも違えば、秘密の z と暗号文から作った別の鍵を返す（藤崎・岡本の変換）。'
+    + 'Keccak の 64 ビットの値は 32 ビットの整数 2 つで持つ。X25519 はモンゴメリーの梯子で 255 段の計算をする。速さを測るときは scheduler.yield()（無ければ setTimeout）で合間を空けて、画面を止めない。',
+  refs: [
+    { title: 'NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect National Security Systems（NSA、2026-12-02）', url: 'https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/' },
+    { title: 'What to Make of the NSA Advisory（Filippo Valsorda、2026-12-02）', url: 'https://words.filippo.io/nsa-advisory/' },
+    { title: 'Hacker News: NSA advises immediate transition to post-quantum cryptography', url: 'https://news.ycombinator.com/item?id=50730738' },
+    { title: 'FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard（NIST）', url: 'https://csrc.nist.gov/pubs/fips/203/final' },
+    { title: 'Post-quantum hybrid ECDHE-MLKEM Key Agreement for TLSv1.3（IETF）', url: 'https://datatracker.ietf.org/doc/draft-ietf-tls-ecdhe-mlkem/' },
+    { title: 'RFC 7748: Elliptic Curves for Security（X25519）', url: 'https://www.rfc-editor.org/rfc/rfc7748' },
+  ],
+  html: `
+<div class="pq">
+  <div class="ctl">
+    <button id="go" type="button">鍵交換をする</button>
+    <button id="bad" type="button">暗号文を 1 ビット変えて届ける</button>
+    <label><input id="broken" type="checkbox"> X25519 が破られたと仮定する</label>
+  </div>
+  <div class="grid">
+    <section class="flow" aria-labelledby="fh">
+      <h3 id="fh">X25519MLKEM768 のやり取り</h3>
+      <div class="tw">
+        <table class="steps">
+          <thead><tr><th scope="col">段</th><th scope="col">する事</th><th scope="col" class="num">送る量</th><th scope="col" class="num">時間</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">1 クライアント</th><td>ML-KEM-768 と X25519 の鍵の組を作り、2 つの公開鍵をつないで送る</td><td class="num">1216 B →</td><td class="num" id="t1">–</td></tr>
+            <tr><th scope="row">2 サーバー</th><td>ML-KEM の公開鍵で 32 B の乱数を包み、X25519 も計算して返す</td><td class="num">← 1120 B</td><td class="num" id="t2">–</td></tr>
+            <tr><th scope="row">3 クライアント</th><td>秘密鍵で暗号文を開き、X25519 を計算する</td><td class="num">0 B</td><td class="num" id="t3">–</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lab">共有の秘密 64 B ＝ <span class="k">■ ML-KEM の 32 B</span> ＋ <span class="x">■ X25519 の 32 B</span></p>
+      <dl class="sec">
+        <dt>サーバー</dt><dd><code id="ss" class="hx"></code></dd>
+        <dt>クライアント</dt><dd><code id="sc" class="hx"></code></dd>
+        <dt>盗聴者</dt><dd><code id="se" class="hx"></code></dd>
+      </dl>
+      <p id="verdict" class="verdict" role="status"></p>
+      <p id="eve" class="muted"></p>
+    </section>
+    <section class="ringbox" aria-labelledby="rh">
+      <h3 id="rh">暗号文を開いた 256 個の係数</h3>
+      <canvas id="ring" width="260" height="260" role="img" aria-label="暗号文を開いた係数の円の図"></canvas>
+      <p id="rtext" class="muted"></p>
+    </section>
+  </div>
+  <div class="grid2">
+    <section class="size" aria-labelledby="zh">
+      <h3 id="zh">鍵交換で送る量</h3>
+      <div class="tw">
+        <table class="bars">
+          <thead><tr><th scope="col">方式</th><th scope="col">クライアント → サーバー</th><th scope="col">サーバー → クライアント</th></tr></thead>
+          <tbody id="bars"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="speed" aria-labelledby="sh">
+      <h3 id="sh">速さ（このブラウザ、1 回の平均）</h3>
+      <p class="brow"><button id="bn" type="button">30 回測る</button> <progress id="bp" max="30" value="0" aria-label="測った回数" hidden></progress></p>
+      <div class="tw">
+        <table>
+          <thead><tr><th scope="col">ML-KEM の鍵の組</th><th scope="col">包む</th><th scope="col">開く</th><th scope="col">X25519 1 回</th></tr></thead>
+          <tbody><tr><td id="b0">–</td><td id="b1">–</td><td id="b2">–</td><td id="b3">–</td></tr></tbody>
+        </table>
+      </div>
+      <p class="muted">この見本の JavaScript で測った時間。本物の TLS の実装はもっと速く、かかる時間が秘密の値で変わらない書き方をしている。</p>
+    </section>
+  </div>
+  <span class="probe" id="p0" aria-hidden="true"></span><span class="probe" id="p1" aria-hidden="true"></span><span class="probe" id="pl" aria-hidden="true"></span><span class="probe" id="pf" aria-hidden="true"></span><span class="probe" id="pn" aria-hidden="true"></span>
+</div>`,
+  css: `
+:root {
+  color-scheme: light dark;
+  --fg: light-dark(#1c2128, #e3e7ed);
+  --muted: light-dark(#5b6470, #9aa3ae);
+  --bg: light-dark(#f7f8fa, #12151a);
+  --panel: light-dark(#ffffff, #1a1e24);
+  --line: light-dark(#d5dae0, #2f3540);
+  --grid: light-dark(#e6e9ee, #252a33);
+  --k: light-dark(#1d5fbf, #79aef5);
+  --x: light-dark(#a6520a, #f0a35e);
+  --u: light-dark(#a3abb5, #59626e);
+  --b0: light-dark(#0f7b74, #4fd1c5);
+  --b1: light-dark(#7b3fb5, #c79bf2);
+  --ok: light-dark(#1e7a3c, #63d08a);
+  --ng: light-dark(#b3261e, #ff8a80);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.pq { container-type: inline-size; padding: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; }
+.ctl label { display: flex; gap: 6px; align-items: center; }
+input[type="checkbox"] { accent-color: var(--k); }
+button { font: inherit; padding: 3px 10px; }
+section { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; min-inline-size: 0; }
+h3 { margin: 0 0 4px; font-size: 13px; }
+.grid, .grid2 { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (width >= 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
+  .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.tw { overflow-x: auto; max-inline-size: 100%; }
+table { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: start; padding: 3px 6px; border-block-end: 1px solid var(--grid); vertical-align: top; }
+thead th { font-size: 11px; color: var(--muted); font-weight: 600; }
+tbody th { font-weight: 600; }
+.steps tbody th { white-space: nowrap; }
+.num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab { margin: 8px 0 2px; font-size: 12px; }
+.k { color: var(--k); }
+.x { color: var(--x); }
+.sec { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; margin: 0; font-size: 12px; }
+.sec dt { color: var(--muted); }
+.sec dd { margin: 0; min-inline-size: 0; }
+.hx { font-family: var(--mono); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.hx .u { color: var(--u); }
+.verdict { margin: 6px 0 2px; font-weight: 600; font-size: 13px; }
+.verdict.ok { color: var(--ok); }
+.verdict.ng { color: var(--ng); }
+.muted { color: var(--muted); font-size: 12px; margin: 2px 0; }
+#ring { display: block; inline-size: min(100%, 260px); block-size: auto; aspect-ratio: 1; margin-inline: auto; }
+.bars th[scope="row"] { font-weight: 400; }
+.bars td { vertical-align: middle; inline-size: 34%; }
+.bar { display: flex; align-items: center; gap: 6px; }
+.seg { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+.seg i { display: block; block-size: 10px; min-inline-size: 2px; }
+.seg i.k { background: var(--k); }
+.seg i.x { background: var(--x); }
+.bar b { font-weight: 400; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; min-inline-size: 4.2em; text-align: end; }
+.brow { margin: 2px 0 6px; display: flex; gap: 8px; align-items: center; }
+.speed td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.probe { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+#p0 { color: var(--b0); }
+#p1 { color: var(--b1); }
+#pl { color: var(--line); }
+#pf { color: var(--muted); }
+#pn { color: var(--ng); }
+.thumb .ctl, .thumb .tw, .thumb #eve, .thumb .grid2, .thumb h3, .thumb #rtext { display: none; }
+.thumb .pq { padding: 6px; }
+.thumb .grid { grid-template-columns: minmax(0, 1fr) 140px; }
+.thumb section { padding: 6px; }
+.thumb .lab { margin-block-start: 0; }
+.thumb .hx { font-size: 10px; }
+`,
+  core() {
+    // ---- Keccak-f[1600]（SHA-3 と SHAKE の中身）。64 ビットの値を 32 ビットの整数 2 つ（下と上）で持つ
+    const PQ_RC = (() => {
+      const lo = new Int32Array(24), hi = new Int32Array(24);
+      let R = 1;
+      for (let r = 0; r < 24; r++) {
+        for (let j = 0; j < 7; j++) {
+          R = ((R << 1) ^ ((R >> 7) * 0x71)) & 255;
+          if (R & 2) {
+            const b = (1 << j) - 1;
+            if (b < 32) lo[r] ^= 1 << b; else hi[r] ^= 1 << (b - 32);
+          }
+        }
+      }
+      return { lo, hi };
+    })();
+    // ρ と π: (x, y) を (y, 2x + 3y) へ移しながら、t 番目は (t + 1)(t + 2) / 2 ビット回す
+    const PQ_PI = new Int32Array(24), PQ_ROT = new Int32Array(24);
+    (() => {
+      let x = 1, y = 0;
+      for (let t = 0; t < 24; t++) {
+        const nx = y, ny = (2 * x + 3 * y) % 5;
+        x = nx; y = ny;
+        PQ_PI[t] = x + 5 * y;
+        PQ_ROT[t] = ((t + 1) * (t + 2) / 2) % 64;
+      }
+    })();
+
+    function pqKeccakF(lo, hi) {
+      const cl = new Int32Array(5), ch = new Int32Array(5);
+      for (let r = 0; r < 24; r++) {
+        // θ: 列ごとの排他的論理和を、両隣の列へ混ぜる
+        for (let x = 0; x < 5; x++) {
+          cl[x] = lo[x] ^ lo[x + 5] ^ lo[x + 10] ^ lo[x + 15] ^ lo[x + 20];
+          ch[x] = hi[x] ^ hi[x + 5] ^ hi[x + 10] ^ hi[x + 15] ^ hi[x + 20];
+        }
+        for (let x = 0; x < 5; x++) {
+          const a = (x + 1) % 5, b = (x + 4) % 5;
+          const dl = cl[b] ^ ((cl[a] << 1) | (ch[a] >>> 31));
+          const dh = ch[b] ^ ((ch[a] << 1) | (cl[a] >>> 31));
+          for (let y = 0; y < 25; y += 5) { lo[x + y] ^= dl; hi[x + y] ^= dh; }
+        }
+        // ρ と π
+        let curL = lo[1], curH = hi[1];
+        for (let t = 0; t < 24; t++) {
+          const p = PQ_PI[t], n = PQ_ROT[t];
+          const keepL = lo[p], keepH = hi[p];
+          let nl, nh;
+          if (n === 0) { nl = curL; nh = curH; }
+          else if (n < 32) { nl = (curL << n) | (curH >>> (32 - n)); nh = (curH << n) | (curL >>> (32 - n)); }
+          else if (n === 32) { nl = curH; nh = curL; }
+          else { const m = n - 32; nl = (curH << m) | (curL >>> (32 - m)); nh = (curL << m) | (curH >>> (32 - m)); }
+          lo[p] = nl; hi[p] = nh;
+          curL = keepL; curH = keepH;
+        }
+        // χ: 行の中で、隣の 2 つから作った値を混ぜる
+        for (let y = 0; y < 25; y += 5) {
+          for (let x = 0; x < 5; x++) { cl[x] = lo[y + x]; ch[x] = hi[y + x]; }
+          for (let x = 0; x < 5; x++) {
+            lo[y + x] = cl[x] ^ (~cl[(x + 1) % 5] & cl[(x + 2) % 5]);
+            hi[y + x] = ch[x] ^ (~ch[(x + 1) % 5] & ch[(x + 2) % 5]);
+          }
+        }
+        // ι
+        lo[0] ^= PQ_RC.lo[r]; hi[0] ^= PQ_RC.hi[r];
+      }
+    }
+
+    // スポンジ: msg を吸い込み、読み出す関数を返す。ds は区切りの印（SHA-3 は 6、SHAKE は 0x1f）
+    function pqSponge(rate, ds, msg) {
+      const lo = new Int32Array(25), hi = new Int32Array(25);
+      const xorByte = (i, b) => {
+        const w = i >> 3, s = (i & 3) << 3;
+        if (i & 4) hi[w] ^= b << s; else lo[w] ^= b << s;
+      };
+      let p = 0;
+      for (let i = 0; i < msg.length; i++) {
+        xorByte(p, msg[i]);
+        if (++p === rate) { pqKeccakF(lo, hi); p = 0; }
+      }
+      xorByte(p, ds);
+      xorByte(rate - 1, 0x80);
+      pqKeccakF(lo, hi);
+      let q = 0;
+      return (n) => {
+        const out = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+          if (q === rate) { pqKeccakF(lo, hi); q = 0; }
+          const w = q >> 3, s = (q & 3) << 3;
+          out[i] = ((q & 4 ? hi[w] : lo[w]) >>> s) & 255;
+          q++;
+        }
+        return out;
+      };
+    }
+    const pqSha3_256 = (m) => pqSponge(136, 6, m)(32);
+    const pqSha3_512 = (m) => pqSponge(72, 6, m)(64);
+    const pqShake128 = (m) => pqSponge(168, 0x1f, m);
+    const pqShake256 = (m, n) => pqSponge(136, 0x1f, m)(n);
+
+    function pqCat(...parts) {
+      let n = 0;
+      for (const p of parts) n += p.length;
+      const out = new Uint8Array(n);
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out;
+    }
+    function pqEq(a, b) {
+      if (a.length !== b.length) return false;
+      let d = 0;
+      for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+      return d === 0;
+    }
+    const pqHex = (u8, n = u8.length) => Array.from(u8.subarray(0, n), (b) => b.toString(16).padStart(2, '0')).join('');
+
+    // ---- ML-KEM-768（FIPS 203）
+    const PQ_Q = 3329, PQ_K = 3, PQ_ETA1 = 2, PQ_ETA2 = 2, PQ_DU = 10, PQ_DV = 4;
+    // ζ = 17 は 1 の 256 乗根。z[i] = ζ^BitRev7(i)、z2[i] = ζ^(2·BitRev7(i) + 1)
+    const PQ_ZETA = (() => {
+      const z = new Int32Array(128), z2 = new Int32Array(128);
+      const pw = (e) => { let r = 1; for (let i = 0; i < e; i++) r = (r * 17) % PQ_Q; return r; };
+      for (let i = 0; i < 128; i++) {
+        let b = 0;
+        for (let j = 0; j < 7; j++) b |= ((i >> j) & 1) << (6 - j);
+        z[i] = pw(b);
+        z2[i] = pw(2 * b + 1);
+      }
+      return { z, z2 };
+    })();
+
+    function pqNtt(f) {
+      const a = Int32Array.from(f);
+      let k = 1;
+      for (let len = 128; len >= 2; len >>= 1) {
+        for (let s = 0; s < 256; s += 2 * len) {
+          const zt = PQ_ZETA.z[k++];
+          for (let j = s; j < s + len; j++) {
+            const t = (zt * a[j + len]) % PQ_Q;
+            a[j + len] = (a[j] - t + PQ_Q) % PQ_Q;
+            a[j] = (a[j] + t) % PQ_Q;
+          }
+        }
+      }
+      return a;
+    }
+    function pqInvNtt(f) {
+      const a = Int32Array.from(f);
+      let k = 127;
+      for (let len = 2; len <= 128; len <<= 1) {
+        for (let s = 0; s < 256; s += 2 * len) {
+          const zt = PQ_ZETA.z[k--];
+          for (let j = s; j < s + len; j++) {
+            const t = a[j];
+            a[j] = (t + a[j + len]) % PQ_Q;
+            a[j + len] = (zt * (a[j + len] - t + PQ_Q)) % PQ_Q;
+          }
+        }
+      }
+      for (let j = 0; j < 256; j++) a[j] = (a[j] * 3303) % PQ_Q; // 3303 = 128 の逆数（mod q）
+      return a;
+    }
+    // NTT の形の掛け算: 係数を 2 つずつ組にして、(X² − ζ^(2·BitRev7(i)+1)) で割った余りの掛け算をする
+    function pqMulNtt(f, g) {
+      const h = new Int32Array(256);
+      for (let i = 0; i < 128; i++) {
+        const a0 = f[2 * i], a1 = f[2 * i + 1], b0 = g[2 * i], b1 = g[2 * i + 1];
+        h[2 * i] = (a0 * b0 + ((a1 * b1) % PQ_Q) * PQ_ZETA.z2[i]) % PQ_Q;
+        h[2 * i + 1] = (a0 * b1 + a1 * b0) % PQ_Q;
+      }
+      return h;
+    }
+    const pqAdd = (a, b) => a.map((x, i) => (x + b[i]) % PQ_Q);
+    const pqSub = (a, b) => a.map((x, i) => (x - b[i] + PQ_Q) % PQ_Q);
+
+    // 係数を d ビットずつ、下の桁から詰める（d = 12 は q で割った余り）
+    function pqEncode(polys, d) {
+      const out = new Uint8Array(32 * d * polys.length);
+      let bit = 0;
+      for (const f of polys) {
+        for (let i = 0; i < 256; i++) {
+          const v = f[i];
+          for (let j = 0; j < d; j++, bit++) if ((v >> j) & 1) out[bit >> 3] |= 1 << (bit & 7);
+        }
+      }
+      return out;
+    }
+    function pqDecode(bytes, d, count) {
+      const m = d === 12 ? PQ_Q : 1 << d, polys = [];
+      let bit = 0;
+      for (let p = 0; p < count; p++) {
+        const f = new Int32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let v = 0;
+          for (let j = 0; j < d; j++, bit++) v |= ((bytes[bit >> 3] >> (bit & 7)) & 1) << j;
+          f[i] = v % m;
+        }
+        polys.push(f);
+      }
+      return polys;
+    }
+    // 丸め: x を 2^d / q 倍して四捨五入（q は奇数なので、ちょうど半分にはならない）
+    const pqCompress = (f, d) => f.map((x) => Math.floor((2 * x * (1 << d) + PQ_Q) / (2 * PQ_Q)) & ((1 << d) - 1));
+    const pqDecompress = (f, d) => f.map((y) => (PQ_Q * y + (1 << (d - 1))) >> d);
+
+    // 種 34 B から、NTT の形の多項式を 1 つ作る（3 B から 12 ビットの値を 2 つ取り、q 以上は捨てる）
+    function pqSampleNtt(seed) {
+      const read = pqShake128(seed), a = new Int32Array(256);
+      let j = 0;
+      while (j < 256) {
+        const C = read(168);
+        for (let i = 0; i < 168 && j < 256; i += 3) {
+          const d1 = C[i] | ((C[i + 1] & 15) << 8), d2 = (C[i + 1] >> 4) | (C[i + 2] << 4);
+          if (d1 < PQ_Q) a[j++] = d1;
+          if (d2 < PQ_Q && j < 256) a[j++] = d2;
+        }
+      }
+      return a;
+    }
+    // 中心二項分布: η ビットの和の差で、−η〜η の小さな係数を作る
+    function pqCbd(B, eta) {
+      const f = new Int32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let x = 0, y = 0;
+        for (let j = 0; j < eta; j++) {
+          const b1 = 2 * i * eta + j, b2 = 2 * i * eta + eta + j;
+          x += (B[b1 >> 3] >> (b1 & 7)) & 1;
+          y += (B[b2 >> 3] >> (b2 & 7)) & 1;
+        }
+        f[i] = (x - y + PQ_Q) % PQ_Q;
+      }
+      return f;
+    }
+    const pqPrf = (s, n, eta) => pqShake256(pqCat(s, Uint8Array.of(n)), 64 * eta);
+    function pqMatrix(rho) {
+      const A = [];
+      for (let i = 0; i < PQ_K; i++) {
+        A.push([]);
+        for (let j = 0; j < PQ_K; j++) A[i].push(pqSampleNtt(pqCat(rho, Uint8Array.of(j, i))));
+      }
+      return A;
+    }
+
+    // K-PKE（中の公開鍵暗号）
+    function pqPkeKeyGen(d) {
+      const g = pqSha3_512(pqCat(d, Uint8Array.of(PQ_K)));
+      const rho = g.slice(0, 32), sigma = g.slice(32, 64);
+      const A = pqMatrix(rho);
+      let n = 0;
+      const s = [], e = [];
+      for (let i = 0; i < PQ_K; i++) s.push(pqNtt(pqCbd(pqPrf(sigma, n++, PQ_ETA1), PQ_ETA1)));
+      for (let i = 0; i < PQ_K; i++) e.push(pqNtt(pqCbd(pqPrf(sigma, n++, PQ_ETA1), PQ_ETA1)));
+      const t = [];
+      for (let i = 0; i < PQ_K; i++) {
+        let acc = e[i];
+        for (let j = 0; j < PQ_K; j++) acc = pqAdd(acc, pqMulNtt(A[i][j], s[j]));
+        t.push(acc);
+      }
+      return { ek: pqCat(pqEncode(t, 12), rho), dk: pqEncode(s, 12) };
+    }
+    function pqPkeEncrypt(ek, m, r) {
+      const t = pqDecode(ek.subarray(0, 384 * PQ_K), 12, PQ_K);
+      const A = pqMatrix(ek.subarray(384 * PQ_K, 384 * PQ_K + 32));
+      let n = 0;
+      const y = [], e1 = [];
+      for (let i = 0; i < PQ_K; i++) y.push(pqNtt(pqCbd(pqPrf(r, n++, PQ_ETA1), PQ_ETA1)));
+      for (let i = 0; i < PQ_K; i++) e1.push(pqCbd(pqPrf(r, n++, PQ_ETA2), PQ_ETA2));
+      const e2 = pqCbd(pqPrf(r, n++, PQ_ETA2), PQ_ETA2);
+      const u = [];
+      for (let i = 0; i < PQ_K; i++) {
+        let acc = new Int32Array(256);
+        for (let j = 0; j < PQ_K; j++) acc = pqAdd(acc, pqMulNtt(A[j][i], y[j]));
+        u.push(pqAdd(pqInvNtt(acc), e1[i]));
+      }
+      const mu = pqDecompress(pqDecode(m, 1, 1)[0], 1);
+      let v = new Int32Array(256);
+      for (let j = 0; j < PQ_K; j++) v = pqAdd(v, pqMulNtt(t[j], y[j]));
+      v = pqAdd(pqAdd(pqInvNtt(v), e2), mu);
+      return pqCat(pqEncode(u.map((p) => pqCompress(p, PQ_DU)), PQ_DU), pqEncode([pqCompress(v, PQ_DV)], PQ_DV));
+    }
+    // 開く: w = v − sᵀu は m の係数（0 か q/2）にノイズが乗った値。w も返して図に使う
+    function pqPkeDecrypt(dk, c) {
+      const split = 32 * PQ_DU * PQ_K;
+      const u = pqDecode(c.subarray(0, split), PQ_DU, PQ_K).map((p) => pqDecompress(p, PQ_DU));
+      const v = pqDecompress(pqDecode(c.subarray(split), PQ_DV, 1)[0], PQ_DV);
+      const s = pqDecode(dk, 12, PQ_K);
+      let acc = new Int32Array(256);
+      for (let i = 0; i < PQ_K; i++) acc = pqAdd(acc, pqMulNtt(s[i], pqNtt(u[i])));
+      const w = pqSub(v, pqInvNtt(acc));
+      return { m: pqEncode([pqCompress(w, 1)], 1), w };
+    }
+
+    // ML-KEM の 3 つの操作
+    function pqKeyGen(d, z) {
+      const { ek, dk } = pqPkeKeyGen(d);
+      return { ek, dk: pqCat(dk, ek, pqSha3_256(ek), z) };
+    }
+    function pqEncaps(ek, m) {
+      if (ek.length !== 384 * PQ_K + 32) throw new Error('公開鍵の長さが違う');
+      const tb = ek.subarray(0, 384 * PQ_K);
+      if (!pqEq(pqEncode(pqDecode(tb, 12, PQ_K), 12), tb)) throw new Error('公開鍵に q 以上の係数がある');
+      const g = pqSha3_512(pqCat(m, pqSha3_256(ek)));
+      return { K: g.slice(0, 32), c: pqPkeEncrypt(ek, m, g.slice(32, 64)) };
+    }
+    function pqDecaps(dk, c) {
+      if (c.length !== 32 * (PQ_DU * PQ_K + PQ_DV)) throw new Error('暗号文の長さが違う');
+      const a = 384 * PQ_K;
+      const dkP = dk.subarray(0, a), ekP = dk.subarray(a, 2 * a + 32);
+      const h = dk.subarray(2 * a + 32, 2 * a + 64), z = dk.subarray(2 * a + 64, 2 * a + 96);
+      const { m, w } = pqPkeDecrypt(dkP, c);
+      const g = pqSha3_512(pqCat(m, h));
+      const again = pqPkeEncrypt(ekP, m, g.slice(32, 64));
+      const ok = pqEq(c, again);
+      // 作り直した暗号文が違えば、失敗を知らせずに z と暗号文から作った別の鍵を返す
+      return { K: ok ? g.slice(0, 32) : pqShake256(pqCat(z, c), 32), rejected: !ok, m, w };
+    }
+
+    // ---- X25519（RFC 7748）。BigInt でモンゴメリーの梯子を回す
+    const PQ_P = (1n << 255n) - 19n;
+    const pqMod = (a) => { const r = a % PQ_P; return r < 0n ? r + PQ_P : r; };
+    function pqPow(b, e) {
+      let r = 1n;
+      b = pqMod(b);
+      while (e > 0n) {
+        if (e & 1n) r = (r * b) % PQ_P;
+        b = (b * b) % PQ_P;
+        e >>= 1n;
+      }
+      return r;
+    }
+    function pqLeToBig(u8) {
+      let x = 0n;
+      for (let i = u8.length - 1; i >= 0; i--) x = (x << 8n) | BigInt(u8[i]);
+      return x;
+    }
+    function pqBigToLe(x) {
+      const o = new Uint8Array(32);
+      for (let i = 0; i < 32; i++) { o[i] = Number(x & 255n); x >>= 8n; }
+      return o;
+    }
+    function pqX25519(k, u) {
+      const kc = Uint8Array.from(k);
+      kc[0] &= 248; kc[31] &= 127; kc[31] |= 64;
+      const s = pqLeToBig(kc), x1 = pqMod(pqLeToBig(u) & ((1n << 255n) - 1n));
+      let x2 = 1n, z2 = 0n, x3 = x1, z3 = 1n, sw = 0n;
+      for (let t = 254n; t >= 0n; t--) {
+        const kt = (s >> t) & 1n;
+        if (sw ^ kt) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+        sw = kt;
+        const A = x2 + z2, AA = pqMod(A * A), B = x2 - z2, BB = pqMod(B * B), E = AA - BB;
+        const C = x3 + z3, D = x3 - z3, DA = pqMod(D * A), CB = pqMod(C * B);
+        x3 = pqMod((DA + CB) * (DA + CB));
+        z3 = pqMod(x1 * pqMod((DA - CB) * (DA - CB)));
+        x2 = pqMod(AA * BB);
+        z2 = pqMod(E * (AA + 121665n * E));
+      }
+      if (sw) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+      return pqBigToLe(pqMod(x2 * pqPow(z2, PQ_P - 2n)));
+    }
+    const PQ_BASE = Uint8Array.of(9, ...new Array(31).fill(0));
+
+    // ---- X25519MLKEM768: 送る物は ML-KEM が先、X25519 が後。共有の秘密も同じ順でつなぐ
+    function pqHybridClient(rand) {
+      const kp = pqKeyGen(rand(32), rand(32));
+      const xs = rand(32), xp = pqX25519(xs, PQ_BASE);
+      return { share: pqCat(kp.ek, xp), dk: kp.dk, xs };
+    }
+    function pqHybridServer(share, rand) {
+      if (share.length !== 1216) throw new Error('クライアントの鍵の長さが違う');
+      const m = rand(32);
+      const { K, c } = pqEncaps(share.subarray(0, 1184), m);
+      const xs = rand(32), xp = pqX25519(xs, PQ_BASE), ecdh = pqX25519(xs, share.subarray(1184));
+      return { share: pqCat(c, xp), secret: pqCat(K, ecdh), kem: K, ecdh, xs, m };
+    }
+    function pqHybridFinish(client, share) {
+      if (share.length !== 1120) throw new Error('サーバーの鍵の長さが違う');
+      const dec = pqDecaps(client.dk, share.subarray(0, 1088));
+      const ecdh = pqX25519(client.xs, share.subarray(1088));
+      return { secret: pqCat(dec.K, ecdh), kem: dec.K, ecdh, rejected: dec.rejected, m: dec.m, w: dec.w };
+    }
+
+    // 円の図のための数: 各係数が読んだビットの中心（0 か 1665）からどれだけずれたか
+    function pqRingStats(w, m) {
+      let maxDev = 0, wrong = 0;
+      for (let i = 0; i < 256; i++) {
+        const bit = (m[i >> 3] >> (i & 7)) & 1, center = bit ? 1665 : 0;
+        let d = Math.abs(w[i] - center) % PQ_Q;
+        if (d > PQ_Q - d) d = PQ_Q - d;
+        if (d > maxDev) maxDev = d;
+        if (d > 832) wrong++;
+      }
+      return { maxDev, wrong };
+    }
+    function pqBitDiff(a, b) {
+      let n = 0;
+      for (let i = 0; i < a.length; i++) { let x = a[i] ^ b[i]; while (x) { n += x & 1; x >>= 1; } }
+      return n;
+    }
+  },
+  js() {
+    const byId = (id) => document.getElementById(id);
+    if (window.THUMB) document.body.classList.add('thumb');
+    const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+    const msText = (x) => (x < 10 ? x.toFixed(2) : x.toFixed(1)) + ' ms';
+    const brokenEl = byId('broken'), ringEl = byId('ring');
+    let last = null;
+
+    // 1 回の鍵交換。tamper なら、サーバーが返した暗号文の 1 ビットを途中で変える
+    function runOnce(tamper) {
+      const t0 = performance.now();
+      const client = pqHybridClient(rand);
+      const t1 = performance.now();
+      const server = pqHybridServer(client.share, rand);
+      const t2 = performance.now();
+      let reply = server.share, flipped = -1;
+      if (tamper) {
+        reply = Uint8Array.from(reply);
+        flipped = Math.floor(Math.random() * 1088 * 8);
+        reply[flipped >> 3] ^= 1 << (flipped & 7);
+      }
+      const fin = pqHybridFinish(client, reply);
+      const t3 = performance.now();
+      // 盗聴者: X25519 が破られたと仮定して、見本の中だけでサーバーの X25519 の秘密鍵を渡して計算する
+      const eveEcdh = pqX25519(server.xs, client.share.subarray(1184));
+      last = { client, server, fin, flipped, eveEcdh, t: [t1 - t0, t2 - t1, t3 - t2] };
+      render();
+    }
+
+    // 64 B を ML-KEM の半分と X25519 の半分に分けて書く。分からない半分は点で埋める
+    function showSecret(el, kem, ecdh, knowKem, knowEcdh) {
+      const n = window.THUMB ? 7 : 32, tail = n < 32 ? '…' : '';
+      const part = (u8, cls, known) => {
+        const s = document.createElement('span');
+        s.className = known ? cls : 'u';
+        s.textContent = (known ? pqHex(u8, n) : '··'.repeat(n)) + tail;
+        return s;
+      };
+      el.replaceChildren(part(kem, 'k', knowKem), ' ', part(ecdh, 'x', knowEcdh));
+    }
+
+    function render() {
+      if (!last) return;
+      const { server, fin, flipped, eveEcdh, t } = last;
+      t.forEach((v, i) => { byId('t' + (i + 1)).textContent = msText(v); });
+      showSecret(byId('ss'), server.kem, server.ecdh, true, true);
+      showSecret(byId('sc'), fin.kem, fin.ecdh, true, true);
+      const broken = brokenEl.checked;
+      showSecret(byId('se'), server.kem, eveEcdh, false, broken);
+
+      const same = pqEq(fin.secret, server.secret);
+      const vd = byId('verdict');
+      vd.className = 'verdict ' + (same ? 'ok' : 'ng');
+      if (window.THUMB) vd.textContent = same ? '✓ 64 B が一致した' : '✗ 一致しない（暗号文を 1 ビット変えた）';
+      else vd.textContent = same
+        ? '✓ サーバーとクライアントの 64 B が一致した。この 64 B が TLS 1.3 の鍵の計算に入る。'
+        : '✗ 一致しない。ML-KEM の 32 B が違う（届いた暗号文の ' + (flipped + 1) + ' ビット目を変えたため）。本物の TLS では、この後の確認（Finished）で接続が切れる。';
+
+      const eveOk = pqEq(eveEcdh, server.ecdh);
+      byId('eve').textContent = broken
+        ? 'X25519 が破られたと仮定し、盗聴者は送られた 2 つの X25519 の公開鍵から 32 B を計算した（サーバーの値と' + (eveOk ? '一致' : '不一致') + '）。'
+          + 'ML-KEM の 32 B は分からないので、鍵の候補は 2²⁵⁶ 通り残る。X25519 だけの接続なら、ここで鍵がすべて分かる。'
+        : '盗聴者に見えるのは、送られた 1216 B と 1120 B だけ。X25519 と ML-KEM の両方を破らないと、64 B は分からない。';
+
+      const st = pqRingStats(fin.w, server.m);
+      const diff = pqBitDiff(fin.m, server.m);
+      const rt = fin.rejected
+        ? '取り出した 32 B はサーバーの乱数 m と' + (diff === 0 ? '同じだった' : ' ' + diff + ' ビット違った') + '。'
+          + 'そこから暗号文を作り直すと届いた物と違うので、ML-KEM は失敗を知らせず、秘密の z と暗号文から作った別の鍵を返した（暗黙の拒否）。'
+        : '係数が 0 の近くなら 0、q/2 = 1665 の近くなら 1 と読み、サーバーの乱数 m の 256 ビットを取り出した（すべて一致）。'
+          + 'ノイズによるずれは最大 ' + st.maxDev + ' で、境目の q/4 ≈ 832 まで届かない。';
+      byId('rtext').textContent = rt;
+      ringEl.setAttribute('aria-label', '暗号文を開いた 256 個の係数を円の上に置いた図。' + rt);
+      drawRing();
+    }
+
+    function colorOf(id) { return getComputedStyle(byId(id)).color; }
+    function drawRing() {
+      const ctx = ringEl.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const css = Math.max(1, ringEl.getBoundingClientRect().width);
+      const W = Math.max(1, Math.round(css * dpr));
+      if (ringEl.width !== W || ringEl.height !== W) { ringEl.width = W; ringEl.height = W; }
+      ctx.clearRect(0, 0, W, W);
+      if (!last) return;
+      const c0 = colorOf('p0'), c1 = colorOf('p1'), cl = colorOf('pl'), cf = colorOf('pf'), cn = colorOf('pn');
+      const cx = W / 2, cy = W / 2, R = W * 0.3;
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.strokeStyle = cl;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+      // 境目（q/4 と 3q/4）は横の線になる
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.strokeStyle = cf;
+      ctx.beginPath(); ctx.moveTo(cx - R * 1.4, cy); ctx.lineTo(cx + R * 1.4, cy); ctx.stroke();
+      ctx.setLineDash([]);
+      const fs = Math.max(9, Math.min(12, css / 22)) * dpr;
+      ctx.font = fs + 'px system-ui, sans-serif';
+      ctx.fillStyle = cf;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('0 と読む（0 の近く）', cx, cy - W * 0.41);
+      ctx.textBaseline = 'top';
+      ctx.fillText('1 と読む（q/2 の近く）', cx, cy + W * 0.41);
+      ctx.textAlign = 'end';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('境目 q/4', W - 2 * dpr, cy - 2 * dpr);
+      const { w, m } = last.fin, sm = last.server.m;
+      const rDot = Math.max(1.6, css / 120) * dpr;
+      for (let i = 0; i < 256; i++) {
+        const th = (2 * Math.PI * w[i]) / 3329 - Math.PI / 2;
+        const rr = R * (0.75 + 0.5 * (((i * 97) % 256) / 255));
+        const bit = (m[i >> 3] >> (i & 7)) & 1, truth = (sm[i >> 3] >> (i & 7)) & 1;
+        const x = cx + rr * Math.cos(th), y = cy + rr * Math.sin(th);
+        ctx.fillStyle = bit ? c1 : c0;
+        ctx.beginPath(); ctx.arc(x, y, rDot, 0, Math.PI * 2); ctx.fill();
+        if (bit !== truth) {
+          ctx.strokeStyle = cn;
+          ctx.beginPath(); ctx.arc(x, y, rDot * 2.2, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+
+    // 送る量の棒（いちばん大きい 1568 B を基準にする）
+    const BARS = [
+      ['X25519 だけ（今までの TLS）', [0, 32], [0, 32]],
+      ['X25519MLKEM768（この見本）', [1184, 32], [1088, 32]],
+      ['ML-KEM-1024 だけ（CNSA 2.0 の大きさ）', [1568, 0], [1568, 0]],
+    ];
+    function buildBars() {
+      const tb = byId('bars');
+      for (const [name, send, back] of BARS) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = name;
+        tr.append(th);
+        for (const [k, x] of [send, back]) {
+          const td = document.createElement('td'), bar = document.createElement('div'), seg = document.createElement('span');
+          bar.className = 'bar';
+          seg.className = 'seg';
+          for (const [n, cls] of [[k, 'k'], [x, 'x']]) {
+            if (!n) continue;
+            const i = document.createElement('i');
+            i.className = cls;
+            i.style.inlineSize = (n / 1568) * 100 + '%';
+            seg.append(i);
+          }
+          const b = document.createElement('b');
+          b.textContent = k + x + ' B';
+          bar.append(seg, b);
+          td.append(bar);
+          tr.append(td);
+        }
+        tb.append(tr);
+      }
+    }
+
+    // 速さ: 先に 3 回動かして JavaScript の準備を済ませてから 30 回測る。50 ms ごとに画面へ返す
+    const yieldNow = () => (globalThis.scheduler && typeof globalThis.scheduler.yield === 'function')
+      ? globalThis.scheduler.yield()
+      : new Promise((r) => setTimeout(r, 0));
+    async function runBench() {
+      const btn = byId('bn'), bar = byId('bp'), N = 30, acc = [0, 0, 0, 0];
+      btn.disabled = true;
+      bar.hidden = false;
+      bar.value = 0;
+      for (let i = 0; i < 3; i++) {
+        const kp = pqKeyGen(rand(32), rand(32));
+        pqDecaps(kp.dk, pqEncaps(kp.ek, rand(32)).c);
+        pqX25519(rand(32), PQ_BASE);
+      }
+      await yieldNow();
+      let deadline = performance.now() + 50;
+      for (let i = 0; i < N; i++) {
+        let a = performance.now();
+        const kp = pqKeyGen(rand(32), rand(32));
+        let b = performance.now(); acc[0] += b - a;
+        const en = pqEncaps(kp.ek, rand(32));
+        a = performance.now(); acc[1] += a - b;
+        pqDecaps(kp.dk, en.c);
+        b = performance.now(); acc[2] += b - a;
+        pqX25519(rand(32), PQ_BASE);
+        a = performance.now(); acc[3] += a - b;
+        bar.value = i + 1;
+        if (performance.now() >= deadline) {
+          await yieldNow();
+          deadline = performance.now() + 50;
+        }
+      }
+      acc.forEach((v, j) => { byId('b' + j).textContent = msText(v / N); });
+      btn.disabled = false;
+      bar.hidden = true;
+    }
+
+    byId('go').addEventListener('click', () => runOnce(false));
+    byId('bad').addEventListener('click', () => runOnce(true));
+    brokenEl.addEventListener('change', render);
+    byId('bn').addEventListener('click', runBench);
+    new ResizeObserver(() => drawRing()).observe(ringEl);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawRing);
+
+    buildBars();
+    runOnce(false);
+
+    // 一覧の小窓では、普通の鍵交換 → X25519 が破られた場合 → 1 ビット変えた場合を順に見せる
+    if (window.THUMB) {
+      let step = 0;
+      setInterval(() => {
+        step = (step + 1) % 3;
+        if (step === 0) { brokenEl.checked = false; runOnce(false); }
+        else if (step === 1) { brokenEl.checked = true; render(); }
+        else { brokenEl.checked = false; runOnce(true); }
+      }, 1800);
+    }
+  },
+});
