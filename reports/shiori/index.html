@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>HTML レポートを 1 か所に — ビューア「栞 / Shiori」 ― AI コーディングノート</title>
+<meta name="description" content="C++20 + GTK4 + WebKitGTK で、HTML レポートをまとめて開くビューア「栞 / Shiori」を作った。catalog.ini の管理ルール、タブ、検索、明暗テーマ、起動・メモリの実測をまとめる。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+body { font-size: 0.9375rem; }
+.report { max-inline-size: 60rem; margin-inline: auto; padding: 2rem 1rem 5rem; }
+.report :is(p, ul, ol, .note, details) { max-inline-size: 44rem; }
+.report p, .report li { text-wrap: pretty; }
+.report a { overflow-wrap: anywhere; }
+.kicker { margin: 0; color: var(--ink-2); font-weight: 600; font-size: 0.875rem; }
+.report h1 { margin: 0.2em 0 0.4em; font: 800 clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.lede { font-size: 1.0625rem; }
+.report h2 { margin: 3.5rem 0 1rem; padding-top: 0.6em; border-top: 2px solid var(--ink); font: 700 clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem)/1.4 var(--serif); text-wrap: balance; }
+.report h3 { margin: 2.2rem 0 0.6rem; font-size: 1.0625rem; }
+.report figure { margin: 1.5rem 0; }
+.report figure img { display: block; inline-size: 100%; block-size: auto; border-radius: var(--r); border: 1px solid var(--rule); background: var(--paper-2); }
+.report figcaption { margin-top: 0.4rem; color: var(--ink-2); font-size: 0.875rem; }
+.small { color: var(--ink-2); font-size: 0.875rem; }
+.note { margin: 1.5rem 0; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }
+.answer { font-size: 1.0625rem; font-weight: 700; }
+.nowrap { white-space: nowrap; }
+.report code { font-family: var(--mono); font-size: 0.875em; overflow-wrap: anywhere; }
+.report pre { overflow-x: auto; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); font-size: 0.8125rem; line-height: 1.6; }
+.report pre code { overflow-wrap: normal; white-space: pre; }
+.report table { border-collapse: collapse; font-size: 0.9375rem; }
+.report caption { text-align: start; font-weight: 700; padding-bottom: 0.4rem; }
+.report th, .report td { padding: 0.45em 0.8em; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.report thead th { border-bottom: 2px solid var(--ink-3); }
+.report tbody th { font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end !important; }
+.table-wrap { overflow: auto; max-inline-size: 100%; margin: 1rem 0 1.5rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1rem; }
+.shots figure { margin: 0; }
+.shots figcaption { min-block-size: 3.2em; }
+.diagram { display: block; inline-size: 100%; block-size: auto; margin: 1rem 0 0.4rem; }
+.diagram text { font-family: var(--sans); }
+.foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.875rem; }
+@media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+  <h1>HTML レポートを 1 か所に — ビューア「栞 / Shiori」</h1>
+  <p class="lede">C++20 + GTK4 + WebKitGTK で、レポートをまとめて読むビューアを作りました。左に目録、右にタブ。検索して開き、読み終わったら閉じる。レポートは <code>catalog.ini</code> で管理し、すべてのプロジェクトのレポートを 1 つの棚に集めます。</p>
+
+  <p class="note"><strong>この記事から変えたこと。</strong> 以後、omp の全プロジェクトで、依頼の有無にかかわらず作業後に HTML レポートを書きます。置き場は <code>~/ai-coding-notes/reports/&lt;slug&gt;/</code>、目録は <code>reports/catalog.ini</code> と <code>reports/index.html</code>。このルールを <code>~/.omp/agent/AGENTS.md</code> と <code>RULES.md</code> に追加しました。</p>
+
+  <figure>
+    <img src="img/welcome.webp" width="1500" height="1000" fetchpriority="high" alt="栞の起動画面。左にレポート一覧、右に大きな栞の印と REPORTS, BOUND. の文字">
+    <figcaption>起動画面。左の一覧は <code>catalog.ini</code> から作る。レポートを開くと右がタブ表示に変わる。</figcaption>
+  </figure>
+
+  <h2>できたもの</h2>
+  <p>「栞」は、レポートを探す・開く・閉じるだけに絞ったビューアです。ブラウザのタブをそのまま持ってきたような操作感で、左の一覧からレポートを選ぶとタブが増えます。同じレポートをもう一度選ぶと既存のタブに戻ります。最後のタブを閉じると起動画面に戻ります。</p>
+
+  <div class="shots">
+    <figure>
+      <img src="img/light.webp" width="1500" height="1000" loading="lazy" alt="C++ メモ帳のレポートを開いた栞。左にレポート一覧、右にレポート本文">
+      <figcaption>レポート表示。C++ のメモ帳レポートをローカルの <code>file://</code> で開いている。画像も CSS もそのまま。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/dark.webp" width="1500" height="1000" loading="lazy" alt="暗い配色の栞。左の一覧、タブ、レポート本文が暗くなる">
+      <figcaption>暗い配色。ビューアの CSS だけでなく、WebKit のページにも <code>color-scheme</code> を伝えるので、レポート側の <code>light-dark()</code> も追従する。</figcaption>
+    </figure>
+  </div>
+
+  <figure>
+    <img src="img/tabs.webp" width="1500" height="1000" loading="lazy" alt="2 つのタブが開いた栞。検索欄に Rust、一覧が絞られている">
+    <figcaption>複数タブと検索。検索は題・説明・種類・タグ・日付を対象にし、Enter で先頭の結果を開く。タブは × で閉じる。</figcaption>
+  </figure>
+
+  <figure>
+    <img src="img/self.webp" width="1500" height="1000" loading="lazy" alt="栞が自分自身のレポートを開いている。左の一覧に 16 レポート、右にこの記事">
+    <figcaption>栞でこのレポートを開いたところ。目録に自分自身も入っているので、棚からこの記事をそのまま読める。</figcaption>
+  </figure>
+
+  <figure>
+    <img src="img/dialog.webp" width="1500" height="1000" loading="lazy" alt="HTML を開くファイル選択ダイアログ。reports フォルダが開いている">
+    <figcaption><code>Ctrl+O</code> のファイル選択。目録にない HTML も 1 枚だけ開ける。ダイアログの初期位置はレポートの棚。</figcaption>
+  </figure>
+
+  <h2>レポート管理のルール</h2>
+  <p>レポートがプロジェクトごとに散らばると、探すのも開くのも大変です。そこで「棚」を 1 つに決めました。プロジェクトの作業が終わったら、次の 4 つを機械的に行います。</p>
+  <ol>
+    <li><code>~/ai-coding-notes/reports/&lt;slug&gt;/index.html</code> を作る。画像は同じディレクトリの <code>img/</code> に置く。</li>
+    <li><code>reports/catalog.ini</code> に <code>[report.&lt;slug&gt;]</code> を足す。題・日付・種類・説明・URL は必須。</li>
+    <li><code>reports/index.html</code> の一覧の先頭に <code>&lt;li&gt;</code> を足す。</li>
+    <li><code>python3 tools/report-check.py</code> を通し、<code>xdg-open</code> と Shiori で表示を確認してからコミットする。</li>
+  </ol>
+
+  <p>目録は INI にしました。JSON ライブラリを増やさず、GLib の <code>GKeyFile</code> でそのまま読めるからです。1 レポート 1 セクションで、URL は <code>catalog.ini</code> からの相対パス。ファイルが無い・日付が変・一覧に無い、を <code>report-check.py</code> が検査します。</p>
+
+  <pre><code>[report.cpp-notepad]
+title=C++ でメモ帳を作る — 12 のメモリ安全ルールと Rust との比較
+date=2026-12-03
+kind=実験レポート
+summary=C++20 + GTK4 でメモ帳「墨」を作り、ASan/UBSan と fuzz で確かめ、Rust 版と比較した。
+url=cpp-notepad/
+cover=cpp-notepad/img/light.webp
+repo=https://github.com/dikmri/sumi
+project=/home/dikmri/soft/cpp-div
+tags=C++;GTK4;Rust;memory safety</code></pre>
+
+  <svg class="diagram" viewBox="0 0 760 300" role="img" aria-labelledby="d-title d-desc">
+    <title id="d-title">レポートの棚と栞の関係</title>
+    <desc id="d-desc">各プロジェクトのレポートが ai-coding-notes の reports に集まり、catalog.ini を栞が読み、WebKit がローカルの HTML を表示する。</desc>
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink-3)"/></marker></defs>
+    <rect x="20" y="30" width="190" height="70" rx="10" fill="var(--card)" stroke="var(--rule)"/>
+    <text x="38" y="58" fill="var(--ink)" font-size="14" font-weight="700">プロジェクト A</text>
+    <text x="38" y="80" fill="var(--ink-2)" font-size="12">成果物 + 検証</text>
+    <rect x="20" y="120" width="190" height="70" rx="10" fill="var(--card)" stroke="var(--rule)"/>
+    <text x="38" y="148" fill="var(--ink)" font-size="14" font-weight="700">プロジェクト B</text>
+    <text x="38" y="170" fill="var(--ink-2)" font-size="12">成果物 + 検証</text>
+    <rect x="285" y="55" width="220" height="110" rx="10" fill="var(--card)" stroke="var(--c-cpp, #c23b22)" stroke-width="2"/>
+    <text x="303" y="84" fill="var(--ink)" font-size="14" font-weight="700">reports/</text>
+    <text x="303" y="106" fill="var(--ink-2)" font-size="12">catalog.ini</text>
+    <text x="303" y="124" fill="var(--ink-2)" font-size="12">&lt;slug&gt;/index.html</text>
+    <text x="303" y="142" fill="var(--ink-2)" font-size="12">img/ · css/ · js/</text>
+    <rect x="575" y="30" width="165" height="70" rx="10" fill="var(--card)" stroke="var(--c-cpp, #c23b22)" stroke-width="2"/>
+    <text x="593" y="58" fill="var(--ink)" font-size="14" font-weight="700">栞 / Shiori</text>
+    <text x="593" y="80" fill="var(--ink-2)" font-size="12">一覧・検索・タブ</text>
+    <rect x="575" y="120" width="165" height="70" rx="10" fill="var(--card)" stroke="var(--rule)"/>
+    <text x="593" y="148" fill="var(--ink)" font-size="14" font-weight="700">WebKitGTK</text>
+    <text x="593" y="170" fill="var(--ink-2)" font-size="12">HTML / CSS / JS</text>
+    <rect x="285" y="205" width="220" height="62" rx="10" fill="var(--paper-2)" stroke="var(--rule)"/>
+    <text x="303" y="232" fill="var(--ink)" font-size="14" font-weight="700">report-check.py</text>
+    <text x="303" y="252" fill="var(--ink-2)" font-size="12">URL・日付・一覧の整合</text>
+    <line x1="210" y1="65" x2="280" y2="90" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="210" y1="155" x2="280" y2="130" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="505" y1="90" x2="570" y2="70" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="575" y1="155" x2="510" y2="155" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="395" y1="165" x2="395" y2="200" stroke="var(--ink-3)" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <text x="220" y="52" fill="var(--ink-2)" font-size="11">レポート</text>
+    <text x="510" y="58" fill="var(--ink-2)" font-size="11">読む</text>
+    <text x="520" y="148" fill="var(--ink-2)" font-size="11">表示</text>
+  </svg>
+  <p class="small">棚は「レポートの正本」、栞は「読む窓」。目録と一覧の 2 つを更新するので、人間にもビューアにも同じ一覧が見える。</p>
+
+  <h2>実装</h2>
+  <p>ビューア本体は C++20 の 1,398 行。GTK4 で枠を作り、WebKitGTK 6.0 で HTML を描きます。目録は <code>GKeyFile</code> で読み、<code>url</code> を <code>file://</code> に解決します。相対 URL は <code>catalog.ini</code> のディレクトリ基準なので、<code>../dedama/</code> のようなレポートも棚から開けます。</p>
+
+  <p>タブは <code>GtkNotebook</code> の 1 ページ = 1 つの <code>WebKitWebView</code>。同じ URL を開こうとしたら既存ページに切り替えます。タブを閉じたらページを破棄し、0 枚になったら起動画面へ戻します。WebKit の設定は、ローカルファイルの相互参照を許可し、ページキャッシュを切り、GPU は使わず、WebGL とメディアはレポート向けに有効にしています。</p>
+
+  <pre><code>// 同じレポートは既存タブへ。無ければ 1 ページ追加する。
+for (const Tab&amp; tab : tabs_) {
+  if (tab.uri == uri) {
+    gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook_), page);
+    return tab.view;
+  }
+}
+return add_tab(uri, title, true);</code></pre>
+
+  <p>明暗テーマは、GTK 側の <code>.dark</code> と <code>gtk-application-prefer-dark-theme</code> に加えて、WebKit の各ページへ <code>document.documentElement.style.colorScheme</code> を渡します。レポート側が <code>light-dark()</code> で色を決めていれば、ビューアの切り替えに追従します。</p>
+
+  <h2>検証</h2>
+  <div class="table-wrap">
+    <table>
+      <caption>実行した確認</caption>
+      <thead><tr><th>項目</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><th>ビルド</th><td class="ok">警告 0（<code>-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion</code>）</td></tr>
+        <tr><th>目録の整合</th><td class="ok"><code>report-check.py</code>: 16 reports, ok</td></tr>
+        <tr><th>タブを開く</th><td class="ok">cpp-notepad / kargui を同時に開き、切り替えを確認</td></tr>
+        <tr><th>タブを閉じる</th><td class="ok">Ctrl+W で最後のタブを閉じ、起動画面へ戻る</td></tr>
+        <tr><th>検索</th><td class="ok">Ctrl+L → 語を入力 → Enter で先頭結果を開く</td></tr>
+        <tr><th>ファイルを開く</th><td class="ok">Ctrl+O でダイアログを開き、reports フォルダを初期表示</td></tr>
+        <tr><th>目録が無いとき</th><td class="ok">起動して「catalog.ini を読めません」を表示、クラッシュしない</td></tr>
+        <tr><th>パス指定</th><td class="ok"><code>SHIORI_OPEN=/path/index.html</code> で目録外の HTML を開く</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>速さと重さ</h3>
+  <p>同じ PC（Linux 6.12 / GTK 4.18.6 / WebKitGTK 2.54.3 / 表示倍率 1.25）で測りました。起動はハイパーファイン 15 回、レポート表示は 10 回の平均です。RSS はプロセス木の合計、PSS は共有ページを二重に数えない値です。</p>
+
+  <div class="table-wrap">
+    <table>
+      <caption>栞の実測</caption>
+      <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
+      <tbody>
+        <tr><th>起動（welcome）</th><td class="num">481.0 ms</td><td>WebKit の初期化を含む</td></tr>
+        <tr><th>レポート表示（cpp-notepad）</th><td class="num">1.684 s</td><td>Web プロセス起動 + 5 枚の画像</td></tr>
+        <tr><th>RSS / PSS（welcome）</th><td class="num">158.0 / 82.3 MiB</td><td>Web プロセスはまだ 1 つ</td></tr>
+        <tr><th>RSS / PSS（レポート）</th><td class="num">453.0 / 247.1 MiB</td><td>8 プロセス（WebKit 本体 + sandbox）</td></tr>
+        <tr><th>実行ファイル（strip 後）</th><td class="num">136 KiB</td><td>GTK4 / WebKitGTK は動的リンク</td></tr>
+        <tr><th>クリーンビルド</th><td class="num">6.6 s</td><td>configure 0.7 s + build 5.9 s</td></tr>
+        <tr><th>コード</th><td class="num">1,398 行</td><td>C++ のアプリ本体</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>軽さについて正直に書くと、<strong>栞の枠は 136 KiB ですが、HTML を描く WebKit が重い</strong>です。レポート表示時の PSS は 247 MiB。同じ GTK4 で作った C++ のメモ帳（Sumi）は 79 MiB でした。HTML の完全な表示（CSS・SVG・WebP・JS）を保証するには、ブラウザエンジンが必要で、そのぶんのコストです。JS・WebGL・メディアを切っても PSS は約 239 MiB で、エンジンの土台が大半でした。</p>
+
+  <div class="note">
+    <p><strong>それでもビューアにした理由。</strong> レポートは画像・SVG・表・たまに JS を使うので、独自レンダラーで全部を再現するより、WebKit に任せる方が壊れにくい。重さは「HTML を完全に描くための固定費」と割り切り、起動画面とタブを軽く作りました。もっと軽くしたいなら、レポートを Markdown + 画像に限定して独自描画する、という別の設計になります。</p>
+  </div>
+
+  <h2>使い方</h2>
+  <pre><code>cd /home/dikmri/soft/shiori
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/shiori</code></pre>
+  <p>目録を変えたら「目録を更新」を押します。別の棚を使うときは <code>SHIORI_CATALOG=/path/to/catalog.ini</code>。レポートを開いたまま <code>Ctrl+O</code> で目録外の HTML も読めます。</p>
+
+  <p>ソースは <a href="src/app.cpp">app.cpp</a>、<a href="src/app.hpp">app.hpp</a>、<a href="src/main.cpp">main.cpp</a>、目録は <a href="src/catalog.ini">catalog.ini</a> に置いています。アプリ本体は <a href="https://github.com/dikmri/shiori">github.com/dikmri/shiori</a>。</p>
+
+  <p class="foot"><a href="../">実験レポート一覧へ戻る</a> ・ <a href="../../">図鑑の表紙へ</a></p>
+</article>
+</main>
+</body>
+</html>
