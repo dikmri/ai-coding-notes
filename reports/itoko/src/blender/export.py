@@ -230,7 +230,7 @@ def cam_row(st):
 
 
 def recam(tag_in, tag_out):
-    """焼いたコマ（frames-<tag_in>）の人の動きはそのままに、カメラだけを今の演出で計算し直して frames-<tag_out> と track を書く。
+    """焼いたコマ（frames-<tag_in>）の人の動きはそのままに、カメラと表情を今の演出で計算し直して frames-<tag_out> と track を書く。
     カットの区切りは焼いたときのものを使う（声の長さが変わっていても、動きとずれない）"""
     t0 = time.time()
     rows = [json.loads(l) for l in open(os.path.join(WORK, f"frames-{tag_in}.jsonl"), encoding="utf-8")]
@@ -249,6 +249,9 @@ def recam(tag_in, tag_out):
             st = scene7.state(f / scene7.FPS)
             assert st.cut == r["cut"], (f, st.cut, r["cut"])
             r["cam"] = cam_row(st)
+            for k, c in r["chars"].items():      # 表情も今の演出で（骨を動かさないので apply は要らない）
+                if c is not None:
+                    c["face"] = st.chars[k]["face"]
         with open(os.path.join(WORK, f"frames-{tag_out}.jsonl"), "w", encoding="utf-8", newline="\n") as f:
             for r in rows:
                 f.write(json.dumps(r, separators=(",", ":")) + "\n")

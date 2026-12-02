@@ -135,6 +135,7 @@ const GLOSS = { m_wood_floor: 0.25, m_lacquer: 0.8, m_desk: 0.35, m_wood_dark: 0
 const FADE_IN = { '7-01': 1.2, '7-14': 0.7 }, FADE_OUT = { '7-13': 0.7, '7-14': 2.2 };
 // カメラの近い面・遠い面（m）と、埃の点の数
 const NEAR = 0.04, FAR = 400, DUST = 900;
+const MOUTH_OPEN = 0.6;   // 話す口の開き（あいうえお の形の重み）。1 だと叫ぶほど開く。涙ぐんで静かに話す場面なので小さく
 
 // ---------------------------------------------------------------- シェーダー
 const LIGHT = `
@@ -238,8 +239,8 @@ void main() {
 const FS_SKIN = `#version 300 es
 precision highp float;
 ${LIGHT}
-uniform sampler2D TM, TA, TS; uniform int mode, isOutline; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask, rimK;
-uniform vec3 color, shadeColor, outlineColor, Lk, charLight;
+uniform sampler2D TM, TA, TS; uniform int mode, isOutline, part; uniform float cutoff, shadeShift, shadeToony, outlineMix, alphaFromMask, rimK, wet;
+uniform vec3 color, shadeColor, outlineColor, Lk, charLight; uniform vec4 irisUV;
 in vec3 vN, vW; in vec2 vUV; out vec4 O;
 void main() {
   vec4 m = texture(TM, vUV); float a = alphaFromMask > .5 ? texture(TA, vUV).r : 1.;
@@ -255,7 +256,16 @@ void main() {
   float bk = clamp(dot(-V, sunDir) * .6 + .4, 0., 1.), rim = smoothstep(.62, .86, 1. - max(dot(N, V), 0.)) * clamp(dot(N, sunDir) + .5, 0., 1.);
   col += sunCol * rim * (.03 + rimK * bk * bk * (.25 + .75 * sh));
   if (isOutline == 1) col = outlineColor * mix(vec3(1.), col, outlineMix);
-  float alpha = mode == 2 ? a * m.a : 1.;
+  // 涙をためた目: 瞳の光（モデルの EyeHighlight）を明るくしてにじませ、瞳を少し明るく潤ませる（モデルに涙の形が無いため）
+  if (part == 1) col *= 1. + wet * 2.4;
+  if (part == 2 && wet > 0.) {
+    // 瞳の下の側: 明るく透けた三日月と、揺れる光の線（絵の UV の上下で決める。0 が上、1 が下）
+    vec2 q = (vUV - irisUV.xy) / max(irisUV.zw - irisUV.xy, vec2(1e-4));
+    float band = smoothstep(.5, .82, q.y) * (1. - smoothstep(.9, 1., q.y));
+    float line = exp(-pow((q.y - .79 - .015 * sin(q.x * 31.)) / .016, 2.)) * smoothstep(.12, .3, q.x) * (1. - smoothstep(.7, .88, q.x));
+    col = col * (1. + wet * .15) + wet * (band * .3 * (col + .25) + line * .85 * charLight);
+  }
+  float alpha = mode == 2 ? min(1., a * m.a * (part == 1 ? 1. + wet * .6 : 1.)) : 1.;
   O = vec4(haze(col, vW), alpha);
 }`;
 
@@ -546,14 +556,20 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       const pos = dequant(view(m.pos), m.pos.min, m.pos.max, 3);
       const posBuf = attr(pos, 0, 3, gl.FLOAT, false, false, m.morphs.length > 0);
       attr(octDecode(view(m.nrm)), 1, 3, gl.FLOAT, false);
-      attr(dequant(view(m.uv), m.uv.min, m.uv.max, 2), 2, 2, gl.FLOAT, false);
+      const uv = dequant(view(m.uv), m.uv.min, m.uv.max, 2);
+      attr(uv, 2, 2, gl.FLOAT, false);
       attr(view(m.jnt), 3, 4, gl.UNSIGNED_BYTE, false, true);
       attr(view(m.wgt), 4, 4, gl.UNSIGNED_BYTE, true);
       if (m.morphs.length) faces.push({ mi, base: pos, cur: new Float32Array(pos), buf: posBuf, morphs: m.morphs.map((x) => ({ idx: view(x.idx), d: view(x.d), scale: x.scale, w: 0 })) });
       const hakama = /_hakama_stand/.test(m.name) ? 'stand' : /_hakama_seiza/.test(m.name) ? 'seiza' : null;
       for (const p of m.prims) {
         const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); const idx = view(p.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-        draws.push({ vao, ib, count: p.idx.n, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, mat: D.materials[p.mat], hakama });
+        const mat = D.materials[p.mat];
+        if (/EyeIris/.test(mat.name)) {   // 瞳の絵の UV の範囲（涙をためた目で、瞳の下の側を潤ませるのに使う）
+          const b = mat.irisUV ||= [Infinity, Infinity, -Infinity, -Infinity];
+          for (const i of idx) { b[0] = Math.min(b[0], uv[i * 2]); b[1] = Math.min(b[1], uv[i * 2 + 1]); b[2] = Math.max(b[2], uv[i * 2]); b[3] = Math.max(b[3], uv[i * 2 + 1]); }
+        }
+        draws.push({ vao, ib, count: p.idx.n, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, mat, hakama });
       }
     });
     gl.bindVertexArray(null);
@@ -629,21 +645,23 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     };
     st.resetSprings = () => { for (const s of springs.values()) s.cur = s.prev = null; };
     // 表情: 眉・目・口の部品（track）、話している間の口の形（あいうえお）、まばたき
-    st.face = (F, t, dt) => {
+    //   ov（確かめの道具用）: 表情の組の名前 → 重み。渡すと track の表情・口・まばたきの代わりにそれだけを使う
+    st.face = (F, t, dt, ov) => {
       sampleVec(faceT.f, faceT.v, TC.faces.length, F, faceV);
-      const w = Object.fromEntries(TC.faces.map((n, k) => [n, faceV[k]]));
-      const v = voiceAt(T.voices, t), mine = v && v.voice.who === key && mouthOf[v.voice.name];
+      const w = ov ? { ...ov } : Object.fromEntries(TC.faces.map((n, k) => [n, faceV[k]]));
+      st.wet = Math.min(1, Math.max(0, w.tear || 0));   // 涙をためている量（形ではなく、目の光の強さで見せる）
+      const v = !ov && voiceAt(T.voices, t), mine = v && v.voice.who === key && mouthOf[v.voice.name];
       let want = [0, 0, 0, 0, 0];
       if (mine) {
         const f = Math.floor(v.into * A.mouth.tick);
-        if (f >= 0 && f < mine.length) { const b = mine[f], s = b >> 5; if (s >= 1 && s <= 5) want[s - 1] = Math.min(1, (b & 31) / 31 * 1.15); }
+        if (f >= 0 && f < mine.length) { const b = mine[f], s = b >> 5; if (s >= 1 && s <= 5) want[s - 1] = Math.min(1, (b & 31) / 31 * 1.15) * MOUTH_OPEN; }
       }
       st.speaking = !!mine;
       for (let k = 0; k < 5; k++) mouth[k] = dt > 0 && dt < 0.2 ? mouth[k] + (want[k] - mouth[k]) * Math.min(1, dt * 30) : want[k];
       const open = Math.max(...mouth);
       // まばたき: 時刻で決める（同じ時刻なら同じ絵になる）。笑って目を細めている間はしない
       const bt = t + ci * 1.37, k = Math.floor(bt / 4.1), ph = bt - k * 4.1 - hash1(k + ci * 31) * 2.4;
-      const blink = (ph > 0 && ph < 0.16 ? Math.sin(ph / 0.16 * Math.PI) : 0) * (1 - Math.min(1, (w.eye_joy || 0) * 1.6));
+      const blink = ov ? 0 : (ph > 0 && ph < 0.16 ? Math.sin(ph / 0.16 * Math.PI) : 0) * (1 - Math.min(1, (w.eye_joy || 0) * 1.6));
       const acc = new Map(), add = (name, k2) => { if (!(k2 > 1e-3)) return; for (const b of exprOf[name] || []) { const kk = b.mesh + '/' + b.morph; acc.set(kk, Math.min(1, (acc.get(kk) || 0) + b.weight * k2)); } };
       for (const [n, x] of Object.entries(w)) add(n, n.startsWith('mth_') ? x * (1 - open * 0.7) : x);   // 話している間は口の部品を弱め、あいうえお の形を見せる
       ['a', 'i', 'u', 'e', 'o'].forEach((p, k2) => add(p, mouth[k2]));
@@ -761,6 +779,9 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     if (prog === P.depthSkin) return;
     bind(4, c.texColor[m.tex.shade]); bind(5, c.texColor[m.tex.outline]);
     gl.uniform1i(prog.u.isOutline, outlinePass ? 1 : 0); gl.uniform1f(prog.u.outline, outlinePass ? m.outlineWidth : 0);
+    m.part ??= /EyeHighlight/.test(m.name) ? 1 : /EyeIris/.test(m.name) ? 2 : 0;
+    gl.uniform1i(prog.u.part, m.part); gl.uniform1f(prog.u.wet, m.part ? c.wet || 0 : 0);
+    if (m.part === 2) gl.uniform4fv(prog.u.irisUV, m.irisUV);
     gl.uniform1f(prog.u.cutoff, m.cutoff); gl.uniform1f(prog.u.shadeShift, m.shadeShift); gl.uniform1f(prog.u.shadeToony, m.shadeToony); gl.uniform1f(prog.u.outlineMix, m.outlineMix);
     gl.uniform3fv(prog.u.color, m.linColor ||= lin(m.color)); gl.uniform3fv(prog.u.shadeColor, m.linShade ||= lin(m.shadeColor)); gl.uniform3fv(prog.u.outlineColor, m.linOutline ||= lin(m.outlineColor));
   }
@@ -778,9 +799,10 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     }
   }
 
-  let cur = null;
+  let cur = null, testCam = null;
   // still: 止めている間の絵。暗転（フェード）を掛けない（0 秒や最後で止めても真っ黒にしない）
-  function render(t, dt, { width, height, still = false }) {
+  //   test（確かめの道具用）: { face: { 人: { 表情の組: 重み } }, cam: { who, dist, mm, yaw, pitch } } 顔の寄りを、決めた表情で描く
+  function render(t, dt, { width, height, still = false, test = null }) {
     stats.draws = 0;
     cur = state(t);
     const L = LIGHTS[cur.cut.light] || LIGHTS.day, sunDir = norm3(T.sun[cur.cut.light] || T.sun.day);
@@ -793,9 +815,17 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
       if (!show) continue;
       if (jump || appeared) { c.resetSprings(); c.pose(cur.F, 1 / 60, 40); }
       else c.pose(cur.F, Math.min(dt, 1 / 20), dt > 1 / 50 ? 2 : 1);
-      c.face(cur.F, t, jump ? 0 : dt);
+      c.face(cur.F, t, jump ? 0 : dt, test?.face?.[c.key]);
     }
     lastCut = cur.ci; lastT = t;
+    testCam = test?.cam || null;
+    if (test?.cam) {   // 顔の正面（yaw・pitch 度だけ回した向き）から dist m 離れて、両目の間を見る
+      const c = chars.find((x) => x.key === test.cam.who), { dist = 0.45, mm = 50, yaw = 0, pitch = 0, drop = 0 } = test.cam;
+      const f = norm3([c.faceF[0], 0, c.faceF[2]]), Y = yaw * Math.PI / 180, P2 = pitch * Math.PI / 180;
+      const d = [(f[0] * Math.cos(Y) + f[2] * Math.sin(Y)) * Math.cos(P2), Math.sin(P2), (-f[0] * Math.sin(Y) + f[2] * Math.cos(Y)) * Math.cos(P2)];
+      camV.pos = [c.eyeW[0] + d[0] * dist, c.eyeW[1] + d[1] * dist, c.eyeW[2] + d[2] * dist];
+      camV.pos[1] -= drop; camV.fwd = [-d[0], -d[1], -d[2]]; camV.up = [0, 1, 0]; camV.fov = [2 * Math.atan(12 / mm)];
+    }
 
     // カメラ
     const asp = width / height;
@@ -909,6 +939,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     let focus = 0, fstop = 2.8, src = 'auto';
     if (camT.focus) { focus = sampleVec(camT.focus.f, camT.focus.v, 1, F, focusV)[0]; src = 'track'; }
     if (camT.fstop) fstop = sampleVec(camT.fstop.f, camT.fstop.v, 1, F, fstopV)[0];
+    if (testCam) { fstop = testCam.fstop ?? 16; focus = testCam.dist ?? 0.45; src = 'test'; }   // 顔の確かめ: 撮る顔の目に合わせる
     const who = camT.who ? Math.round(sampleVec(camT.who.f, camT.who.v, 1, F, whoV)[0]) : 0;
     const wc = who > 0 && chars.find((c) => c.key === ['yoshiko', 'masako'][who - 1]);
     if (!(focus > 0) && wc && wc.show && wc.eyeW) {

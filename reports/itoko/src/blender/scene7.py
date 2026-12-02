@@ -275,16 +275,23 @@ def mixf(a, b, t):
     return {k: a.get(k, 0) * (1 - t) + b.get(k, 0) * t for k in keys}
 
 
-# 表情の組み合わせ（部品の重み）
+# 表情の組み合わせ（モデルにある部品の重み）。顔のアップで 2 人とも描いて選んだ（2026-12-03）
+#   mth_joy は口を大きく開けるので、涙ぐむ・微笑む顔では口を閉じたまま笑う mth_fun / mth_up を使う
+#   blink（目を閉じる）は 1.0 にする。芳子は 0.85 だと瞳が細く残る
+#   tear（涙をためる）はモデルの部品ではない。描く側（render.mjs）が瞳の光と、瞳の下の側の光る線で見せる
 F_NEUTRAL = {}
-F_SORROW = {"brw_sorrow": 0.85, "eye_sorrow": 0.55, "mth_sorrow": 0.45}
-F_TEARFUL = {"brw_sorrow": 1.0, "eye_sorrow": 0.75, "mth_sorrow": 0.65, "mth_down": 0.2}
-F_SURPRISED = {"brw_surprised": 1.0, "eye_surprised": 0.9, "mth_surprised": 0.45}
-F_GENTLE = {"brw_sorrow": 0.35, "eye_joy": 0.25, "mth_joy": 0.35}
-F_JOY_TEARS = {"brw_sorrow": 0.55, "eye_joy": 0.55, "mth_joy": 0.6}
-F_JOY = {"brw_joy": 0.6, "eye_joy": 0.75, "mth_joy": 0.8}
-F_FUN = {"brw_fun": 0.6, "eye_joy": 0.9, "mth_fun": 0.9}
-F_READ = {"eye_joy": 0.1, "mth_joy": 0.25, "brw_joy": 0.2}
+F_SORROW = {"brw_sorrow": 0.85, "eye_sorrow": 0.55, "mth_sorrow": 0.45, "tear": 0.4}
+F_TEARFUL = {"brw_sorrow": 1.0, "eye_sorrow": 0.45, "mth_down": 0.6, "mth_sorrow": 0.2, "tear": 0.8}   # 涙をこらえる
+F_APOLOGY = {"blink": 1.0, "brw_sorrow": 1.0, "mth_sorrow": 0.5, "mth_down": 0.35}           # 目を閉じて謝る
+F_SURPRISED = {"brw_surprised": 0.6, "eye_surprised": 0.45, "mth_surprised": 0.15}           # 小さく驚く
+F_SHAKE = {"brw_sorrow": 0.5, "eye_joy": 0.15, "mth_up": 0.3, "blink": 0.5, "tear": 0.3}                  # 伏し目で首を振る
+F_GENTLE = {"brw_sorrow": 0.3, "eye_joy": 0.2, "mth_up": 0.6, "mth_fun": 0.2, "tear": 0.3}                # 口を閉じた微笑み
+F_JOY_TEARS = {"brw_sorrow": 0.6, "eye_joy": 0.25, "mth_fun": 0.5, "tear": 1.0}            # 涙をためて微笑む（目を細めすぎると涙の光が隠れる）
+F_TEARS_CLOSED = {"blink": 1.0, "brw_sorrow": 0.5, "mth_fun": 0.55, "mth_up": 0.2}           # 目を閉じて微笑む
+F_JOY = {"brw_joy": 0.5, "eye_joy": 0.6, "mth_fun": 0.7}                                    # 口を閉じて笑う
+F_LAUGH = {"brw_joy": 0.55, "eye_joy": 0.7, "mth_joy": 0.45, "mth_fun": 0.4}                # 口を少し開けて笑う（政子）
+F_FUN = {"brw_fun": 0.6, "eye_joy": 0.9, "mth_fun": 0.9}                                    # 目を細めて笑う
+F_READ = {"eye_joy": 0.1, "mth_up": 0.3, "brw_joy": 0.2}
 
 
 def cam(st, pos, target, lens, focus=None, fstop=2.8, roll=0.0):
@@ -480,7 +487,7 @@ def c705(st, t, d):
     hd = ramp(t, 0.0, 0.9)
     bow = ramp(t, 0.4, 1.4) * 0.55
     masako_bow(st, bow, hd)
-    face(st, "masako", **F_TEARFUL)
+    face(st, "masako", **mixf(F_TEARFUL, F_APOLOGY, ramp(t, 0.5, 1.1)))   # 頭を下げながら目を閉じる
     look(st, "masako", None, (0, 18 * bow, 0))
     yoshiko_lap(st, t)
     # 望遠の寄り、やや下から。芳子の脇をかすめて政子の顔を撮り、奥の床の間をぼかす。頭を下げるのを追う
@@ -505,7 +512,7 @@ def c706(st, t, d):
     up = ramp(t, 0.9, 1.6)
     yoshiko_lap(st, t, surprised=up * (1 - 0.5 * ramp(t, 4.0, 6.5)), look_down=1 - up)
     masako_bow(st, 0.8, 1.0)
-    face(st, "masako", **F_TEARFUL)
+    face(st, "masako", **F_APOLOGY)
     look(st, "masako", None, (0, 15, 0))
     # 政子の左肩の後ろから芳子の顔。手前に政子の髪をぼかして入れ、ゆっくり寄る
     cam(st, lerpv((-0.05, -0.05, 0.86), (0.12, -0.10, 0.85), ease(t / d)), (0.95, -0.30, 0.80), 55, focus="yoshiko", fstop=2.0)
@@ -520,7 +527,7 @@ def c707(st, t, d):
     # 2 人を横から。政子が顔を上げ、涙をこらえて話す。芳子は聞く
     up = ramp(t, 0.3, 1.6)
     masako_bow(st, 0.8 * (1 - up), 1 - up)
-    face(st, "masako", **mixf(F_TEARFUL, F_SORROW, 0.3 * math.sin(t * 1.3) ** 2))
+    face(st, "masako", **mixf(F_APOLOGY, mixf(F_TEARFUL, F_SORROW, 0.3 * math.sin(t * 1.3) ** 2), ramp(t, 0.6, 1.6)))
     look(st, "masako", lambda: head_pos("yoshiko", st), (0, 10 * (1 - up) + 6 * ramp(t, d - 4, d - 1), 0))
     ch = seated(st, "yoshiko", Y_SEAT, -90)
     put_cert_on_desk(st)
@@ -555,7 +562,7 @@ def c708(st, t, d):
     put_cert_on_desk(st)
     shake = 12 * math.sin(t * 2 * math.pi * 1.6) * (1 - ramp(t, 1.6, 2.4)) * ramp(t, 0.5, 0.8)
     look(st, "yoshiko", lambda: head_pos("masako", st), (shake, 0, 0))
-    face(st, "yoshiko", **mixf(F_GENTLE, F_JOY_TEARS, ramp(t, 4, 9)))
+    face(st, "yoshiko", **mixf(mixf(F_SHAKE, F_GENTLE, ramp(t, 2.2, 3.2)), F_JOY_TEARS, ramp(t, 4, 9)))
     reach = ramp(t, 5.5, 7.0)
     hands_joined(st, ramp(t, 6.0, 7.2), reach)
     look(st, "masako", lambda: head_pos("yoshiko", st), (0, 8 * (1 - ramp(t, 7, 9)), 0))
@@ -593,7 +600,7 @@ def c710(st, t, d):
     hands_joined(st, 1.0, 1.0)
     look(st, "yoshiko", lambda: head_pos("masako", st))
     look(st, "masako", lambda: head_pos("yoshiko", st))
-    face(st, "yoshiko", **mixf(F_JOY_TEARS, F_JOY, ramp(t, 0.8, 2.5)))
+    face(st, "yoshiko", **{**mixf(F_JOY_TEARS, F_JOY, 0.5 * ramp(t, 1.5, 3.5)), "tear": 1.0})   # 少し笑みが深くなる。涙はためたまま
     face(st, "masako", **F_JOY_TEARS)
     # 政子の右肩越しに芳子（望遠）。障子の側から光が当たる
     cam(st, (-0.25, -0.75, 0.90), (0.95, -0.30, 0.80), 85, focus="yoshiko", fstop=1.8)
@@ -608,7 +615,7 @@ def c711(st, t, d):
     look(st, "yoshiko", lambda: head_pos("masako", st))
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **F_JOY_TEARS)
-    face(st, "masako", **F_JOY_TEARS)
+    face(st, "masako", **mixf(F_JOY_TEARS, F_TEARS_CLOSED, ramp(t, 3.5, 4.6) * (1 - ramp(t, 7.5, 8.6))))
     # 北の少し高い所から見下ろし、ゆっくり回り込む。畳に落ちた格子の光の中の 2 人
     a = math.radians(122 - 64 * ease(t / d))
     c = MID + Vector((0, -0.05, 0.55))
@@ -655,7 +662,7 @@ def c713(st, t, d):
     for key in KEYS:
         o = st.props["otedama%d" % KEYS.index(key)][0].translation
         look(st, key, lambda o=o, key=key: o.lerp(head_pos("masako" if key == "yoshiko" else "yoshiko", st), 0.5 + 0.5 * math.sin(t * 0.7) ** 2))
-    face(st, "masako", **mixf(F_JOY, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
+    face(st, "masako", **mixf(F_LAUGH, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
     face(st, "yoshiko", **mixf(F_FUN, F_JOY, 0.5 + 0.5 * math.sin(t * 0.9)))
     # 畳すれすれから見上げる。障子の光を背に、お手玉が宙を舞う。少し寄る
     u = ease(t / d)

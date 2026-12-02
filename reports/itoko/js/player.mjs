@@ -62,10 +62,10 @@ function backing() {
   return { width: w, height: Math.round(w * 9 / 16) };
 }
 let subOn = true, lastSub = '';
-function frameAt(t, dt, still = false) {
+function frameAt(t, dt, still = false, test = null) {
   const size = backing();
   if (canvas.width !== size.width || canvas.height !== size.height) { canvas.width = size.width; canvas.height = size.height; }
-  const info = R.render(t, dt, { ...size, still });
+  const info = R.render(t, dt, { ...size, still, test });
   // 字幕: セリフの少し前から、言い終えて少しあとまで
   const v = voiceAt(A.track.voices.map((x) => ({ ...x, at: x.at - 0.1, len: x.len + 0.5 })), t);
   const text = subOn && v ? v.voice.text : '';
@@ -82,7 +82,7 @@ if (capture) {
   document.documentElement.classList.add('capture');
   window.__itoko = {
     ready: ready.then(() => ({ duration: R.duration, cuts: R.cuts })),
-    renderAt(t, dt = 0) { return frameAt(t, dt); },
+    renderAt(t, dt = 0, test = null) { return frameAt(t, dt, false, test); },   // test: 顔の寄りと表情を決めて描く（render.mjs の render を見る）
   };
 } else {
   setupPlayer();
