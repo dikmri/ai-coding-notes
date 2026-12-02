@@ -114,7 +114,7 @@ function flattenChest(D, P, Nrm, key) {
       nr[v] = nn[0]; nr[v + 1] = nn[1]; nr[v + 2] = nn[2];
     }
   });
-  const prof = [];   // DBG: 高さごとの一番前の z（cm）
+  const prof = [];   // 確かめ用: 高さごとの一番前の z（cm、平らにした後）。render.ready のログに出る
   for (let dy = -0.2; dy <= 0.16; dy += 0.02) { let z = Infinity; for (let v = 0; v < kp.length; v += 3) if (Math.abs(kp[v + 1] - (yb + dy)) < 0.006 && Math.abs(kp[v]) < 0.15) z = Math.min(z, kp[v + 2]); prof.push(`${Math.round(dy * 100)}:${(z * 100).toFixed(1)}`); }
   return { yb: +yb.toFixed(3), zTop: +zTop.toFixed(3), zBot: +zBot.toFixed(3), zBody: +zBody.toFixed(3), tips: tips.map((t) => +(t[2] * 100).toFixed(1)), moved, maxD: +maxD.toFixed(4), prof: prof.join(' ') };
 }
