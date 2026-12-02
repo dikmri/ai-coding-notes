@@ -2,7 +2,7 @@
 //   声の WAV（H:\test\yuri-anime\voice\s7）→ reports/itoko/media/<名前>.m4a（AAC、モノラル）
 //   人物のセリフの口の形（1 秒 50 コマ、上の 3 ビットが 0 閉じる・1 あ・2 い・3 う・4 え・5 お、下の 5 ビットが開き）→ data/mouth.json
 // 使い方: node reports/itoko/tools/voices.mjs   （先に Blender の export.write_track で data/track.json を作っておく）
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +22,8 @@ mkdirSync(join(HERE, 'media'), { recursive: true });
 const mouth = {};
 for (const v of track.voices) {
   const wav = join(SRC, v.name + '.wav'), m4a = join(HERE, 'media', v.name + '.m4a');
-  if (!existsSync(m4a)) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '72k', m4a]);
+  // m4a が無いか、声を作り直して WAV のほうが新しいときだけ書き出す
+  if (!existsSync(m4a) || statSync(wav).mtimeMs > statSync(m4a).mtimeMs) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', wav, '-ac', '1', '-c:a', 'aac', '-b:a', '72k', m4a]);
   if (v.who !== 'narr' && KANA[v.cut]) {
     const w = readWav(readFileSync(wav));
     const q = mouthTrack(w.data, w.sampleRate, kanaMorae(KANA[v.cut]), 50);
