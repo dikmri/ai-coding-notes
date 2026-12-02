@@ -24,7 +24,7 @@ TAIL = {"7-14": 4.5, "7-01": 1.2, "7-07": 1.2, "7-11": 1.6, "7-12": 1.2}
 
 # 席（部屋の中）
 Y_SEAT = Vector((0.95, -0.30, 0.0))
-M_SEAT = Vector((0.0, -0.30, 0.0))
+M_SEAT = Vector((0.15, -0.30, 0.0))
 MID = (Y_SEAT + M_SEAT) / 2
 EXT = Vector((40.0, 0.0, 0.0))           # 外観の原点
 SHOJI_OPEN = 0.55                         # 入り口の障子を開ける幅
@@ -278,7 +278,7 @@ def mixf(a, b, t):
 F_NEUTRAL = {}
 F_SORROW = {"brw_sorrow": 0.85, "eye_sorrow": 0.55, "mth_sorrow": 0.45}
 F_TEARFUL = {"brw_sorrow": 1.0, "eye_sorrow": 0.75, "mth_sorrow": 0.65, "mth_down": 0.2}
-F_SURPRISED = {"brw_surprised": 0.9, "eye_surprised": 0.6, "mth_surprised": 0.25}
+F_SURPRISED = {"brw_surprised": 1.0, "eye_surprised": 0.9, "mth_surprised": 0.45}
 F_GENTLE = {"brw_sorrow": 0.35, "eye_joy": 0.25, "mth_joy": 0.35}
 F_JOY_TEARS = {"brw_sorrow": 0.55, "eye_joy": 0.55, "mth_joy": 0.6}
 F_JOY = {"brw_joy": 0.6, "eye_joy": 0.75, "mth_joy": 0.8}
@@ -422,7 +422,7 @@ def c704(st, t, d):
     face(st, "masako", **mixf(F_NEUTRAL, F_SORROW, ramp(t, 5.5, 7.0)))
     look(st, "yoshiko", lambda: head_pos("masako", st) if t > 1.2 else st.props["cert"][0].translation, (0, 0, 0))
     # カメラ: 芳子の右肩越し（芳子は西を向いていく）
-    cam(st, (1.62, -0.02, 1.02), (-0.55, -0.55, 0.72), 30)
+    cam(st, (1.78, 0.38, 1.15), (-0.45, -0.62, 0.62), 28)
 
 
 def masako_bow(st, amount, hands_down):
@@ -442,12 +442,12 @@ def masako_bow(st, amount, hands_down):
 def c705(st, t, d):
     # 政子の顔（寄り、正面やや下から）。手をついて頭を下げる
     hd = ramp(t, 0.0, 0.9)
-    bow = ramp(t, 0.4, 1.4) * 0.8
+    bow = ramp(t, 0.4, 1.4) * 0.55
     masako_bow(st, bow, hd)
     face(st, "masako", **F_TEARFUL)
     look(st, "masako", None, (0, 18 * bow, 0))
     yoshiko_lap(st, t)
-    cam(st, (0.80, -0.34, 0.60), (0.0, -0.30, 0.78), 42)
+    cam(st, (0.60, -0.64, 0.58), (0.15, -0.30, 0.76), 34)      # 2 人の間の南寄りから、斜め前の下
 
 
 def yoshiko_lap(st, t, surprised=0.0, look_down=1.0):
@@ -470,7 +470,7 @@ def c706(st, t, d):
     masako_bow(st, 0.8, 1.0)
     face(st, "masako", **F_TEARFUL)
     look(st, "masako", None, (0, 15, 0))
-    cam(st, (0.48, -0.30, 0.80), (0.95, -0.30, 0.79), 45)
+    cam(st, (0.52, -0.40, 0.80), (0.95, -0.30, 0.79), 36)
 
 
 def put_cert_on_desk(st):
@@ -488,7 +488,7 @@ def c707(st, t, d):
     put_cert_on_desk(st)
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "yoshiko", **mixf(F_SURPRISED, F_GENTLE, ramp(t, 1.0, 4.0)))
-    cam(st, (0.47, 1.10, 0.86), (0.47, -0.40, 0.70), 30)
+    cam(st, MID + Vector((0, 1.40, 0.86)), MID + Vector((0, -0.10, 0.70)), 30)
 
 
 def hands_joined(st, w_m, w_y):
@@ -521,7 +521,7 @@ def c708(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st), (0, 8 * (1 - ramp(t, 7, 9)), 0))
     face(st, "masako", **mixf(F_SORROW, F_JOY_TEARS, ramp(t, 9, d)))
     u = ramp(t, 2.0, d - 1.0)
-    cam(st, lerpv((0.36, -0.42, 0.84), (0.47, 1.05, 0.95), u), lerpv((0.95, -0.30, 0.80), (0.47, -0.32, 0.72), u), 45 - 13 * u)
+    cam(st, lerpv((0.42, -0.42, 0.84), MID + Vector((0, 1.35, 0.95)), u), lerpv((0.95, -0.30, 0.80), MID + Vector((0, -0.02, 0.72)), u), 45 - 13 * u)
 
 
 def c709(st, t, d):
@@ -538,7 +538,7 @@ def c709(st, t, d):
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "masako", **F_JOY_TEARS)
     face(st, "yoshiko", **F_JOY_TEARS)
-    cam(st, (0.28, 0.12, 0.98), (0.45, -0.31, 0.44), 45)
+    cam(st, MID + Vector((-0.10, 0.30, 0.55)), MID + Vector((0, -0.01, 0.43)), 45)
 
 
 def c710(st, t, d):
@@ -551,7 +551,7 @@ def c710(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **mixf(F_JOY_TEARS, F_JOY, ramp(t, 0.8, 2.5)))
     face(st, "masako", **F_JOY_TEARS)
-    cam(st, (-0.28, -0.08, 0.88), (0.95, -0.34, 0.80), 45)
+    cam(st, (-0.13, -0.08, 0.88), (0.95, -0.34, 0.80), 45)
 
 
 def c711(st, t, d):
@@ -564,14 +564,14 @@ def c711(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **F_JOY_TEARS)
     face(st, "masako", **F_JOY_TEARS)
-    a = math.radians(70 + 45 * ease(t / d))
-    c = MID + Vector((0, 0, 0.72))
-    cam(st, c + Vector((math.cos(a) * 1.45, math.sin(a) * 1.45 - 0.05, 0.25)), c, 35)
+    a = math.radians(60 + 75 * ease(t / d))
+    c = MID + Vector((0, 0, 0.70))
+    cam(st, c + Vector((math.cos(a) * 1.05, math.sin(a) * 1.05 - 0.05, 0.16)), c, 38)
 
 
 def c712(st, t, d):
     # 庭と春の空（差し込み）。空へ上がる
-    u = ease(t / d)
+    u = ease(t / d) ** 1.6
     cam(st, (-0.6, -2.05, 0.95), lerpv((-3.0, -5.4, 1.1), (-2.6, -6.5, 6.5), u), 30)
 
 
@@ -607,13 +607,13 @@ def c713(st, t, d):
     face(st, "masako", **mixf(F_JOY, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
     face(st, "yoshiko", **mixf(F_FUN, F_JOY, 0.5 + 0.5 * math.sin(t * 0.9)))
     u = ease(t / d)
-    cam(st, (0.47, 1.05, 1.22), (0.47, -0.30, 0.62), 30 + 4 * u)
+    cam(st, MID + Vector((0, 1.30, 1.10)), MID + Vector((0, 0, 0.60)), 34 + 5 * u)
 
 
 def c714(st, t, d):
     # 白い障子に並んだ 2 人の影。卵色の夕日。部屋の中から障子を見る
     st.light = "evening"
-    for key, x, yaw in (("masako", -0.22, 0), ("yoshiko", 0.22, 0)):
+    for key, x, yaw in (("masako", -0.24, 0), ("yoshiko", 0.24, 0)):
         seated(st, key, (x, -1.68, -0.015), yaw, lean=3)
     lean = ramp(t, 3.0, 6.5)
     # 肩を寄せる: 内側へ体を傾ける

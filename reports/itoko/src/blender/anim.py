@@ -96,8 +96,10 @@ def face_obj(key):
 
 
 def shape_name(key, part):
+    """部品の名前（大文字・小文字は問わない）から、顔の形のキーの名前を探す"""
+    want = ("fcl_" + part).lower()
     for kb in face_obj(key).data.shape_keys.key_blocks:
-        if kb.name.endswith("Fcl_" + part):
+        if kb.name.lower().endswith(want):
             return kb.name
     return None
 
