@@ -5333,3 +5333,150 @@ test('ハイブリッドの鍵交換: 送る量は 1216 B と 1120 B、64 B が�
   }
   assert.throws(() => pqHybridServer(new Uint8Array(1215), rand));
 });
+
+// ---- 浮動小数の文字への変換と読み取り（tr-20261203-float-uscale）
+const FPU = 'tr-20261203-float-uscale';
+const FPU_NAMES = ['uscale', 'uscaleExact', 'prescale', 'shortest', 'fixedWidth', 'parseDecimal', 'splitDecimal', 'exactDecimal',
+  'sciOf', 'sciOfDQ', 'jsText', 'rng32', 'randomDouble', 'nearMidText', 'log2Pow10', 'log10Pow2', 'skewed', 'unText',
+  'unFloor', 'unRound', 'unRoundUp', 'unCeil', 'unDiv', 'POW10', 'POW10_MIN', 'POW10_MAX'];
+
+test('浮動小数の変換: 対数の近似と 10^p の表が正しい', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  for (let p = F.POW10_MIN; p <= F.POW10_MAX; p++) {
+    const t = 10n ** BigInt(Math.abs(p));
+    const L = t.toString(2).length;
+    // ⌊log₂ 10^p⌋: p > 0 なら L − 1、p < 0 なら −L、p = 0 なら 0
+    assert.equal(F.log2Pow10(p), p > 0 ? L - 1 : p < 0 ? 0 - L : 0, 'log2Pow10 ' + p);
+    const { hi, lo } = F.POW10[p - F.POW10_MIN];
+    const pm = (hi << 64n) - lo;
+    assert.ok(pm >= 1n << 127n && pm < 1n << 128n, 'pm の大きさ ' + p);
+    assert.ok(lo >= 0n && lo < 1n << 64n, 'lo の大きさ ' + p);
+    // pm は 10^p / 2^pe の切り上げ
+    const pe = F.log2Pow10(p) - 127;
+    if (p >= 0) {
+      const num = t, den = pe >= 0 ? 1n << BigInt(pe) : 1n;
+      const want = pe >= 0 ? (num + den - 1n) / den : num << BigInt(-pe);
+      assert.equal(pm, want, 'pm ' + p);
+    } else {
+      assert.equal(pm, ((1n << BigInt(-pe)) + t - 1n) / t, 'pm ' + p);
+    }
+  }
+  // ⌊x · log₁₀ 2⌋ と ⌊log₁₀ (3/4 · 2^x)⌋ を、大きな整数で確かめる
+  for (let x = -1200; x <= 1200; x++) {
+    const pow = x >= 0 ? [1n << BigInt(x), 1n] : [1n, 1n << BigInt(-x)];
+    const floorLog10 = (num, den) => { let k = 0; if (num >= den) { while (num >= den * 10n ** BigInt(k + 1)) k++; return k; } while (num * 10n ** BigInt(-k) < den) k--; return k; };
+    assert.equal(F.log10Pow2(x), floorLog10(pow[0], pow[1]), 'log10Pow2 ' + x);
+    assert.equal(F.skewed(x), floorLog10(3n * pow[0], 4n * pow[1]), 'skewed ' + x);
+  }
+});
+
+test('浮動小数の変換: 丸める前の数から 4 通りに丸める（Cox さんの記事の表）', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  // ⟨x⟩ = ⌊4x⌋ | (端数が残ったか)
+  const un = (num, den) => (4n * num / den) | ((4n * num) % den !== 0n ? 1n : 0n);
+  const cases = [[6n, 1n, 6, 6, 6, 6], [25n, 4n, 6, 6, 6, 7], [13n, 2n, 6, 6, 7, 7], [27n, 4n, 6, 7, 7, 7], [7n, 1n, 7, 7, 7, 7], [15n, 2n, 7, 8, 8, 8], [17n, 2n, 8, 8, 9, 9]];
+  for (const [n, d, fl, ev, up, ce] of cases) {
+    const u = un(n, d);
+    assert.equal(F.unFloor(u), BigInt(fl));
+    assert.equal(F.unRound(u), BigInt(ev));
+    assert.equal(F.unRoundUp(u), BigInt(up));
+    assert.equal(F.unCeil(u), BigInt(ce));
+  }
+  assert.equal(F.unText(un(16n, 10n)), '1.5+');
+  assert.equal(F.unText(un(13n, 2n)), '6.5');
+  // 15.4 を 6 で割ると「2.5 より少し多い」になり、3 に丸まる
+  const u = F.unDiv(un(154n, 10n), 6n);
+  assert.equal(F.unText(u), '2.5+');
+  assert.equal(F.unRound(u), 3n);
+});
+
+test('浮動小数の変換: 速い uscale は大きな整数で正確に計算した物と同じ', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  const r = F.rng32(20261203);
+  let n = 0;
+  const cmp = (x, c) => { const a = F.uscale(x, c), b = F.uscaleExact(x, c); assert.equal(a, b, `x=${x} e=${c.e} p=${c.p}`); n++; return a; };
+  for (let k = -1074; k <= 1023; k += 7) { const x = 2 ** k; F.shortest(x, cmp); F.fixedWidth(x, 1 + (k & 15), false, cmp); }
+  for (let i = 0; i < 1500; i++) {
+    const x = F.randomDouble(r);
+    const s = F.shortest(x, cmp);
+    F.parseDecimal(s.d, s.q, cmp);
+    F.fixedWidth(x, 1 + (r() % 17), true, cmp);
+    const t = F.nearMidText(x, r);
+    if (t) { const sp = F.splitDecimal(t); F.parseDecimal(sp.d, sp.p, cmp); }
+  }
+  assert.ok(n > 5000);
+});
+
+test('浮動小数の変換: 一番短い表し方が toExponential() と String() に一致し、読み戻すと元の数', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  const r = F.rng32(7);
+  const xs = [0.1, 0.3, 0.1 + 0.2, 123.1, 1e23, 5e-324, Number.MAX_VALUE, Number.MIN_VALUE, 2.2250738585072014e-308, 9007199254740993];
+  for (let k = -1074; k <= 1023; k++) xs.push(2 ** k);
+  for (let i = 0; i < 3000; i++) xs.push(F.randomDouble(r));
+  for (const x of xs) {
+    const s = F.shortest(x);
+    const a = F.sciOfDQ(s.d, s.q), b = F.sciOf(x.toExponential());
+    assert.equal(a.dig + 'e' + a.exp, b.dig + 'e' + b.exp, String(x));
+    assert.equal(F.jsText(a.dig, a.exp), String(x));
+    assert.equal(F.parseDecimal(s.d, s.q), x, '読み戻し ' + x);
+  }
+  // 2^89 は 2 のべき乗なので、正しく丸めた …901 ではなく …902 になる（Cox さんの記事の例）
+  const s89 = F.shortest(2 ** 89);
+  assert.equal(s89.how, 'one');
+  assert.equal(s89.d, 6189700196426902n);
+  const s01 = F.shortest(0.1);
+  assert.equal(s01.how, 'zero');
+  assert.equal(String(s01.d) + 'e' + s01.q, '1e-1');
+  assert.equal(F.shortest(5e-324).how, 'round');
+});
+
+test('浮動小数の変換: 桁数を決めた表し方が toPrecision(n) に一致し、半分は偶数へとの違いが出る', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  const r = F.rng32(99);
+  for (let i = 0; i < 4000; i++) {
+    const x = i < 2098 ? 2 ** (i - 1074) : F.randomDouble(r);
+    const n = 1 + (r() % 17);
+    const fw = F.fixedWidth(x, n, true);
+    const a = F.sciOfDQ(fw.d, fw.q), b = F.sciOf(x.toPrecision(n));
+    assert.equal(a.dig + 'e' + a.exp, b.dig + 'e' + b.exp, `${x} ${n}`);
+  }
+  assert.equal(F.fixedWidth(0.125, 2, true).d, 13n);
+  assert.equal(F.fixedWidth(0.125, 2, false).d, 12n);
+  // 99.96 を 3 桁にすると 100.0 に繰り上がり、10 で割り直す
+  const c = F.fixedWidth(99.96, 3, true);
+  assert.equal(String(c.d) + 'e' + c.q, '100e0');
+  assert.throws(() => F.fixedWidth(1, 19, true));
+});
+
+test('浮動小数の変換: 19 桁までの文字の読み取りが Number() に一致する（真ん中のすぐそば・端）', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  const r = F.rng32(31337);
+  const strs = ['9007199254740993', '0.1', '123.1', '1.7976931348623157e308', '1.7976931348623159e308', '1e309', '2.4703282292062327e-324',
+    '2.4703282292062328e-324', '4.9406564584124654e-324', '1e-343', '9999999999999999999e-343', '2.2250738585072011e-308', '0.000', '-1.5', '1.5e+308', '9999999999999999999'];
+  for (let i = 0; i < 3000; i++) { const t = F.nearMidText(F.randomDouble(r), r); if (t) strs.push(t); }
+  for (const t of strs) {
+    const sp = F.splitDecimal(t);
+    assert.ok(sp && !sp.tooLong, t);
+    let got = F.parseDecimal(sp.d, sp.p);
+    if (sp.neg) got = -got;
+    assert.ok(Object.is(got, Number(t)), `${t}: ${got} と ${Number(t)}`);
+  }
+  assert.equal(F.splitDecimal('12345678901234567891').tooLong, true);
+  assert.equal(F.splitDecimal('abc'), null);
+  assert.equal(F.splitDecimal('.'), null);
+  const sp = F.splitDecimal('001.2300e-2');
+  assert.equal(String(sp.d) + 'e' + sp.p, '123e-4');
+});
+
+test('浮動小数の変換: 正確な値と、JavaScript の書き方', () => {
+  const F = trendCore(FPU, FPU_NAMES);
+  assert.equal(F.exactDecimal(123.1), '123.099999999999994315658113919198513031005859375');
+  assert.equal(F.exactDecimal(0.1), '0.1000000000000000055511151231257827021181583404541015625');
+  assert.equal(F.exactDecimal(2 ** 89), '618970019642690137449562112');
+  const tiny = F.exactDecimal(5e-324);
+  assert.ok(tiny.startsWith('0.' + '0'.repeat(323) + '49406564584124654417656879286822137236505980'));
+  assert.equal(tiny.length, 2 + 1074);
+  for (const [dig, exp, want] of [['1', 21, '1e+21'], ['1', 20, '100000000000000000000'], ['123', -7, '1.23e-7'], ['123', -6, '0.00000123'], ['5', -324, '5e-324'], ['15', 0, '1.5']]) {
+    assert.equal(F.jsText(dig, exp), want);
+  }
+});
