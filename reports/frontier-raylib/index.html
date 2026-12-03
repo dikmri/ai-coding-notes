@@ -139,6 +139,68 @@ say so.</code></pre>
     </tbody>
   </table>
 
+  <h2>ワールドマップ</h2>
+  <p>村から洞窟へ潜るだけの往復ではなく、街道をそのまま歩いて隣の地域へ移れるようにしました。左右の端に着くと、ロード画面なしで次のマップへ入ります。川は橋の上だけが通れ、森と草原には野良の敵がいます。</p>
+  <div style="overflow-x:auto;margin:18px 0">
+    <svg viewBox="0 0 1040 250" role="img" aria-label="ノア村から森、川、草原、リーフ村へ続く道。村から洞窟への寄り道もある。" style="width:100%;min-width:720px;height:auto;color:#c0caf5">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#7aa2f7"/>
+        </marker>
+      </defs>
+      <g font-family="'Noto Sans CJK JP',sans-serif" font-size="18">
+        <g fill="#1a1b26" stroke="#7aa2f7" stroke-width="2">
+          <rect x="20" y="70" width="150" height="72" rx="10"/>
+          <rect x="220" y="70" width="150" height="72" rx="10"/>
+          <rect x="420" y="70" width="150" height="72" rx="10"/>
+          <rect x="620" y="70" width="150" height="72" rx="10"/>
+          <rect x="820" y="70" width="150" height="72" rx="10"/>
+        </g>
+        <g fill="#c0caf5" text-anchor="middle">
+          <text x="95" y="102">ノア村</text><text x="95" y="126" font-size="13" fill="#9aa5ce">売店・宿・置屋</text>
+          <text x="295" y="102">ノアの森</text><text x="295" y="126" font-size="13" fill="#9aa5ce">木漏れ日・野良敵</text>
+          <text x="495" y="102">せせらぎの川</text><text x="495" y="126" font-size="13" fill="#9aa5ce">橋を渡る</text>
+          <text x="695" y="102">風渡りの草原</text><text x="695" y="126" font-size="13" fill="#9aa5ce">花・岩・野良敵</text>
+          <text x="895" y="102">リーフ村</text><text x="895" y="126" font-size="13" fill="#9aa5ce">次の拠点</text>
+        </g>
+        <g stroke="#7aa2f7" stroke-width="3" marker-end="url(#arrow)">
+          <line x1="170" y1="106" x2="216" y2="106"/>
+          <line x1="370" y1="106" x2="416" y2="106"/>
+          <line x1="570" y1="106" x2="616" y2="106"/>
+          <line x1="770" y1="106" x2="816" y2="106"/>
+        </g>
+        <g fill="#9aa5ce" font-size="13" text-anchor="middle">
+          <text x="193" y="90">歩く</text><text x="393" y="90">歩く</text>
+          <text x="593" y="90">歩く</text><text x="793" y="90">歩く</text>
+        </g>
+        <path d="M95 142 L95 190" stroke="#bb9af7" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrow)"/>
+        <rect x="45" y="190" width="100" height="38" rx="8" fill="#1a1b26" stroke="#bb9af7" stroke-width="2"/>
+        <text x="95" y="215" fill="#bb9af7" text-anchor="middle">洞窟（寄り道）</text>
+        <text x="520" y="235" fill="#9aa5ce" font-size="14" text-anchor="middle">左右の端でシームレスに移動。洞窟は村から任意で入る。</text>
+      </g>
+    </svg>
+  </div>
+  <div class="shots">
+    <figure>
+      <img src="img/forest.webp" alt="ノアの森。木漏れ日、道、スライムとゴブリン、看板。">
+      <figcaption>ノアの森。村の東から入る。道を外れると木立が衝突判定になる。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/river.webp" alt="せせらぎの川。中央の川、木の橋、蝙蝠、岸辺のスライム。">
+      <figcaption>せせらぎの川。橋の上だけが通れる。水は collision で塞いである。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/meadow.webp" alt="風渡りの草原。花、岩、木、ゴブリンとスライム。">
+      <figcaption>風渡りの草原。花と岩の間を抜けてリーフ村へ。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/leaf.webp" alt="リーフ村。三軒の家、井戸、看板、プレイヤー。">
+      <figcaption>リーフ村。家と井戸に当たり判定がある。次の拠点として使う。</figcaption>
+    </figure>
+  </div>
+
+  <p>文字は Noto Sans CJK JP を 36px から <strong>96px</strong> の atlas で焼き直し、テクスチャフィルタを bilinear にしました。15px の HUD から 44px のタイトルまで同じ atlas を使いつつ、以前のカクついた拡大・縮小を減らしています。</p>
+
   <h2>画面</h2>
   <div class="shots">
     <figure>
@@ -223,7 +285,7 @@ say so.</code></pre>
       <tr><td>ダンジョン</td><td>1 部屋</td><td>1 フロア 3 室。3 層ごとのボス部屋。階層が上がるほど敵の種類が増える</td></tr>
       <tr><td>村の施設</td><td>売店 + 置屋</td><td>宿（回復）、鍛冶（装備/強化）、教会（祝福）、祠（リリア）。賑わいで解放</td></tr>
       <tr><td>HUD</td><td>HP / XP / 金</td><td>HP / MP / XP、攻撃・会心・速度、スキル 3 枠、コンボ、ボス HP、部屋表示</td></tr>
-      <tr><td>フォント</td><td>kargui のシステムフォント</td><td>Noto Sans CJK JP の単体 OTF。UI 文字列と物語から走査して 605 グリフを atlas に載せる</td></tr>
+      <tr><td>フォント</td><td>kargui のシステムフォント</td><td>Noto Sans CJK JP の単体 OTF。96px atlas + bilinear。UI 文字列と物語から走査して 616 グリフを載せる</td></tr>
       <tr><td>追加</td><td>—</td><td>売店、セーブ/つづきから、回避、ポーション、武器強化、ダメージ数字、画面の揺れ、村の発展、再訪シナリオ、装備、ボス、サービス 4 施設、罠、エリート、部屋再開</td></tr>
     </tbody>
   </table>
@@ -251,16 +313,16 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">6,825</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 6,923）</td></tr>
-      <tr><td>テスト</td><td class="num">56</td><td>economy 13、game 4、items 4、reveal 6、save 1、story 2、world 26。全部通る</td></tr>
+      <tr><td>Rust の行数</td><td class="num">7,144</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 7,242）</td></tr>
+      <tr><td>テスト</td><td class="num">57</td><td>economy 13、game 4、items 4、reveal 6、save 1、story 2、world 27。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.9 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
       <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
-      <tr><td>フォント atlas</td><td class="num">605</td><td>UI ソースと物語から走査したグリフ数</td></tr>
+      <tr><td>フォント atlas</td><td class="num">616</td><td>96px atlas + bilinear。UI ソースと物語から走査したグリフ数</td></tr>
       <tr><td>CG</td><td class="num">5</td><td>A〜E の専用 CG 5 枚（リタ 4 + リリア 1）。すべて 1280×720</td></tr>
       <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=8、cgs=5（1280×720）</td></tr>
       <tr><td>ゲームパッド</td><td class="num">1</td><td>Generic X-Box pad。GLFW マッピング登録 + 生 joystick フォールバック</td></tr>
-      <tr><td>スクリーンショット</td><td class="num">15 + 1</td><td><code>--shots</code> の 15 枚 + 全画面の実画面 1 枚</td></tr>
+      <tr><td>スクリーンショット</td><td class="num">19 + 1</td><td><code>--shots</code> の 19 枚 + 全画面の実画面 1 枚</td></tr>
       <tr><td>Claude の指摘</td><td class="num">9</td><td>1 回目 3 件 + 2 回目 6 件。8 件修正、エリートの 3 ダメージは仕様として残す</td></tr>
     </tbody>
   </table>
@@ -301,7 +363,7 @@ cargo run --release
 # ロジックのセルフテスト（窓を開かない）
 cargo run --release -- --selftest
 
-# 15 枚のスクリーンショットを shots/ に出す
+# 19 枚のスクリーンショットを shots/ に出す
 cargo run --release -- --shots
 
 # アプリランチャー（SUPER+Space の fuzzel）から
@@ -329,9 +391,9 @@ cargo run --release -- --gamepad</code></pre>
 
   <h2>検証したこと</h2>
   <ul>
-    <li><code>cargo test</code> — 56 本すべて成功。</li>
+    <li><code>cargo test</code> — 57 本すべて成功。</li>
     <li><code>--selftest</code> — <code>selftest: ok; story scenes=8 start=rita gold=25 prosperity=1 brothel_level=1 cgs=5 (1280x720)</code>。</li>
-    <li><code>--shots</code> — 15 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪、教会メニュー、宿の会話、成長した村。</li>
+    <li><code>--shots</code> — 19 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪、教会メニュー、宿の会話、成長した村、森、川、草原、リーフ村。</li>
     <li>全画面 — <code>run.sh</code> から起動し、Hyprland の <code>hyprctl clients</code> で <code>fullscreen: 2</code>、1920×1080 の実画面を確認。</li>
     <li>ゲームパッド — <code>--gamepad</code> で <code>mapped: 1</code>、GUID <code>03000000373500009310000096010000</code>、生入力 15 buttons / 6 axes を確認。GLFW マッピングと生 joystick フォールバックを追加。</li>
     <li>建物の当たり判定 — 体全体 12×15 のボックスに変更。<code>player_head_cannot_enter_the_shop_facade</code> で壁の前後を確認。</li>
@@ -340,13 +402,14 @@ cargo run --release -- --gamepad</code></pre>
     <li><code>--gamepad</code> — <code>Generic X-Box pad</code> を 1 台検出。</li>
     <li>CG — A〜E が <code>assets/cg/rita_first.png</code>、<code>rita_again.png</code>、<code>rita_end.png</code>、<code>rita_again_end.png</code>、<code>elf.png</code> をそれぞれ表示することをスクリーンショットで確認。Lilia は祠の解放後に読む。</li>
     <li>Claude Code のレビュー — 1 回目は中立プロンプトで 3 件、2 回目はサービス/部屋/セーブの diff で 6 件。8 件修正し、<code>cargo test</code> で回帰を確認。エリートの 3 ダメージだけはバランス判断として残した。</li>
-    <li>フォント — UI ソースと物語から 605 グリフを収集。以前の「?」表示（会心、速、装備、洞窟の主、スキル名）を解消。</li>
+    <li>フォント — 36px の atlas を 96px に上げ、bilinear フィルタを設定。UI ソースと物語から 616 グリフを収集し、以前の「?」表示も解消。</li>
   </ul>
 
   <h2>残った制約</h2>
   <ul>
     <li>ゲームパッドは GLFW マッピング登録と生 joystick フォールバックまで。全ボタンの実機確認はまだ。</li>
     <li>ゲーム画面の基準は 1600×900。通常起動は全画面で、モニタに合わせて拡大・レターボックスする。ウィンドウド起動の切り替えは未実装。</li>
+    <li>フィールドは村→森→川→草原→リーフ村の 5 面。左右端でシームレスに移動する。洞窟は寄り道として残る。</li>
     <li>ダンジョンは 1 フロア 3 室 + 3 層ごとのボスまで。バイオーム、隠し部屋、複数フロアの分岐はまだない。</li>
     <li>ヒロインはリタとリリア、BGM は 1 曲。ミア/セラ/ノエルはサービス会話のみで、個別の CG シーンはない。</li>
     <li>A〜E の CG は Qwen Edit Uncensored で生成した。同じキャラ・部屋を保っているが、顔の描き方は完全には一致しない。気になる場面は CG ボードの ID で個別に直す。</li>
@@ -354,7 +417,7 @@ cargo run --release -- --gamepad</code></pre>
     <li>エリートの接触 3 ダメージは B2 の 3 HP 即死があり得る。バランス判断として残した。</li>
     <li>Noto Sans CJK の TTC は raylib 6.0 で豆腐になったため、単体 OTF を <code>assets/</code> に置いている（16 MiB）。</li>
     <li>装備画面のマウス操作は行の選択まで。装備/外すは Enter / A。ドラッグ＆ドロップは未対応。</li>
-    <li><code>--shots</code> は同じ状態を 2 回描いてから撮るが、Xvfb / GL のタイミングで稀に 1 枚前の状態が混ざる。最終版は再実行して全 15 枚を確認した。</li>
+    <li><code>--shots</code> は状態を 4 フレーム描いてから撮る。Xvfb / GL のタイミングで 1 枚前の状態が混ざるのを避け、最終版は全 19 枚を確認した。</li>
     <li>成人向け CG と文章はデータ側のみ。コード側に成人語はないが、年齢確認の仕組みはレポートの注記だけ。</li>
   </ul>
 
@@ -371,10 +434,12 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td><code>src/assets.rs</code></td><td>画像、フォント atlas、BGM、効果音の読み込み</td></tr>
       <tr><td><code>assets/brothel.story</code></td><td>成人向けの文章と選択肢（データ）。各場面の <code>@cg</code> キー</td></tr>
       <tr><td><code>assets/cg/*.png</code></td><td>A〜E の専用 CG（リタ 4 + リリア 1、1280×720）</td></tr>
-      <tr><td><code>assets/*.png</code></td><td>村、洞窟、アトラス、スライム、旧 CG / 原画</td></tr>
+      <tr><td><code>assets/{village,forest,river,meadow,leaf}.png</code></td><td>村と 4 つの屋外ゾーン（320×180）</td></tr>
+      <tr><td><code>assets/*.png</code></td><td>洞窟、アトラス、スライム、旧 CG / 原画</td></tr>
+      <tr><td><code>tools/gen_maps.py</code></td><td>森・川・草原・リーフ村の PNG 生成</td></tr>
       <tr><td><code>tools/cg_review.py</code></td><td>CG・セリフ確認ボードの生成</td></tr>
       <tr><td><code>tools/claude-review-prompt.txt</code> / <code>claude-review.md</code></td><td>中立プロンプトとレビュー結果</td></tr>
-      <tr><td><code>shots/</code></td><td><code>--shots</code> の出力（15 枚）</td></tr>
+      <tr><td><code>shots/</code></td><td><code>--shots</code> の出力（19 枚）</td></tr>
     </tbody>
   </table>
 </main>
