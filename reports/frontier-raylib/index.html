@@ -56,14 +56,27 @@
 <main id="main" class="report">
   <p class="kicker">実験レポート ・ 2026 年 12 月 4 日</p>
   <h1>辺境の冒険者と小さな置屋 — Rust + raylib で作るミニエロゲと AI 分業</h1>
-  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具、3 室構成のフロア、罠、エリート、ボス第 2 形態まで足しています。村には宿・鍛冶・教会・祠の 4 施設が賑わいで順に開き、成人向けの CG は A〜E の場面ごとに別画像を用意しました。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業も試しました。</p>
+  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具、3 室構成のフロア、罠、エリート、ボス第 2 形態まで足しています。村には宿・鍛冶・教会・祠の 4 施設が賑わいで順に開き、成人向けの CG は A〜G の 7 場面に増え、宿屋のミアの夜と朝を追加しました。ゲーム側は灯火の湿原、鬼火の敵、装備 affix まで追加しています。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業に加え、Codex 実装 → Claude レビュー → Codex 修正 → Claude 画面レビューのループを回しています。</p>
   <p>
     <span class="tag">Rust</span><span class="tag">raylib 6.0</span><span class="tag">ピクセルアート</span><span class="tag">アクション</span><span class="tag">経済</span><span class="tag">AI 分業</span><span class="tag">18+</span>
   </p>
 
   <div class="note">
-    <p><strong>18歳以上向け。</strong> 置屋のシーンと森の祠のリリアには成人向けの CG と文章が含まれます。物語と CG は <code>assets/</code> のデータに閉じ込め、Rust のコードは中立なままにしてあります。CG とセリフを場面ごとに確認するときは <a href="../frontier-cg-review/">エロCG・セリフ確認ボード</a> を使います。</p>
+    <p><strong>18歳以上向け。</strong> 置屋のシーン、森の祠のリリア、宿屋のミアには成人向けの CG と文章が含まれます。物語と CG は <code>assets/</code> のデータに閉じ込め、Rust のコードは中立なままにしてあります。CG とセリフを場面ごとに確認するときは <a href="../frontier-cg-review/">エロCG・セリフ確認ボード</a> を使います。</p>
   </div>
+
+  <h2>2026-12-04 更新 — 実装ループ</h2>
+  <p>ゲーム部分は Codex と Claude Code の往復に切り替えました。Codex が中立ブリーフを読み、実装・テスト・スクリーンショットまで担当します。Claude Code は同じツリーを読み、コードと実画面を別々にレビューします。指摘は重要度付きで返し、Codex が採用分だけ修正します。オーケストレーターは境界（成人向けデータを触らせない）、テスト、画面、統合を確認します。</p>
+  <table>
+    <thead><tr><th>サイクル</th><th>実装</th><th>レビュー</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>左右スティック、A/B/X/Y の 4 武器、R2/L2/L1/R1、4 武器の実装</td><td>コードレビューで 5 major / 12 minor、画面レビューで 8 major</td><td>69 → 73 テスト。D-pad スキル、フォント、インベントリ、ボス画面、BGM 切り替えを修正</td></tr>
+      <tr><td>2</td><td>M1.5 の修正</td><td>コード → 修正 → 画面の順で再レビュー</td><td>75 テスト、21 画面。V-1（インベントリの X と捨てるの衝突）を修正</td></tr>
+      <tr><td>3</td><td>M2 スキルツリー</td><td>3 分岐 14 ノード、ポイント、振り直し、セーブ、UI</td><td>86 テスト、22 画面。Claude の画面レビュー後にカード状態・前提コネクタ・capstone・respec を修正し、再レビューで承認</td></tr>
+      <tr><td>4</td><td>M3 灯火の湿原</td><td>新ゾーン、鬼火、affix 2 種、地図と CyberSprite 素材</td><td>95 テスト、25 画面。stale 画面・life-on-hit・周回を修正し、画面レビューの装備比較も追加</td></tr>
+    </tbody>
+  </table>
+  <p>ループの仕様は <code>tools/agent-loop/BRIEF.md</code>、現在地は <code>STATE.md</code>、評価軸は <code>REVIEW_RUBRIC.md</code> にあります。Codex には <code>--dangerously-bypass-approvals-and-sandbox</code>、Claude には <code>--dangerously-skip-permissions</code> を使い、1 サイクルを実装 → コードレビュー → 修正 → 画面レビューで閉じます。</p>
 
   <h2>AI 分業の設計</h2>
   <p>このプロジェクトの主題は「エロゲを AI に作らせる」ことではなく、「エロい部分を実装部隊に見せずに、ゲームとして成立させる」ことです。オーケストレーター（私）が成人向けの文章・CG・scene 構成を持ち、実装部隊には戦闘や経済のような中立な仕様だけを渡します。</p>
@@ -71,8 +84,8 @@
     <thead><tr><th>役割</th><th>見せるもの</th><th>任せること</th><th>隠すもの</th></tr></thead>
     <tbody>
       <tr><td>オーケストレーター</td><td>全体</td><td>エロ文章、CG の発注・選定、scene 構成、統合、最終判断</td><td>—</td></tr>
-      <tr><td>Claude Code（実装・検証部隊）</td><td>中立なブリーフ、<code>src/</code>、テスト</td><td>旅の進捗・HUD objective の実装、戦闘/サービス/セーブのレビュー</td><td><code>assets/brothel.story</code>、CG、ヒロイン名、成人語</td></tr>
-      <tr><td>Codex CLI</td><td>中立なモジュール仕様とテスト</td><td>次の実装スライス（UI、敵 AI、セーブ形式など）</td><td>物語の固有名詞と成人向け文脈</td></tr>
+      <tr><td>Codex CLI（実装）</td><td>中立ブリーフ、<code>src/</code>、テスト、画面</td><td>操作系、戦闘、UI、セーブ、マップ、敵、スキルツリーの実装</td><td><code>assets/brothel.story</code>、CG、ヒロイン名、成人語</td></tr>
+      <tr><td>Claude Code（レビュー）</td><td>同じ中立ブリーフ、<code>src/</code>、スクリーンショット</td><td>コードレビュー、実画面レビュー、修正指示。編集はしない</td><td>成人向け本文・CG の中身</td></tr>
     </tbody>
   </table>
   <p>実際に Claude Code へ渡したプロンプトはこれだけです。</p>
@@ -126,8 +139,7 @@ say so.</code></pre>
   </table>
 
   <h3>実装部隊への切り替え</h3>
-  <p>今回から、エロ以外の実装を Claude Code に渡す運用へ切り替えました。中立な仕様は <code>tools/implementation-brief.md</code> に置き、旅の進捗ステージ、HUD の目的表示、セーブへの保存、4 本の回帰テストを Claude Code が実装しました。成人向けデータは読ませず、依存追加もなしです。</p>
-  <p>Codex CLI も <code>bunx @openai/codex</code> で導入済みですが、この環境ではまだ未ログインです。ログイン後は同じ中立ブリーフを渡して、次のスライスを分担させられます。</p>
+  <p>Codex CLI は ChatGPT でログイン済みです。中立ブリーフは <code>tools/agent-loop/BRIEF.md</code> に移し、操作系の実装は Codex、レビューは Claude Code が担当しました。Codex の実装は 4 武器・両スティック・4 ボタン攻撃・ポーション・BGM 切り替えまで進み、Claude のコード／画面レビューで見つかった点を次のサイクルで直しています。</p>
 
   <h2>全体像</h2>
   <p>村で唯一の冒険者カイが、洞窟で稼ぎ、素材を売り、月の宿に通う。通うほど村の賑わいと置屋のレベルが上がり、村の見た目が変わる。死ぬと所持金の半分を失うが、レベルと装備は残る。今回は洞窟が 1 フロア 3 室（出口は 3 室目）になり、罠・エリート・ボス第 2 形態が加わりました。村では賑わい 0/1/2/3 で宿・鍛冶・教会・祠が開き、回復・装備・祝福・リリアの物語を提供します。</p>
@@ -277,6 +289,60 @@ say so.</code></pre>
     </figure>
   </div>
 
+  <h2>ミア — 宿屋の夜（新規）</h2>
+  <p>宿屋のミアに個別ルートを追加しました。宿の「話す」から「夜を過ごす」を選ぶと、最初の夜と朝の 2 場面を読みます。本文は <code>assets/brothel.story</code> の <code>mia_first</code> / <code>mia_end</code> にだけ置き、コード側には成人語を入れていません。CG は Qwen Image 3 Uncensored で生成し、1280×720 で 2 枚追加しました。</p>
+  <div class="grid">
+    <figure>
+      <img src="img/mia_first.webp" alt="宿屋のミア。炉の前でカイの上に跨り、胸を露出した成人向け CG。">
+      <figcaption>F 最初の夜。CG-6。<code>assets/cg/mia_first.png</code>。宿の「話す」→「夜を過ごす」。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/mia_end.webp" alt="朝の宿屋。白い布をまとったミアが布団に座り、胸を露出した成人向け CG。">
+      <figcaption>G 朝。CG-7。<code>assets/cg/mia_end.png</code>。夜の選択肢「朝を迎える」。</figcaption>
+    </figure>
+  </div>
+  <figure>
+    <img src="img/mia-night.webp" alt="ゲーム内のミア初夜。炉の前でミアが跨り、下部に地の文のパネル。">
+    <figcaption>ゲーム内の F。1600×900 の実画面。<code>--shots</code> の 20 枚目として追加。</figcaption>
+  </figure>
+  <p>成人向け CG とセリフの一覧は <a href="../frontier-cg-review/">エロCG・セリフ確認ボード</a> に CG-1〜CG-7 として載せています。</p>
+
+  <h2>BGM — Suno MCP</h2>
+  <p>BGM は Suno MCP（<code>https://api.suno.com/mcp</code>）で生成しました。フィールド用と洞窟用の 2 曲を <code>assets/bgm/</code> に置き、ゲームは現在地で切り替えます。既存の <code>assets/bgm.mp3</code> はフォールバックです。</p>
+  <table>
+    <thead><tr><th>トラック</th><th>用途</th><th>生成</th><th>長さ</th></tr></thead>
+    <tbody>
+      <tr><td><code>assets/bgm/field.mp3</code></td><td>村・森・川・草原・リーフ村</td><td>Suno v6 / instrumental / orchestral, lute, low strings</td><td>90.0 秒</td></tr>
+      <tr><td><code>assets/bgm/depths.mp3</code></td><td>洞窟</td><td>Suno v6 / instrumental / low choir, deep percussion</td><td>89.2 秒</td></tr>
+    </tbody>
+  </table>
+  <audio controls preload="none" src="audio/field.mp3">field BGM</audio>
+  <audio controls preload="none" src="audio/depths.mp3">depths BGM</audio>
+  <p>効果音は既存の 7 種（ヒット、コイン、レベル、扉、ポーション、被弾、決定）を使っています。外部 CDN は読まず、レポート内の音声もローカルファイルです。</p>
+
+  <h2>灯火の湿原 — M3</h2>
+  <p>リーフ村の東に、新しい屋外ゾーン「灯火の湿原」を追加しました。板道と石の灯台を目印にした 320×180 のマップで、左端からリーフ村へ戻れます。鬼火（Wisp）は距離を調整してから 0.65 秒の予兆で向きを固定し、紫の弾を 1 発撃ちます。予兆の輪と点線で発射方向が読めます。</p>
+  <figure>
+    <img src="img/marsh.webp" alt="灯火の湿原。板道、石の灯台、2体の鬼火、HUDと目的表示。">
+    <figcaption>M3 の湿原。板道、灯台、鬼火 2 体。左端からリーフ村へ戻る。</figcaption>
+  </figure>
+  <figure>
+    <img src="img/wisp.webp" alt="鬼火の詠唱。輪の予兆、点線の照準、紫の弾、プレイヤー。">
+    <figcaption>鬼火の予兆。輪で詠唱者、点線で発射方向を示す。弾は岸と灯台で止まる。</figcaption>
+  </figure>
+  <p>レア装備には攻撃速度 +15% または武器ヒット時 HP +1、英雄装備には両方と攻撃速度 +20% が付きます。 affix は装備の概要、インベントリの一覧、HUD の攻撃速度に反映されます。旧セーブの装備は affix 0 として読み込みます。命中回復は 1 回の攻撃で最大 1 HP に制限し、複数装備や複数敵で積み上がらないようにしました。</p>
+  <figure>
+    <img src="img/affixes.webp" alt="affix付き装備のインベントリ。攻撃速度+26%、命中回復+1、星読みの護符。">
+    <figcaption>affix 付き装備。攻撃速度 +20% と命中回復 +1 が装備概要・一覧・HUD に反映される。</figcaption>
+  </figure>
+
+  <h2>スキルツリー — M2</h2>
+  <p>レベルごとに 1 ポイントを得て、Blade / Guard / Arcane の 3 分岐に振ります。各分岐は 4 ノード、うち 1 つが 2 ポイントの capstone です。前提ノード、未使用ポイント、所持金、振り直し（30G）を 1 画面にまとめ、ポーズメニューから開きます。ノードの効果は攻撃力、攻撃速度、会心、最大 HP、防御、ポーション回復、MP、スキルコスト、MP 自然回復などに実際に反映されます。</p>
+  <figure>
+    <img src="img/skills.webp" alt="スキルツリー画面。Blade、Guard、Arcaneの3列、未使用ポイント2、所持金45G、振り直し30G。">
+    <figcaption>M2 のスキルツリー。3 分岐 × 4 ノード。前提と capstone は「条件未達」で表示し、習得済みは金色の枠。ポーズメニューから開く。</figcaption>
+  </figure>
+
   <h2>今回の移植で変えたこと</h2>
   <table>
     <thead><tr><th>項目</th><th>kargui 版</th><th>Rust + raylib 版</th></tr></thead>
@@ -304,11 +370,13 @@ say so.</code></pre>
       <tr><td>経済</td><td>金、素材、賑わい、置屋レベル、訪問回数。売店で売却・購入・強化。宿 5G、祝福 20G、鍛冶装備 30G/強化 25G。死ぬと所持金半分。</td></tr>
       <tr><td>サービス</td><td>宿（ミア / 全回復）、鍛冶（セラ / 装備・強化）、教会（ノエル / 祝福）、祠（リリア / 物語）。賑わい 0/1/2/3 で解放。各施設に「話す」。</td></tr>
       <tr><td>置屋</td><td>リタ編。A 初回 / B 再訪 / C 初回の結び / D 再訪の結び。4 場面それぞれに専用 CG（CG-1〜CG-4）。タイプライター、選択肢、賑わい/レベル更新。</td></tr>
+      <tr><td>宿屋</td><td>ミア編。F 最初の夜 / G 朝。専用 CG（CG-6/7）。宿の「話す」→「夜を過ごす」で開始。</td></tr>
       <tr><td>祠</td><td>リリア編。E 森の祠。CG-5。賑わい 3 で解放、8 行の物語。</td></tr>
       <tr><td>旅の進捗</td><td>村→森→川→草原→リーフ村の到達段階を保存。HUD に「旅の目的」を表示。</td></tr>
+      <tr><td>スキルツリー</td><td>Blade / Guard / Arcane の 3 分岐 12 ノード。レベルごとに 1P、前提、capstone、30G で振り直し。ポーズメニューから開く。</td></tr>
       <tr><td>セーブ</td><td>JSON 1 スロット。装備、袋、祝福回数、階層/部屋も保存。洞窟セーブは同じ部屋から再開。ポーズから手動、村に戻る/置屋を出るときに自動。タイトルの「つづきから」。</td></tr>
-      <tr><td>音</td><td>BGM「Noa Village」、ヒット、コイン、レベルアップ、扉、ポーション、被弾、決定の効果音。</td></tr>
-      <tr><td>入力</td><td>キーボード、マウス、ゲームパッド（Generic X-Box pad をマッピングし、生 joystick もフォールバック）。</td></tr>
+      <tr><td>音</td><td>BGM はフィールド「Frontier - Field」と洞窟「Frontier - Depths」の 2 曲（Suno v6）。既存の <code>bgm.mp3</code> はフォールバック。ヒット、コイン、レベルアップ、扉、ポーション、被弾、決定の効果音。</td></tr>
+      <tr><td>入力</td><td>キーボード、マウス、ゲームパッド。左スティック移動、右スティック照準、A/B/X/Y 武器、R2 通常、L2 特殊、L1 MP、R1 HP、D-pad スキル、D-pad 下/L3 回避、R3 調べる。</td></tr>
       <tr><td>画面</td><td>タイトル、フィールド、売店、装備、置屋、ポーズ、ゲームオーバー。通常は全画面、ゲーム画面は 1600×900 基準。</td></tr>
 
     </tbody>
@@ -318,16 +386,16 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">7,329</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 7,427）</td></tr>
-      <tr><td>テスト</td><td class="num">61</td><td>economy 13、game 4、items 4、reveal 6、save 2、story 2、world 30。全部通る</td></tr>
+      <tr><td>Rust の行数</td><td class="num">9,921</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 133 行（合計 10,054）</td></tr>
+      <tr><td>テスト</td><td class="num">95</td><td>economy 13、game 4、items 4、reveal 6、save 2、story 2、world 30 + 操作系/D-pad/BGM/スキルツリー/湿原/affix の追加分。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.9 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
       <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
       <tr><td>フォント atlas</td><td class="num">616</td><td>96px atlas + bilinear。UI ソースと物語から走査したグリフ数</td></tr>
-      <tr><td>CG</td><td class="num">5</td><td>A〜E の専用 CG 5 枚（リタ 4 + リリア 1）。すべて 1280×720</td></tr>
-      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=8、cgs=5（1280×720）</td></tr>
+      <tr><td>CG</td><td class="num">7</td><td>A〜G の専用 CG 7 枚（リタ 4 + リリア 1 + ミア 2）。すべて 1280×720</td></tr>
+      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=11、cgs=7（1280×720）</td></tr>
       <tr><td>ゲームパッド</td><td class="num">1</td><td>Generic X-Box pad。GLFW マッピング登録 + 生 joystick フォールバック</td></tr>
-      <tr><td>スクリーンショット</td><td class="num">19 + 1</td><td><code>--shots</code> の 19 枚 + 全画面の実画面 1 枚</td></tr>
+      <tr><td>スクリーンショット</td><td class="num">25 + 1</td><td><code>--shots</code> の 25 枚（ミア 2 枚 + スキルツリー + 湿原/鬼火/affix）+ 全画面の実画面</td></tr>
       <tr><td>Claude の指摘</td><td class="num">9</td><td>1 回目 3 件 + 2 回目 6 件。8 件修正、エリートの 3 ダメージは仕様として残す</td></tr>
     </tbody>
   </table>
@@ -337,17 +405,17 @@ say so.</code></pre>
   <table>
     <thead><tr><th>要素</th><th>いま</th><th>伸ばすなら</th></tr></thead>
     <tbody>
-      <tr><td>物語・ヒロイン</td><td>リタ 4 場面 + リリア 1 場面</td><td>ミア（宿）、セラ（鍛冶）、ノエル（教会）の個別ルート。イベント CG、依頼、告白、结局。</td></tr>
+      <tr><td>物語・ヒロイン</td><td>リタ 4 場面 + リリア 1 場面 + ミア 2 場面</td><td>セラ（鍛冶）、ノエル（教会）の個別ルート。イベント CG、依頼、告白、结局。</td></tr>
       <tr><td>ダンジョン</td><td>1 フロア 3 室、罠、エリート、3 層ごとのボス</td><td>バイオーム、隠し部屋、層ごとの素材。ローグライトの緊張感を強める。</td></tr>
       <tr><td>戦闘</td><td>コンボ、会心、スキル 3 種、装備 3 スロット、ボス第 2 形態</td><td>敵ごとの攻撃パターン、盾/篭手/靴、状態異常、ボスの第 3 形態。</td></tr>
       <tr><td>街</td><td>売店 + 置屋 + 宿/鍛冶/教会/祠 + 装飾 3 段階</td><td>住民、依頼、露店、投資で施設の見た目が変わる。サービスごとのイベント。</td></tr>
       <tr><td>経済</td><td>売却、ポーション、剣強化、装備購入、宿/祝福/鍛冶</td><td>品揃え、価格変動、素材の種類、置屋への投資、村の税収。</td></tr>
-      <tr><td>置屋 / 祠</td><td>A〜E の 5 場面、各専用 CG（CG-1〜CG-5）</td><td>ヒロインごとの CG 差分、衣装、表情、イベント、CG ギャラリー、周回。</td></tr>
+      <tr><td>置屋 / 祠 / 宿</td><td>A〜G の 7 場面、各専用 CG（CG-1〜CG-7）</td><td>ヒロインごとの CG 差分、衣装、表情、イベント、CG ギャラリー、周回。</td></tr>
       <tr><td>セーブ</td><td>1 スロット、装備/袋/祝福/階層/部屋も保存</td><td>3 スロット、CG/実績、周回引き継ぎ、設定の保存。</td></tr>
       <tr><td>UI</td><td>キーボード/マウス/パッド、1600×900 固定</td><td>フルスクリーン、解像度スケーリング、設定画面、CG ギャラリー、文字速度。</td></tr>
-      <tr><td>音</td><td>BGM 1 曲 + SFX 7 種</td><td>洞窟/置屋/结局の BGM、環境音、ボイス。</td></tr>
+      <tr><td>音</td><td>BGM 2 曲 + SFX 7 種</td><td>置屋/结局/ボスの BGM、環境音、ボイス。</td></tr>
       <tr><td>演出</td><td>ダメージ数字、画面の揺れ、ヒットフラッシュ、スキル円</td><td>スラッシュの軌跡、パーティクル、被弾のけぞり、ボスの予兆。逆に「いらない」なら削る。</td></tr>
-      <tr><td>AI 分業</td><td>Claude Code が旅進捗を実装。レビューも中立仕様で実施</td><td>Codex ログイン後、UI/敵 AI/セーブ形式の次のスライスを分担。ブリーフと diff をレポートに残す。</td></tr>
+      <tr><td>AI 分業</td><td>Codex 実装 → Claude コードレビュー → Codex 修正 → Claude 画面レビューの 2 サイクル</td><td>M2 スキルツリー、M3 ルート、M4 敵、M5 マップ、M6 CyberSprite/Suno、M7 調整へ続ける。</td></tr>
     </tbody>
   </table>
 
@@ -368,7 +436,7 @@ cargo run --release
 # ロジックのセルフテスト（窓を開かない）
 cargo run --release -- --selftest
 
-# 19 枚のスクリーンショットを shots/ に出す
+# 25 枚のスクリーンショットを shots/ に出す
 cargo run --release -- --shots
 
 # アプリランチャー（SUPER+Space の fuzzel）から
@@ -380,35 +448,38 @@ cargo run --release -- --gamepad</code></pre>
   <table>
     <thead><tr><th>操作</th><th>キーボード</th><th>ゲームパッド</th></tr></thead>
     <tbody>
-      <tr><td>移動</td><td>WASD / 矢印</td><td>左スティック / D-pad</td></tr>
-      <tr><td>攻撃</td><td>J</td><td>A</td></tr>
-      <tr><td>回避</td><td>K / Space</td><td>X</td></tr>
-      <tr><td>調べる</td><td>E</td><td>B</td></tr>
-      <tr><td>ポーション</td><td>Q</td><td>Y</td></tr>
-      <tr><td>スキル 1 / 2 / 3</td><td>1 / 2 / 3</td><td>LB / RB / LT</td></tr>
-      <tr><td>装備</td><td>Tab / I</td><td>Select</td></tr>
-      <tr><td>装備/外す</td><td>Enter</td><td>A</td></tr>
-      <tr><td>捨てる（装備画面）</td><td>Delete / Backspace</td><td>X</td></tr>
+      <tr><td>移動</td><td>WASD / 矢印</td><td>左スティック</td></tr>
+      <tr><td>向き / 照準</td><td>マウス</td><td>右スティック（離しても保持）</td></tr>
+      <tr><td>武器 1 / 2 / 3 / 4</td><td>1 / 2 / 3 / 4</td><td>A / B / X / Y</td></tr>
+      <tr><td>通常攻撃</td><td>J</td><td>R2</td></tr>
+      <tr><td>特殊攻撃</td><td>L</td><td>L2</td></tr>
+      <tr><td>HP ポーション</td><td>Q</td><td>R1</td></tr>
+      <tr><td>MP ポーション</td><td>F</td><td>L1</td></tr>
+      <tr><td>回避</td><td>K / Space</td><td>D-pad 下 / L3</td></tr>
+      <tr><td>調べる</td><td>E</td><td>R3</td></tr>
+      <tr><td>スキル 1 / 2 / 3</td><td>Shift+1 / 2 / 3</td><td>D-pad 左 / 上 / 右</td></tr>
+      <tr><td>装備</td><td>Tab / I</td><td>Back / View</td></tr>
       <tr><td>決定</td><td>Enter</td><td>A</td></tr>
-      <tr><td>ポーズ</td><td>Esc</td><td>Start</td></tr>
+      <tr><td>ポーズ</td><td>Esc</td><td>Start / Menu</td></tr>
     </tbody>
   </table>
 
   <h2>検証したこと</h2>
   <ul>
-    <li><code>cargo test</code> — 61 本すべて成功（Claude Code の旅進捗 4 本を含む）。</li>
-    <li><code>--selftest</code> — <code>selftest: ok; story scenes=8 start=rita gold=25 prosperity=1 brothel_level=1 cgs=5 (1280x720)</code>。</li>
-    <li><code>--shots</code> — 19 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪、教会メニュー、宿の会話、成長した村、森、川、草原、リーフ村。</li>
+    <li><code>cargo test</code> — 95 本すべて成功（操作系・D-pad スキル・BGM 選択・スキルツリー・湿原/鬼火/affix を含む）。</li>
+    <li><code>--selftest</code> — <code>selftest: ok; story scenes=11 start=rita gold=25 prosperity=1 brothel_level=1 cgs=7 (1280x720)</code>。ミア 2 枚を含む 7 枚を確認。</li>
+    <li><code>--shots</code> — 25 枚を生成。既存 19 枚にミアの夜（20）、朝（21）、スキルツリー（22）、湿原（23）、鬼火（24）、affix（25）を追加。</li>
     <li>全画面 — <code>run.sh</code> から起動し、Hyprland の <code>hyprctl clients</code> で <code>fullscreen: 2</code>、1920×1080 の実画面を確認。</li>
     <li>ゲームパッド — <code>--gamepad</code> で <code>mapped: 1</code>、GUID <code>03000000373500009310000096010000</code>、生入力 15 buttons / 6 axes を確認。GLFW マッピングと生 joystick フォールバックを追加。</li>
     <li>建物の当たり判定 — 体全体 12×15 のボックスに変更。<code>player_head_cannot_enter_the_shop_facade</code> で壁の前後を確認。</li>
     <li>実機入力 — タイトルから開始、村の移動、装備画面の開閉（Tab）、ポーズ → 装備 → ポーズ → フィールドの往復、スキル 1 の発動（MP 74/100、CD 4.6 秒）をキーボードで確認。</li>
     <li>セーブ — <code>~/.local/share/frontier-raylib/save.json</code> に書き出し、タイトルの「つづきから」で復帰。装備・袋・祝福回数・洞窟の部屋も round-trip するテストあり。</li>
     <li><code>--gamepad</code> — <code>Generic X-Box pad</code> を 1 台検出。</li>
-    <li>CG — A〜E が <code>assets/cg/rita_first.png</code>、<code>rita_again.png</code>、<code>rita_end.png</code>、<code>rita_again_end.png</code>、<code>elf.png</code> をそれぞれ表示することをスクリーンショットで確認。Lilia は祠の解放後に読む。</li>
+    <li>CG — A〜G が <code>assets/cg/rita_first.png</code>、<code>rita_again.png</code>、<code>rita_end.png</code>、<code>rita_again_end.png</code>、<code>elf.png</code>、<code>mia_first.png</code>、<code>mia_end.png</code> を表示。ミアは宿の「話す」→「夜を過ごす」で読む。</li>
     <li>Claude Code のレビュー — 1 回目は中立プロンプトで 3 件、2 回目はサービス/部屋/セーブの diff で 6 件。8 件修正し、<code>cargo test</code> で回帰を確認。エリートの 3 ダメージだけはバランス判断として残した。</li>
-    <li>Claude Code の実装 — 中立ブリーフから旅の進捗・HUD 目的・セーブ・4 テストを実装。成人向けデータは読ませていない。</li>
-    <li>フォント — 36px の atlas を 96px に上げ、bilinear フィルタを設定。UI ソースと物語から 616 グリフを収集し、以前の「?」表示も解消。</li>
+    <li>Codex の実装 — 中立ブリーフから 4 武器、両スティック、D-pad スキル、BGM 切り替えを実装。Claude Code のコード／画面レビューを 1 サイクル回し、M1.5 で修正。</li>
+    <li>Claude Code のレビュー — サイクル 1 はコード 17 件・画面 8 件。Codex が採用分を修正し、<code>cargo test</code> と <code>--shots</code> で再確認。</li>
+    <li>フォント — 96px atlas に mipmap を生成し、trilinear に変更。小さい文字を 18–21px に上げ、以前の「?」表示も解消。</li>
   </ul>
 
   <h2>残った制約</h2>
@@ -417,13 +488,13 @@ cargo run --release -- --gamepad</code></pre>
     <li>ゲーム画面の基準は 1600×900。通常起動は全画面で、モニタに合わせて拡大・レターボックスする。ウィンドウド起動の切り替えは未実装。</li>
     <li>フィールドは村→森→川→草原→リーフ村の 5 面。左右端でシームレスに移動する。洞窟は寄り道として残る。</li>
     <li>ダンジョンは 1 フロア 3 室 + 3 層ごとのボスまで。バイオーム、隠し部屋、複数フロアの分岐はまだない。</li>
-    <li>ヒロインはリタとリリア、BGM は 1 曲。ミア/セラ/ノエルはサービス会話のみで、個別の CG シーンはない。</li>
-    <li>A〜E の CG は Qwen Edit Uncensored で生成した。同じキャラ・部屋を保っているが、顔の描き方は完全には一致しない。気になる場面は CG ボードの ID で個別に直す。</li>
+    <li>ヒロインはリタ、リリア、ミア。セラ/ノエルはサービス会話のみで、個別の CG シーンはまだない。BGM は 2 曲 + フォールバック。</li>
+    <li>A〜G の CG は Qwen Edit Uncensored / Qwen Image 3 Uncensored で生成した。同じキャラ・部屋を保っているが、顔の描き方は完全には一致しない。気になる場面は CG ボードの ID で個別に直す。</li>
     <li>サービス会話は CG を持たず、村の背景を使う。宿/鍛冶/教会/祠の内装 CG はまだない。</li>
     <li>エリートの接触 3 ダメージは B2 の 3 HP 即死があり得る。バランス判断として残した。</li>
     <li>Noto Sans CJK の TTC は raylib 6.0 で豆腐になったため、単体 OTF を <code>assets/</code> に置いている（16 MiB）。</li>
     <li>装備画面のマウス操作は行の選択まで。装備/外すは Enter / A。ドラッグ＆ドロップは未対応。</li>
-    <li><code>--shots</code> は状態を 4 フレーム描いてから撮る。Xvfb / GL のタイミングで 1 枚前の状態が混ざるのを避け、最終版は全 19 枚を確認した。</li>
+    <li><code>--shots</code> は状態を 4 フレーム描いてから撮る。Xvfb / GL のタイミングで 1 枚前の状態が混ざるのを避け、最終版は全 25 枚を確認した。</li>
     <li>成人向け CG と文章はデータ側のみ。コード側に成人語はないが、年齢確認の仕組みはレポートの注記だけ。</li>
   </ul>
 
@@ -437,16 +508,21 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td><code>src/items.rs</code></td><td>装備、レアリティ、ドロップ生成、袋</td></tr>
       <tr><td><code>src/economy.rs</code> / <code>story.rs</code> / <code>reveal.rs</code></td><td>中立な経済とサービス、データ駆動シナリオ、タイプライター</td></tr>
       <tr><td><code>src/save.rs</code></td><td>JSON セーブ。祝福回数、洞窟の階層/部屋、装備、袋</td></tr>
-      <tr><td><code>src/assets.rs</code></td><td>画像、フォント atlas、BGM、効果音の読み込み</td></tr>
+      <tr><td><code>src/skills.rs</code></td><td>3 分岐 12 ノードのスキルツリー、ポイント、前提、振り直し</td></tr>
+      <tr><td><code>src/assets.rs</code></td><td>画像、フォント atlas、BGM のゾーン切り替え、効果音の読み込み</td></tr>
       <tr><td><code>assets/brothel.story</code></td><td>成人向けの文章と選択肢（データ）。各場面の <code>@cg</code> キー</td></tr>
-      <tr><td><code>assets/cg/*.png</code></td><td>A〜E の専用 CG（リタ 4 + リリア 1、1280×720）</td></tr>
+      <tr><td><code>assets/cg/*.png</code></td><td>A〜G の専用 CG（リタ 4 + リリア 1 + ミア 2、1280×720）</td></tr>
+      <tr><td><code>assets/bgm/{field,depths}.mp3</code></td><td>Suno v6 のフィールド / 洞窟 BGM。<code>bgm.mp3</code> はフォールバック</td></tr>
+      <tr><td><code>assets/cyber/{bat,wisp}.{csprite,png}</code></td><td>CyberSprite 0.1.0 で作った 16×16 の敵アイコン（鬼火は M3 で使用）</td></tr>
+      <tr><td><code>assets/marsh.png</code></td><td><code>tools/gen_maps.py</code> seed 27 で生成した灯火の湿原（320×180）</td></tr>
       <tr><td><code>assets/{village,forest,river,meadow,leaf}.png</code></td><td>村と 4 つの屋外ゾーン（320×180）</td></tr>
       <tr><td><code>assets/*.png</code></td><td>洞窟、アトラス、スライム、旧 CG / 原画</td></tr>
-      <tr><td><code>tools/implementation-brief.md</code></td><td>Claude Code に渡した中立な旅進捗の仕様</td></tr>
+      <tr><td><code>tools/agent-loop/</code></td><td>Codex 実装 / Claude レビューのブリーフ、評価軸、プロンプト、ログ（M1–M3）</td></tr>
+      <tr><td><code>tools/implementation-brief.md</code></td><td>初期の旅進捗スライス（履歴）</td></tr>
       <tr><td><code>tools/gen_maps.py</code></td><td>森・川・草原・リーフ村の PNG 生成</td></tr>
       <tr><td><code>tools/cg_review.py</code></td><td>CG・セリフ確認ボードの生成</td></tr>
       <tr><td><code>tools/claude-review-prompt.txt</code> / <code>claude-review.md</code></td><td>中立プロンプトとレビュー結果</td></tr>
-      <tr><td><code>shots/</code></td><td><code>--shots</code> の出力（19 枚）</td></tr>
+      <tr><td><code>shots/</code> / <code>reviews/</code></td><td><code>--shots</code> の 22 枚と、Codex/Claude の実装・レビュー記録</td></tr>
     </tbody>
   </table>
 </main>
