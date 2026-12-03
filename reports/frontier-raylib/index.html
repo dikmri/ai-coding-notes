@@ -54,7 +54,7 @@
 </header>
 
 <main id="main" class="report">
-  <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+  <p class="kicker">実験レポート ・ 2026 年 12 月 4 日</p>
   <h1>辺境の冒険者と小さな置屋 — Rust + raylib で作るミニエロゲと AI 分業</h1>
   <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具、3 室構成のフロア、罠、エリート、ボス第 2 形態まで足しています。村には宿・鍛冶・教会・祠の 4 施設が賑わいで順に開き、成人向けの CG は A〜E の場面ごとに別画像を用意しました。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業も試しました。</p>
   <p>
@@ -99,6 +99,32 @@ say so.</code></pre>
   <p>修正には回帰テストを添えました（<code>combo_cycles_after_the_third_hit</code>、<code>dodge_keeps_a_longer_post_hit_invulnerability</code>、<code>blessing_raises_max_hp_and_survives_save</code>、<code>room_survives_save_roundtrip</code>）。プロンプトと返答の要約は <code>tools/claude-review-prompt.txt</code> と <code>tools/claude-review.md</code> に残しています。</p>
   <p>分業の境界は「コードに成人語を書かない」だけではありません。<strong>実装部隊に渡す仕様から固有名詞・成人語・CG の存在を消す</strong>、という運用にしました。ゲーム側は <code>Story</code> が <code>assets/brothel.story</code> を読むだけなので、戦闘モジュールは置屋を知りません。</p>
 
+  <h2>今回の受け入れ修正</h2>
+  <p>実機で確認した 3 点を修正しました。</p>
+  <table>
+    <thead><tr><th>問題</th><th>原因</th><th>修正</th><th>確認</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>接続中のゲームパッドで操作できない</td>
+        <td><code>Generic X-Box pad</code> に GLFW のゲームパッドマッピングがなく、<code>is_gamepad_button_down</code> が常に false だった</td>
+        <td>GUID <code>03000000373500009310000096010000</code> に標準 Xbox レイアウトを登録。さらに生の joystick 入力を読むフォールバックを追加</td>
+        <td><code>--gamepad</code> で <code>mapped: 1</code>、<code>raw buttons: 15, axes: 6</code> を確認</td>
+      </tr>
+      <tr>
+        <td>全画面で起動しない</td>
+        <td>起動時のウィンドウがウィンドウ表示のままだった</td>
+        <td>通常起動は <code>.fullscreen()</code>。1600×900 のゲーム画面を 2D カメラでモニタへ拡大し、余白はレターボックスに。スクリーンショット時だけウィンドウド</td>
+        <td>Hyprland で <code>fullscreen: 2</code>、1920×1080 の実画面を確認</td>
+      </tr>
+      <tr>
+        <td>建物にキャラがめり込む</td>
+        <td>当たり判定が足元の 10×9 だけで、16×15 のスプライト上半身が建物に入っていた</td>
+        <td>当たり判定を体全体の 12×15 に変更。店・宿の前の立ち位置も 12px 下げた</td>
+        <td><code>player_head_cannot_enter_the_shop_facade</code> を追加。壁の前後で衝突が切り替わることを確認</td>
+      </tr>
+    </tbody>
+  </table>
+
   <h2>全体像</h2>
   <p>村で唯一の冒険者カイが、洞窟で稼ぎ、素材を売り、月の宿に通う。通うほど村の賑わいと置屋のレベルが上がり、村の見た目が変わる。死ぬと所持金の半分を失うが、レベルと装備は残る。今回は洞窟が 1 フロア 3 室（出口は 3 室目）になり、罠・エリート・ボス第 2 形態が加わりました。村では賑わい 0/1/2/3 で宿・鍛冶・教会・祠が開き、回復・装備・祝福・リリアの物語を提供します。</p>
   <table>
@@ -118,6 +144,10 @@ say so.</code></pre>
     <figure>
       <img src="img/title.webp" alt="タイトル画面。村の背景の上に作品名と「はじめる」「おわる」のボタン。">
       <figcaption>タイトル。セーブがあると「つづきから」が増える。背景は村のピクセル画をそのまま使う。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/fullscreen.webp" alt="1920×1080 の全画面で起動したタイトル。上下左右に黒帯がなく、ゲーム画面がモニタ全体に拡大されている。">
+      <figcaption>全画面起動。1600×900 のゲーム画面を 2D カメラで 1920×1080 に拡大し、アスペクト比が違う場合はレターボックスにする。</figcaption>
     </figure>
     <figure>
       <img src="img/village.webp" alt="ノア村のフィールド。HUD に HP、MP、XP、攻撃、会心、速度、金、素材、ポーション、剣、賑わい、置屋レベル。スキル 3 枠も表示。">
@@ -211,8 +241,9 @@ say so.</code></pre>
       <tr><td>祠</td><td>リリア編。E 森の祠。CG-5。賑わい 3 で解放、8 行の物語。</td></tr>
       <tr><td>セーブ</td><td>JSON 1 スロット。装備、袋、祝福回数、階層/部屋も保存。洞窟セーブは同じ部屋から再開。ポーズから手動、村に戻る/置屋を出るときに自動。タイトルの「つづきから」。</td></tr>
       <tr><td>音</td><td>BGM「Noa Village」、ヒット、コイン、レベルアップ、扉、ポーション、被弾、決定の効果音。</td></tr>
-      <tr><td>入力</td><td>キーボード、マウス、ゲームパッド（Generic X-Box pad を検出）。</td></tr>
-      <tr><td>画面</td><td>タイトル、フィールド、売店、装備、置屋、ポーズ、ゲームオーバー。1600×900 固定。</td></tr>
+      <tr><td>入力</td><td>キーボード、マウス、ゲームパッド（Generic X-Box pad をマッピングし、生 joystick もフォールバック）。</td></tr>
+      <tr><td>画面</td><td>タイトル、フィールド、売店、装備、置屋、ポーズ、ゲームオーバー。通常は全画面、ゲーム画面は 1600×900 基準。</td></tr>
+
     </tbody>
   </table>
 
@@ -220,16 +251,16 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">6,683</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 6,781）</td></tr>
-      <tr><td>テスト</td><td class="num">55</td><td>economy 13、game 4、items 4、reveal 6、save 1、story 2、world 25。全部通る</td></tr>
+      <tr><td>Rust の行数</td><td class="num">6,825</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 6,923）</td></tr>
+      <tr><td>テスト</td><td class="num">56</td><td>economy 13、game 4、items 4、reveal 6、save 1、story 2、world 26。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.9 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
       <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
       <tr><td>フォント atlas</td><td class="num">605</td><td>UI ソースと物語から走査したグリフ数</td></tr>
       <tr><td>CG</td><td class="num">5</td><td>A〜E の専用 CG 5 枚（リタ 4 + リリア 1）。すべて 1280×720</td></tr>
       <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=8、cgs=5（1280×720）</td></tr>
-      <tr><td>ゲームパッド</td><td class="num">1</td><td>raylib が Generic X-Box pad を検出</td></tr>
-      <tr><td>スクリーンショット</td><td class="num">15</td><td><code>--shots</code>。タイトルからサービス、成長した村、リリアまで</td></tr>
+      <tr><td>ゲームパッド</td><td class="num">1</td><td>Generic X-Box pad。GLFW マッピング登録 + 生 joystick フォールバック</td></tr>
+      <tr><td>スクリーンショット</td><td class="num">15 + 1</td><td><code>--shots</code> の 15 枚 + 全画面の実画面 1 枚</td></tr>
       <tr><td>Claude の指摘</td><td class="num">9</td><td>1 回目 3 件 + 2 回目 6 件。8 件修正、エリートの 3 ダメージは仕様として残す</td></tr>
     </tbody>
   </table>
@@ -298,9 +329,12 @@ cargo run --release -- --gamepad</code></pre>
 
   <h2>検証したこと</h2>
   <ul>
-    <li><code>cargo test</code> — 55 本すべて成功。</li>
+    <li><code>cargo test</code> — 56 本すべて成功。</li>
     <li><code>--selftest</code> — <code>selftest: ok; story scenes=8 start=rita gold=25 prosperity=1 brothel_level=1 cgs=5 (1280x720)</code>。</li>
     <li><code>--shots</code> — 15 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪、教会メニュー、宿の会話、成長した村。</li>
+    <li>全画面 — <code>run.sh</code> から起動し、Hyprland の <code>hyprctl clients</code> で <code>fullscreen: 2</code>、1920×1080 の実画面を確認。</li>
+    <li>ゲームパッド — <code>--gamepad</code> で <code>mapped: 1</code>、GUID <code>03000000373500009310000096010000</code>、生入力 15 buttons / 6 axes を確認。GLFW マッピングと生 joystick フォールバックを追加。</li>
+    <li>建物の当たり判定 — 体全体 12×15 のボックスに変更。<code>player_head_cannot_enter_the_shop_facade</code> で壁の前後を確認。</li>
     <li>実機入力 — タイトルから開始、村の移動、装備画面の開閉（Tab）、ポーズ → 装備 → ポーズ → フィールドの往復、スキル 1 の発動（MP 74/100、CD 4.6 秒）をキーボードで確認。</li>
     <li>セーブ — <code>~/.local/share/frontier-raylib/save.json</code> に書き出し、タイトルの「つづきから」で復帰。装備・袋・祝福回数・洞窟の部屋も round-trip するテストあり。</li>
     <li><code>--gamepad</code> — <code>Generic X-Box pad</code> を 1 台検出。</li>
@@ -311,8 +345,8 @@ cargo run --release -- --gamepad</code></pre>
 
   <h2>残った制約</h2>
   <ul>
-    <li>ゲームパッドは検出まで。全ボタンの実機確認はしていない。</li>
-    <li>画面は 1600×900 固定。フルスクリーンと解像度スケーリングは未対応。</li>
+    <li>ゲームパッドは GLFW マッピング登録と生 joystick フォールバックまで。全ボタンの実機確認はまだ。</li>
+    <li>ゲーム画面の基準は 1600×900。通常起動は全画面で、モニタに合わせて拡大・レターボックスする。ウィンドウド起動の切り替えは未実装。</li>
     <li>ダンジョンは 1 フロア 3 室 + 3 層ごとのボスまで。バイオーム、隠し部屋、複数フロアの分岐はまだない。</li>
     <li>ヒロインはリタとリリア、BGM は 1 曲。ミア/セラ/ノエルはサービス会話のみで、個別の CG シーンはない。</li>
     <li>A〜E の CG は Qwen Edit Uncensored で生成した。同じキャラ・部屋を保っているが、顔の描き方は完全には一致しない。気になる場面は CG ボードの ID で個別に直す。</li>
