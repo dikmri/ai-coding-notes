@@ -71,8 +71,8 @@
     <thead><tr><th>役割</th><th>見せるもの</th><th>任せること</th><th>隠すもの</th></tr></thead>
     <tbody>
       <tr><td>オーケストレーター</td><td>全体</td><td>エロ文章、CG の発注・選定、scene 構成、統合、最終判断</td><td>—</td></tr>
-      <tr><td>Claude Code（検証部隊）</td><td><code>src/world.rs</code>、<code>src/items.rs</code>、中立なプロンプト</td><td>戦闘・投射物・クールダウン・インベントリ・セーブのレビュー</td><td><code>assets/brothel.story</code>、CG、ヒロイン名、成人語</td></tr>
-      <tr><td>将来の実装部隊</td><td>中立なモジュール仕様とテスト</td><td>UI、経済、敵 AI、セーブ形式などの実装</td><td>物語の固有名詞と成人向け文脈</td></tr>
+      <tr><td>Claude Code（実装・検証部隊）</td><td>中立なブリーフ、<code>src/</code>、テスト</td><td>旅の進捗・HUD objective の実装、戦闘/サービス/セーブのレビュー</td><td><code>assets/brothel.story</code>、CG、ヒロイン名、成人語</td></tr>
+      <tr><td>Codex CLI</td><td>中立なモジュール仕様とテスト</td><td>次の実装スライス（UI、敵 AI、セーブ形式など）</td><td>物語の固有名詞と成人向け文脈</td></tr>
     </tbody>
   </table>
   <p>実際に Claude Code へ渡したプロンプトはこれだけです。</p>
@@ -124,6 +124,10 @@ say so.</code></pre>
       </tr>
     </tbody>
   </table>
+
+  <h3>実装部隊への切り替え</h3>
+  <p>今回から、エロ以外の実装を Claude Code に渡す運用へ切り替えました。中立な仕様は <code>tools/implementation-brief.md</code> に置き、旅の進捗ステージ、HUD の目的表示、セーブへの保存、4 本の回帰テストを Claude Code が実装しました。成人向けデータは読ませず、依存追加もなしです。</p>
+  <p>Codex CLI も <code>bunx @openai/codex</code> で導入済みですが、この環境ではまだ未ログインです。ログイン後は同じ中立ブリーフを渡して、次のスライスを分担させられます。</p>
 
   <h2>全体像</h2>
   <p>村で唯一の冒険者カイが、洞窟で稼ぎ、素材を売り、月の宿に通う。通うほど村の賑わいと置屋のレベルが上がり、村の見た目が変わる。死ぬと所持金の半分を失うが、レベルと装備は残る。今回は洞窟が 1 フロア 3 室（出口は 3 室目）になり、罠・エリート・ボス第 2 形態が加わりました。村では賑わい 0/1/2/3 で宿・鍛冶・教会・祠が開き、回復・装備・祝福・リリアの物語を提供します。</p>
@@ -301,6 +305,7 @@ say so.</code></pre>
       <tr><td>サービス</td><td>宿（ミア / 全回復）、鍛冶（セラ / 装備・強化）、教会（ノエル / 祝福）、祠（リリア / 物語）。賑わい 0/1/2/3 で解放。各施設に「話す」。</td></tr>
       <tr><td>置屋</td><td>リタ編。A 初回 / B 再訪 / C 初回の結び / D 再訪の結び。4 場面それぞれに専用 CG（CG-1〜CG-4）。タイプライター、選択肢、賑わい/レベル更新。</td></tr>
       <tr><td>祠</td><td>リリア編。E 森の祠。CG-5。賑わい 3 で解放、8 行の物語。</td></tr>
+      <tr><td>旅の進捗</td><td>村→森→川→草原→リーフ村の到達段階を保存。HUD に「旅の目的」を表示。</td></tr>
       <tr><td>セーブ</td><td>JSON 1 スロット。装備、袋、祝福回数、階層/部屋も保存。洞窟セーブは同じ部屋から再開。ポーズから手動、村に戻る/置屋を出るときに自動。タイトルの「つづきから」。</td></tr>
       <tr><td>音</td><td>BGM「Noa Village」、ヒット、コイン、レベルアップ、扉、ポーション、被弾、決定の効果音。</td></tr>
       <tr><td>入力</td><td>キーボード、マウス、ゲームパッド（Generic X-Box pad をマッピングし、生 joystick もフォールバック）。</td></tr>
@@ -313,8 +318,8 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">7,144</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 7,242）</td></tr>
-      <tr><td>テスト</td><td class="num">57</td><td>economy 13、game 4、items 4、reveal 6、save 1、story 2、world 27。全部通る</td></tr>
+      <tr><td>Rust の行数</td><td class="num">7,329</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 98 行（合計 7,427）</td></tr>
+      <tr><td>テスト</td><td class="num">61</td><td>economy 13、game 4、items 4、reveal 6、save 2、story 2、world 30。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.9 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
       <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
@@ -342,7 +347,7 @@ say so.</code></pre>
       <tr><td>UI</td><td>キーボード/マウス/パッド、1600×900 固定</td><td>フルスクリーン、解像度スケーリング、設定画面、CG ギャラリー、文字速度。</td></tr>
       <tr><td>音</td><td>BGM 1 曲 + SFX 7 種</td><td>洞窟/置屋/结局の BGM、環境音、ボイス。</td></tr>
       <tr><td>演出</td><td>ダメージ数字、画面の揺れ、ヒットフラッシュ、スキル円</td><td>スラッシュの軌跡、パーティクル、被弾のけぞり、ボスの予兆。逆に「いらない」なら削る。</td></tr>
-      <tr><td>AI 分業</td><td>Claude に中立な戦闘レビューと、サービス/部屋/セーブのレビューを依頼</td><td>実装スライス（UI、敵 AI、セーブ形式）を丸ごと渡す。プロンプトと diff をレポートに残す。</td></tr>
+      <tr><td>AI 分業</td><td>Claude Code が旅進捗を実装。レビューも中立仕様で実施</td><td>Codex ログイン後、UI/敵 AI/セーブ形式の次のスライスを分担。ブリーフと diff をレポートに残す。</td></tr>
     </tbody>
   </table>
 
@@ -353,7 +358,7 @@ say so.</code></pre>
     <li>エリートの接触 3 ダメージは、B2 の 3 HP 即死を含めてこのままでよいか。2 に下げるか、予兆を付けるか。</li>
     <li>画面のトーンは「ピクセル画 + アニメ CG」のままでよいか。CG の枚数と解像度。</li>
     <li>ダメージ数字・画面の揺れ・ポーション・売店・スキルのうち、いらないものはあるか。</li>
-    <li>AI 分業はレビューまでか、実装まで渡すか。渡すならどのモジュールからか。</li>
+    <li>AI 分業は実装まで切り替えた。次はどのスライス（敵 AI、UI、イベント）を Codex/Claude に渡すか。</li>
   </ul>
 
   <h2>動かし方</h2>
@@ -391,7 +396,7 @@ cargo run --release -- --gamepad</code></pre>
 
   <h2>検証したこと</h2>
   <ul>
-    <li><code>cargo test</code> — 57 本すべて成功。</li>
+    <li><code>cargo test</code> — 61 本すべて成功（Claude Code の旅進捗 4 本を含む）。</li>
     <li><code>--selftest</code> — <code>selftest: ok; story scenes=8 start=rita gold=25 prosperity=1 brothel_level=1 cgs=5 (1280x720)</code>。</li>
     <li><code>--shots</code> — 19 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪、教会メニュー、宿の会話、成長した村、森、川、草原、リーフ村。</li>
     <li>全画面 — <code>run.sh</code> から起動し、Hyprland の <code>hyprctl clients</code> で <code>fullscreen: 2</code>、1920×1080 の実画面を確認。</li>
@@ -402,6 +407,7 @@ cargo run --release -- --gamepad</code></pre>
     <li><code>--gamepad</code> — <code>Generic X-Box pad</code> を 1 台検出。</li>
     <li>CG — A〜E が <code>assets/cg/rita_first.png</code>、<code>rita_again.png</code>、<code>rita_end.png</code>、<code>rita_again_end.png</code>、<code>elf.png</code> をそれぞれ表示することをスクリーンショットで確認。Lilia は祠の解放後に読む。</li>
     <li>Claude Code のレビュー — 1 回目は中立プロンプトで 3 件、2 回目はサービス/部屋/セーブの diff で 6 件。8 件修正し、<code>cargo test</code> で回帰を確認。エリートの 3 ダメージだけはバランス判断として残した。</li>
+    <li>Claude Code の実装 — 中立ブリーフから旅の進捗・HUD 目的・セーブ・4 テストを実装。成人向けデータは読ませていない。</li>
     <li>フォント — 36px の atlas を 96px に上げ、bilinear フィルタを設定。UI ソースと物語から 616 グリフを収集し、以前の「?」表示も解消。</li>
   </ul>
 
@@ -436,6 +442,7 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td><code>assets/cg/*.png</code></td><td>A〜E の専用 CG（リタ 4 + リリア 1、1280×720）</td></tr>
       <tr><td><code>assets/{village,forest,river,meadow,leaf}.png</code></td><td>村と 4 つの屋外ゾーン（320×180）</td></tr>
       <tr><td><code>assets/*.png</code></td><td>洞窟、アトラス、スライム、旧 CG / 原画</td></tr>
+      <tr><td><code>tools/implementation-brief.md</code></td><td>Claude Code に渡した中立な旅進捗の仕様</td></tr>
       <tr><td><code>tools/gen_maps.py</code></td><td>森・川・草原・リーフ村の PNG 生成</td></tr>
       <tr><td><code>tools/cg_review.py</code></td><td>CG・セリフ確認ボードの生成</td></tr>
       <tr><td><code>tools/claude-review-prompt.txt</code> / <code>claude-review.md</code></td><td>中立プロンプトとレビュー結果</td></tr>
