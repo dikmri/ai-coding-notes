@@ -51,6 +51,48 @@
       </a>
     </li>
     <li>
+      <a href="frontier-cg-review/">
+        <p class="kicker">レビュー ・ 2026 年 12 月 3 日</p>
+        <h2>辺境の冒険者と小さな置屋 — エロCG・セリフ確認ボード</h2>
+        <p>成人向けCGが出る場面をA〜Dの場面IDとCG-1/CG-2の画像IDで整理し、CGとセリフ全文、選択肢、行番号を1ページにまとめました。assets/brothel.storyから自動生成し、現在は@cgが描画に使われず全場面がCG-1を共有している実装メモも併記しています。</p>
+      </a>
+    </li>
+    <li>
+      <a href="frontier-raylib/">
+        <p class="kicker">ゲーム ・ 2026 年 12 月 3 日</p>
+        <h2>辺境の冒険者と小さな置屋 — Rust + raylib で作るミニエロゲと AI 分業</h2>
+        <p>kargui 版のアクション/経済縦切りを Rust + raylib に移植し、スキル、装備、インベントリ、3層ごとのボス、敵の飛び道具まで足しました。成人向けの文章と CG はデータ側に閉じ込め、Claude Code には物語を隠した仕様で戦闘レビューを依頼。検出した3件のバグ修正と12枚のスクリーンショットをまとめています。</p>
+      </a>
+    </li>
+    <li>
+      <a href="raylib-rust-vs-cpp/">
+        <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+        <h2>Rust + raylib はエロゲの土台になるか — C++ raylib / kargui との実測比較</h2>
+        <p>C++ 版は SDL2、Rust 版は kargui。raylib に載せ替える価値を確かめるため、同じ raylib 6.0 を C++ と Rust から呼び、20,000 矩形/フレームの描画時間、ビルド時間、日本語フォントの扱いを測りました。差はノイズ範囲で、Rust 側の課題はフォント周りだと分かりました。</p>
+      </a>
+    </li>
+    <li>
+      <a href="openfan/">
+        <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+        <h2>openFANZA — FANZA × DLsite を統合する C++/GTK4 ポータル</h2>
+        <p>Brave の「FANZA プレビュー」を C++20 + GTK4 + WebKitGTK に移植し、FANZA / DLsite の横断検索、動画プレビュー、マンガビューア、お気に入り、ローカル保存を付けました。拡張の content script を動かす Chrome API shim と、検索・保存の実測をまとめています。</p>
+      </a>
+    </li>
+    <li>
+      <a href="shiori/">
+        <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+        <h2>HTML レポートを 1 か所に — ビューア「栞 / Shiori」</h2>
+        <p>C++20 + GTK4 + WebKitGTK で、レポートをまとめて開くビューアを作りました。catalog.ini の管理ルール、タブ、検索、明暗テーマ、起動・メモリの実測をまとめています。</p>
+      </a>
+    </li>
+    <li>
+      <a href="cpp-notepad/">
+        <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+        <h2>C++ でメモ帳を作る — 12 のメモリ安全ルールと Rust との比較</h2>
+        <p>C++20 + GTK4 でメモ帳「墨」を作り、AI に守らせる 12 のルールを決めました。ASan/UBSan・fuzz・Valgrind で確かめ、同じ画面を Rust + GTK4 でも作って起動・メモリ・検索・ビルド時間を比較しています。</p>
+      </a>
+    </li>
+    <li>
       <a href="kaishu/">
         <p class="kicker">試せる実験 ・ 2026 年 11 月 30 日（音が出ます）</p>
         <h2>日本のギャンブル 8 種類に同じ額を入れ続けると、いくら戻るか</h2>
@@ -149,7 +191,7 @@
       </a>
     </li>
   </ul>
-  <p class="foot"><a href="../">図鑑の表紙へ戻る</a></p>
+  <p class="foot"><a href="../">図鑑の表紙へ戻る</a> ・ <a href="README.md">レポートの棚のルール</a></p>
 </main>
 </body>
 </html>
