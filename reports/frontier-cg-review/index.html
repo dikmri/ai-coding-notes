@@ -67,14 +67,14 @@ th { color:var(--muted); font-size:.8rem; }
 <div class="wrap">
 <p class="kicker">18+ / ゲーム素材レビュー ・ 2026-12-03</p>
 <h1>エロCG・セリフ確認ボード</h1>
-<p>『辺境の冒険者と小さな置屋』の成人向け CG と、その CG が出る場面のセリフを 1 ページにまとめました。修正指示は <strong>A〜D</strong>（場面）または <strong>CG-1〜CG-5</strong>（画像）で指定できます。</p>
+<p>『辺境の冒険者と小さな置屋』の成人向け CG と、その CG が出る場面のセリフを 1 ページにまとめました。修正指示は <strong>A〜E</strong>（場面）または <strong>CG-1〜CG-5</strong>（画像）で指定できます。</p>
 <div class="note">
 <p><strong>指示の例</strong></p>
 <ul>
 <li><code>A の CG を修正</code> → A が使う CG-1（<code>assets/cg/rita_first.png</code>）を差し替え。</li>
 <li><code>B のくだりを除去</code> → B（<code>rita_again</code>）を丸ごと削除。</li>
 <li><code>B / L3 を削除</code> → B の 3 行目だけ削除。</li>
-<li><code>CG-5 を C の前に追加</code> → 未使用のエルフ CG を新しい場面として追加。</li>
+<li><code>CG-5 を修正</code> → E（<code>lilia_intro</code>）のエルフ CG を差し替え。</li>
 </ul>
 <p class="muted">画像はゲーム内の 1280×720 版。原画は <code>*_raw.png</code> にあります。</p>
 </div>
@@ -110,11 +110,11 @@ th { color:var(--muted); font-size:.8rem; }
 <td><strong>CG-5</strong><br><code>elf</code></td>
 <td>エルフ</td>
 <td><code>assets/cg/elf.png</code><br><small>raw: <code>assets/elf_new.png</code></small></td>
-<td><span class="muted">未使用（読み込みだけされている）</span></td>
+<td>E</td>
 </tr></tbody>
 </table>
 <h2>場面一覧</h2>
-<p class="muted">A/B が本文（初回・再訪）、C/D がそれぞれの結び。各行の <code>L</code> は場面内の行番号です。A〜D はそれぞれ別 CG を持ち、<code>@cg</code> の指定どおりに描画します。</p>
+<p class="muted">A/B がリタの本文、C/D がその結び、E が森の祠のリリア。各行の <code>L</code> は場面内の行番号です。A〜E はそれぞれ別 CG を持ち、<code>@cg</code> の指定どおりに描画します。</p>
 <section class="scene" id="scene-rita">
 <header class="scene-head">
   <span class="scene-label">A</span>
@@ -269,16 +269,63 @@ th { color:var(--muted); font-size:.8rem; }
     
   </div>
 </div>
+</section><section class="scene" id="scene-lilia_intro">
+<header class="scene-head">
+  <span class="scene-label">E</span>
+  <div>
+    <h2>lilia_intro</h2>
+    <p class="scene-meta"><code>SCENE lilia_intro</code> ・ 森の祠（特殊） ・ CG-5 ・ 8 行 ・ @cg elf <span class="badge end">END</span></p>
+  </div>
+</header>
+<div class="scene-grid">
+  <figure class="cg">
+    <img src="img/elf.webp" alt="エルフ CG。E の場面。">
+    <figcaption>エルフ / <code>assets/cg/elf.png</code></figcaption>
+  </figure>
+  <div class="dialogue">
+    <h3>セリフ全文</h3>
+    <ol class="lines"><li class="line">
+<span class="ln">L1</span>
+<span class="speaker"><span class="narration">地の文</span></span>
+<p>村の外れ、苔むした祠の奥。月明かりだけが、彼女を照らしていた。</p>
+</li><li class="line">
+<span class="ln">L2</span>
+<span class="speaker">リリア</span>
+<p>……来たね、カイ。村の賑わいが、ここまで届いた。</p>
+</li><li class="line">
+<span class="ln">L3</span>
+<span class="speaker">カイ</span>
+<p>リリア。君は、こんな場所に。</p>
+</li><li class="line">
+<span class="ln">L4</span>
+<span class="speaker">リリア</span>
+<p>ふふ。私は、森と村の境にいるの。……あなたが、ここまで来ると思っていた。</p>
+</li><li class="line">
+<span class="ln">L5</span>
+<span class="speaker"><span class="narration">地の文</span></span>
+<p>リリアは白い衣の紐をほどき、月明かりの下で微笑んだ。</p>
+</li><li class="line">
+<span class="ln">L6</span>
+<span class="speaker">リリア</span>
+<p>今夜は、森の静けさをあげる。……あなたの鼓動だけ、聞かせて。</p>
+</li><li class="line">
+<span class="ln">L7</span>
+<span class="speaker"><span class="narration">地の文</span></span>
+<p>彼女の肌が、夜の空気にゆっくりと馴染んでいく。</p>
+</li><li class="line">
+<span class="ln">L8</span>
+<span class="speaker">リリア</span>
+<p>また、来て。……次は、村の灯りも、ここへ連れてきて。</p>
+</li></ol>
+    
+  </div>
+</div>
 </section>
-<section class="unused">
-<h2>CG-5 / <code>elf</code> — エルフ</h2>
-<p class="muted">物語からまだ参照されていない CG。ゲーム起動時に読み込まれるが、描画には使われていない。</p>
-<figure class="cg"><img src="img/elf.webp" alt="エルフ CG"><figcaption><code>assets/cg/elf.png</code> / raw: <code>assets/elf_new.png</code></figcaption></figure>
-</section>
+
 <h2>実装メモ</h2>
 <ul>
-<li><code>@cg</code> のキーを <code>assets/cg/&lt;key&gt;.png</code> として読み込み、<code>draw_brothel</code> が場面ごとに描画する。A〜D は別 CG。CG-5（エルフ）は読み込まれるが、まだ物語から参照されていない。</li>
-<li>A〜D はすべて <code>@cg</code> を明示している。以前の「前の CG を引き継ぐ」挙動はなくなった。</li>
+<li><code>@cg</code> のキーを <code>assets/cg/&lt;key&gt;.png</code> として読み込み、<code>draw_brothel</code> が場面ごとに描画する。A〜E は別 CG。CG-5 は E（リリア）で使う。</li>
+<li>A〜E はすべて <code>@cg</code> を明示している。以前の「前の CG を引き継ぐ」挙動はなくなった。</li>
 <li>B（<code>rita_again</code>）は <code>open_brothel</code> が訪問 2 回目以降の開始先に選ぶ。B を丸ごと消す場合は開始先の変更も必要。C/D を消す場合は選択肢の遷移先を付け替える。</li>
 <li>このページは <code>assets/brothel.story</code> から生成。セリフを変えたら <code>python3 tools/cg_review.py</code> で再生成する。</li>
 </ul>
