@@ -1,0 +1,107 @@
+# アニメ風の萌えキャラ: このサイトのオリジナルキャラ「シオリ」（身長 1.55 m、6.2 頭身。Z が上、正面は -Y、本人の左は +X）
+# 設定: 濃紺のあご下のボブ（毛先の内側だけ空色）、頭頂のはね毛、左耳の横に山吹色の「＜ ＞」のヘアピン、琥珀色の瞳、
+#       白のスタンドカラーのシャツ、濃紺の短いケープ風のベスト（裾が栞のような V 字）、グレーのプリーツスカート、ショートブーツ、背中の長い栞のリボン
+# 手を振る・まばたき・首をかしげる・リボンが揺れる動きは、ページの側で部品を回して付ける
+# groups: body head face eyes hair arm_ul arm_ll arm_ur arm_lr ribbon
+# preview: preview
+# preview-loose: yes
+# preview-expr: preview = body | add(head) | add(face) | add(eyes) | add(hair) | add(arm_ul) | add(arm_ll) | add(arm_ur) | add(arm_lr) | add(ribbon)
+
+# 脚とブーツ（タイツは濃い紺）
+legs = cone(0.034, 0.05, 0.5, segs=24, z0=0.1, at=[(0.068,0,0), (-0.068,0,0)])
+  | mat("tights", color=(0.16,0.17,0.24), metallic=0.0, roughness=0.6)
+boots = cyl(0.046, 0.15, segs=24, z0=0.0, at=[(0.068,-0.01,0), (-0.068,-0.01,0)])
+  | add(box(0.085, 0.13, 0.05, at=[(0.068,-0.05,0.025), (-0.068,-0.05,0.025)]))
+  | mat("boots", color=(0.29,0.32,0.41), metallic=0.1, roughness=0.45)
+lower = legs | add(boots) | subsurf(1)
+
+# プリーツスカート: 円錐の周りにひだの板を 16 枚（分割 30 とずらして重ならないようにする）
+skirt = cone(0.22, 0.112, 0.40, segs=30, z0=0.58)
+pleats = box(0.022, 0.03, 0.38, at=(0,0,0)) | rot(0,-15,0) | move(0.165,0,0.775) | radial(16, axis=z)
+skirt_all = skirt | add(pleats)
+  | mat("skirt", color=(0.29,0.32,0.41), metallic=0.0, roughness=0.7)
+
+# 胴（白いシャツ）と、ケープ風のベスト（裾は前で V 字に切る）、立ち襟とリボンタイ
+torso = sphere(0.1, segs=30) | scale(1.15, 0.85, 1.55) | move(0,0,1.11)
+  | add(cyl(0.085, 0.14, segs=30, z0=0.94) | scale(1,0.8,1))
+  | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+# 押し出しの 0..0.4 は、rot(90,0,0) の後に y = -0.4..0（前側）になる
+cape = cone(0.185, 0.12, 0.17, segs=30, z0=1.07)
+  | cut(extrude2d([(-0.2,1.03), (0.2,1.03), (0,1.17)], 0, 0.4) | rot(90,0,0))
+  | mat("vest", color=(0.12,0.15,0.25), metallic=0.0, roughness=0.6)
+collar = pipe(0.05, 0.034, 0.05, z0=1.22)
+  | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+tie_o = box(0.012, 0.01, 0.07, at=(-0.016,-0.052,1.19)) | mat("tie_o", color=(0.95,0.55,0.20), metallic=0.0, roughness=0.5)
+tie_b = box(0.012, 0.01, 0.07, at=(0,-0.054,1.19)) | mat("tie_b", color=(0.25,0.50,0.90), metallic=0.0, roughness=0.5)
+tie_y = box(0.012, 0.01, 0.07, at=(0.016,-0.052,1.19)) | mat("tie_y", color=(0.98,0.82,0.25), metallic=0.0, roughness=0.5)
+upper = torso | add(cape) | add(collar) | add(tie_o) | add(tie_b) | add(tie_y)
+body = lower | add(skirt_all) | add(upper)
+
+# 頭: 顔（あごを少し細く）と首
+skull = sphere(0.1, segs=36) | scale(0.92, 0.95, 1.05) | move(0,0,1.43)
+jaw = sphere(0.07, segs=28) | scale(1.0, 1.0, 0.9) | move(0,-0.02,1.355)
+neck = cyl(0.032, 0.1, segs=24, z0=1.22)
+head = skull | add(jaw) | add(neck) | subsurf(1)
+  | mat("skin", color=(0.99,0.89,0.82), metallic=0.0, roughness=0.5)
+
+# 顔の部品: 眉・口・頬の赤み（頭とは結合しない）
+brows = box(0.04, 0.006, 0.006, at=[(0.042,-0.088,1.47), (-0.042,-0.088,1.47)])
+  | mat("brow", color=(0.12,0.15,0.25), metallic=0.0, roughness=0.6)
+mouth = box(0.022, 0.006, 0.005, at=(0,-0.088,1.348))
+  | mat("mouth", color=(0.80,0.40,0.40), metallic=0.0, roughness=0.5)
+blush = sphere(0.02, segs=16) | scale(1.0, 0.25, 0.5) | move(0.066,-0.074,1.385)
+  | add(sphere(0.02, segs=16) | scale(1.0, 0.25, 0.5) | move(-0.066,-0.074,1.385))
+  | mat("blush", color=(0.98,0.72,0.70), metallic=0.0, roughness=0.6)
+face = brows | add(mouth) | add(blush)
+
+# 目（大きい琥珀色の瞳・瞳孔・光・まつげ）: まばたきは縦に縮める
+iris = sphere(0.026, segs=24) | scale(0.85, 0.3, 1.1) | move(0.042,-0.087,1.408)
+  | add(sphere(0.026, segs=24) | scale(0.85, 0.3, 1.1) | move(-0.042,-0.087,1.408))
+  | mat("iris", color=(0.95,0.66,0.23), metallic=0.1, roughness=0.25)
+pupil = sphere(0.013, segs=20) | scale(0.8, 0.3, 1.1) | move(0.042,-0.094,1.402)
+  | add(sphere(0.013, segs=20) | scale(0.8, 0.3, 1.1) | move(-0.042,-0.094,1.402))
+  | mat("pupil", color=(0.22,0.12,0.06), metallic=0.0, roughness=0.2)
+shine = sphere(0.006, segs=12, at=[(0.05,-0.097,1.422), (-0.034,-0.097,1.422)])
+  | mat("shine", color=(1.0,1.0,1.0), metallic=0.0, roughness=0.1)
+lash = box(0.054, 0.008, 0.007, at=[(0.044,-0.09,1.438), (-0.044,-0.09,1.438)])
+  | mat("lash", color=(0.10,0.12,0.20), metallic=0.0, roughness=0.5)
+eyes = iris | add(pupil) | add(shine) | add(lash)
+
+# 髪: あご下のボブ（顔の前は切り取り、前髪を足す）、毛先の内側の空色、はね毛、左耳のヘアピン
+# 上は球、下はまっすぐな円柱にして、あご下で切りそろえたボブの形にする
+bob = sphere(0.1, segs=36) | scale(1.08, 1.12, 1.12) | move(0,0.012,1.45)
+  | add(cyl(0.108, 0.16, segs=36, z0=1.30) | scale(1, 1.04, 1) | move(0,0.012,0))
+  | cut(box(0.17, 0.2, 0.17, at=(0,-0.115,1.37)))
+bangs = sphere(0.03, segs=16) | scale(0.9, 0.6, 1.7) | move(0,-0.088,1.49)
+  | add(sphere(0.03, segs=16) | scale(0.9, 0.6, 1.6) | rot(0,-12,0) | move(0.045,-0.084,1.49))
+  | add(sphere(0.03, segs=16) | scale(0.9, 0.6, 1.6) | rot(0,12,0) | move(-0.045,-0.084,1.49))
+  | add(sphere(0.03, segs=16) | scale(0.9, 0.6, 1.5) | rot(0,-20,0) | move(0.083,-0.07,1.46))
+  | add(sphere(0.03, segs=16) | scale(0.9, 0.6, 1.5) | rot(0,20,0) | move(-0.083,-0.07,1.46))
+ahoge = arc_tube(center=(0.02,0.0,1.575), rx=0.03, rz=0.04, start=-90, end=60, r=0.008)
+hair_navy = bob | add(bangs) | add(ahoge)
+  | mat("hair", color=(0.12,0.15,0.25), metallic=0.0, roughness=0.45)
+tips = torus(0.098, 0.012, segs=34) | scale(1.0, 1.04, 0.6) | move(0,0.012,1.303)
+  | mat("hair_tip", color=(0.55,0.78,0.95), metallic=0.0, roughness=0.45)
+pins = extrude2d([(0,0), (0.03,0.018), (0.03,0.008), (0.012,0), (0.03,-0.008), (0.03,-0.018)], -0.003, 0.003)
+  | rot(90,0,0) | rot(0,0,90) | move(0.108,-0.06,1.43)
+  | add(extrude2d([(0,0), (-0.03,-0.018), (-0.03,-0.008), (-0.012,0), (-0.03,0.008), (-0.03,0.018)], -0.003, 0.003) | rot(90,0,0) | rot(0,0,90) | move(0.108,0.02,1.43))
+  | mat("pin", color=(0.95,0.66,0.23), metallic=0.4, roughness=0.3)
+hair = hair_navy | add(tips) | add(pins)
+
+# 腕: 肩 (±0.15, 0, 1.21)・ひじ (±0.175, 0, 0.98) で回す。左右ともシャツの袖と手
+arm_ul = cone(0.034, 0.042, 0.24, segs=24, z0=0.97, at=(0.165,0,0)) | add(sphere(0.046, segs=24, at=(0.152,0,1.2))) | subsurf(1)
+  | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+arm_ur = cone(0.034, 0.042, 0.24, segs=24, z0=0.97, at=(-0.165,0,0)) | add(sphere(0.046, segs=24, at=(-0.152,0,1.2))) | subsurf(1)
+  | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+sleeve_l = cone(0.03, 0.035, 0.22, segs=24, z0=0.77, at=(0.178,0,0)) | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+sleeve_r = cone(0.03, 0.035, 0.22, segs=24, z0=0.77, at=(-0.178,0,0)) | mat("shirt", color=(0.96,0.96,0.97), metallic=0.0, roughness=0.6)
+hand_l = sphere(0.03, segs=20) | scale(0.6, 1.0, 1.4) | move(0.182,-0.005,0.74) | mat("skin", color=(0.99,0.89,0.82), metallic=0.0, roughness=0.5)
+hand_r = sphere(0.03, segs=20) | scale(0.6, 1.0, 1.4) | move(-0.182,-0.005,0.74) | mat("skin", color=(0.99,0.89,0.82), metallic=0.0, roughness=0.5)
+arm_ll = sleeve_l | add(hand_l) | subsurf(1)
+arm_lr = sleeve_r | add(hand_r) | subsurf(1)
+
+# 背中の栞のリボン（先が二股）: 首の後ろを軸に揺らす
+# ケープの裾 (y = 0.19, z = 1.08) から下へ垂らす
+ribbon = extrude2d([(-0.022,1.09), (0.022,1.09), (0.026,0.74), (0.0,0.775), (-0.026,0.74)], -0.003, 0.003)
+  | rot(90,0,0) | move(0,0.19,0)
+  | mat("ribbon", color=(0.95,0.66,0.23), metallic=0.0, roughness=0.5)

@@ -1,0 +1,43 @@
+# 有機物: 金魚（Z が上、単位はメートル、頭は +X、正面のカメラ -Y から横顔が見える）
+# groups: body tail fin_l fin_r
+# preview: preview
+
+# 胴: 楕円体と尾の付け根の円錐。細分化は最後に 1 回だけかける（細分化した後の形に結合すると壊れた）
+# 球の極（頂点の集まる点）が背びれの薄い板の中に入ると結合が壊れるので、極を頭と尾の向き（X）へ回し、
+# 縦の辺がひれの中央の面 (y=0) と重ならないよう半分の刻み（4.5 度）ずらす
+trunk = sphere(0.05, segs=40) | rot(0,90,0) | rot(4.5,0,0) | scale(1.2, 0.55, 0.85)
+  | mat("kingyo", color=(0.95,0.36,0.10), metallic=0.05, roughness=0.35)
+stem = cone(0.024, 0.009, 0.055, axis=x) | scale(1, 0.5, 1) | move(-0.072, 0, -0.002)
+  | mat("kingyo", color=(0.95,0.36,0.10), metallic=0.05, roughness=0.35)
+
+# 目: 金色の虹彩と黒い瞳。口は小さな球（輪の形は鼻先の極と重なって壊れた）
+iris = sphere(0.0095, segs=24, at=[(0.042,0.021,0.010), (0.042,-0.021,0.010)])
+  | mat("iris", color=(0.95,0.78,0.30), metallic=0.3, roughness=0.25)
+pupil = sphere(0.0062, segs=20, at=[(0.045,0.026,0.011), (0.045,-0.026,0.011)])
+  | mat("pupil", color=(0.03,0.03,0.04), metallic=0.0, roughness=0.15)
+mouth = sphere(0.0045, segs=20, at=(0.0585,0,-0.007))
+  | mat("mouth", color=(0.70,0.20,0.12), metallic=0.0, roughness=0.4)
+
+# 背びれ・腹びれ・尻びれ（薄い板）
+dorsal = extrude2d([(0.028,0.028), (0.006,0.066), (-0.018,0.074), (-0.04,0.06), (-0.056,0.03), (-0.04,0.022), (0.0,0.024)], -0.0012, 0.0012)
+  | rot(90,0,0)
+pelvic = sphere(0.016, segs=20) | scale(1.0, 0.12, 0.55) | rot(0,-35,0) | move(0.008, 0, -0.04) | radial(2, axis=x, r=0.012)
+anal = extrude2d([(-0.03,-0.028), (-0.05,-0.05), (-0.072,-0.052), (-0.07,-0.03), (-0.055,-0.015)], -0.0012, 0.0012)
+  | rot(90,0,0)
+fins = dorsal | add(pelvic) | add(anal)
+  | mat("fin", color=(0.98,0.60,0.36), metallic=0.0, roughness=0.3)
+body = trunk | add(stem) | add(fins) | add(iris) | add(pupil) | add(mouth) | subsurf(1)
+
+# 尾びれ（二股）: 付け根 (-0.085, 0, 0) を軸に左右へ振る
+tail = extrude2d([(-0.078,0.008), (-0.108,0.040), (-0.138,0.064), (-0.166,0.064), (-0.160,0.036), (-0.136,0.012), (-0.150,0.0), (-0.136,-0.012), (-0.160,-0.036), (-0.166,-0.064), (-0.138,-0.064), (-0.108,-0.040), (-0.078,-0.008)], -0.0012, 0.0012)
+  | rot(90,0,0)
+  | mat("fin", color=(0.98,0.60,0.36), metallic=0.0, roughness=0.3)
+
+# 胸びれ（左右）: 付け根を軸にあおぐ
+fin_l = sphere(0.016, segs=20) | scale(1.0, 0.12, 0.6) | rot(0,25,-30) | move(0.018, 0.026, -0.016)
+  | mat("fin", color=(0.98,0.60,0.36), metallic=0.0, roughness=0.3)
+fin_r = sphere(0.016, segs=20) | scale(1.0, 0.12, 0.6) | rot(0,25,30) | move(0.018, -0.026, -0.016)
+  | mat("fin", color=(0.98,0.60,0.36), metallic=0.0, roughness=0.3)
+
+# 4 面の絵: 全部を細分化の前に合わせてから丸める
+preview = trunk | add(stem) | add(fins) | add(iris) | add(pupil) | add(mouth) | add(tail) | add(fin_l) | add(fin_r) | subsurf(1)
