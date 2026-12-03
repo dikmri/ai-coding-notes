@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forma は Blender の代わりになるか（5 種類の見本を両方で作って比べた）― AI コーディングノート</title>
+<meta name="description" content="AI 向けの軽い 3D モデリングの道具 Forma（v0.4.2）で、無機物・有機物・リアルな人物・リアルな建物・アニメ風のキャラの 5 種類を作り、同じ物を Blender 5.3 でも作って比べた。台本の行数・試行の回数・時間・三角形・glb の大きさを記録し、両方の模型をページの WebGL2 で並べて動かす。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="forma.css">
+<script type="module" src="js/viewer.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">試せる実験 ・ 2026 年 12 月 3 日</p>
+  <h1>Forma は Blender の代わりになるか（5 種類の見本を両方で作って比べた）</h1>
+  <p class="lede">X で「Blender より軽い、AI 向けの 3D モデリングの道具」として紹介された Forma（v0.4.2）を試しました。作者が知りたいのは、萌え百合アニメ（「いとこ同志」）と、これまで Blender で作った物（猫の目線の映像など）で、Forma が Blender の代わりになるかどうかです。</p>
+  <p class="lede">無機物・有機物・リアルな人物・リアルな建物・アニメ風のキャラの 5 種類を、同じ寸法で Forma と Blender 5.3 の両方で作りました。台本はどちらも Claude が書き、画面を使わずにコマンドで組み立てました。下の画面では、両方の模型をこのページの WebGL2 で並べて動かします。</p>
+
+  <section class="fv" id="fv" data-view="both" aria-labelledby="fv-title">
+    <div class="fv-head">
+      <p class="fv-title" id="fv-title">無機物: 卓上扇風機</p>
+      <div class="fv-group fv-samples" role="group" aria-label="見本を選ぶ">
+        <span aria-hidden="true">見本</span>
+        <button type="button" data-sample="fan" aria-pressed="true">無機物</button>
+        <button type="button" data-sample="fish" aria-pressed="false">有機物</button>
+        <button type="button" data-sample="person" aria-pressed="false">人物</button>
+        <button type="button" data-sample="house" aria-pressed="false">建物</button>
+        <button type="button" data-sample="shiori" aria-pressed="false">キャラ</button>
+      </div>
+      <span class="fv-spacer"></span>
+      <div class="fv-group fv-views" role="group" aria-label="並べ方">
+        <span aria-hidden="true">表示</span>
+        <button type="button" data-view="both" aria-pressed="true">並べる</button>
+        <button type="button" data-view="forma" aria-pressed="false">Forma</button>
+        <button type="button" data-view="blender" aria-pressed="false">Blender</button>
+      </div>
+    </div>
+    <div class="fv-stage">
+      <canvas id="fv-canvas" tabindex="0" role="img" aria-label="Forma と Blender で作った 3D の模型を左右に並べた画面。絵の上でつかんで動かすと回る。"></canvas>
+      <span class="fv-divider" aria-hidden="true"></span>
+      <span class="fv-tag fv-tag-l" aria-hidden="true"><b>FORMA 0.4.2</b> <span>部品を JS で回す</span></span>
+      <span class="fv-tag fv-tag-r" aria-hidden="true"><b>BLENDER 5.3.0</b> <span>骨とキーフレーム</span></span>
+      <span class="fv-grid" id="fv-grid" aria-hidden="true"></span>
+      <p class="fv-status" id="fv-status" role="status">データを読んでいます…</p>
+    </div>
+    <div class="fv-panel">
+      <section class="fv-meter" id="fv-meter-forma" aria-label="Forma の数字">
+        <h3><b>FORMA</b> 作った記録</h3>
+        <dl></dl>
+        <p class="fv-live" id="fv-live-forma" data-label="部品の角度"></p>
+      </section>
+      <section class="fv-meter" id="fv-meter-blender" aria-label="Blender の数字">
+        <h3><b>BLENDER</b> 作った記録</h3>
+        <dl></dl>
+        <p class="fv-live" id="fv-live-blender" data-label="キーフレーム"></p>
+      </section>
+    </div>
+    <div class="fv-bar-row">
+      <div class="fv-group" role="group" aria-label="再生と視点の操作">
+        <button type="button" id="fv-play">止める</button>
+        <button type="button" id="fv-restart">最初から</button>
+        <button type="button" id="fv-in">寄る</button>
+        <button type="button" id="fv-out">引く</button>
+        <button type="button" id="fv-home">向きを戻す</button>
+        <button type="button" id="fv-fit" aria-pressed="false">ページいっぱい</button>
+        <button type="button" id="fv-fs" aria-pressed="false" hidden>全画面</button>
+      </div>
+      <div class="fv-clock">
+        <span aria-hidden="true">周期</span>
+        <meter id="fv-clock" min="0" max="1" value="0" aria-label="動きの周期の中の位置"></meter>
+        <span class="fv-clock-text" id="fv-clock-text">0.00 / 4.00 s</span>
+      </div>
+      <div class="fv-perf">
+        <canvas id="fv-graph" aria-hidden="true"></canvas>
+        <span><small>1 コマの時間 0〜50 ms</small><br><span id="fv-perf">– fps</span></span>
+      </div>
+    </div>
+  </section>
+  <noscript><p class="small">3D の表示には JavaScript が要ります。5 種類の見本の絵は、下の「5 つの見本」で見られます。</p></noscript>
+  <p class="small">絵の上でつかんで動かすと回ります。絵を選んでから矢印のキーでも回せます。ホイールで寄るのは「ページいっぱい」と「全画面」の間だけです（Esc で戻ります）。Forma には骨と動きが無いので、Forma の模型は部品ごとの glb を、このページの JavaScript で関節のまわりに回しています。Blender の模型は、glb に入った骨とキーフレームで動きます。glb は見本を選んだときに読みます（扇風機 2.83 MB、金魚 3.94 MB、人物 6.24 MB、住宅 0.73 MB、キャラ 6.04 MB）。</p>
+
+  <h2 id="result">結論</h2>
+  <ul>
+    <li><strong>今の版（v0.4.2）は、どちらの制作でも Blender の代わりにはしません。</strong>形を作る前の段の道具として組み合わせる使い方は、試す価値があります。</li>
+    <li><strong>無機物と建物は、Forma で形がよく出ました。</strong>台本は Blender の 3〜4 割の行数です（扇風機 33 行と 77 行、住宅 56 行と 158 行）。ただし扇風機は、ガードまわりの結合が 4 回壊れました。</li>
+    <li><strong>有機物（金魚）は、楕円体と細分化で作れました。</strong>ひれは薄い板を組んだ形になります。</li>
+    <li><strong>人物とキャラは、部品を組んだ人形の形になりました。</strong>体を 1 つの面でつなぐ作り方と、骨で面を曲げる仕組みが Forma にはありません。動かすと、肩・ひじ・ひざの継ぎ目で形が割れて見えます。</li>
+    <li><strong>動きは Forma の glb に入りません。</strong>このページでは部品ごとの glb を JavaScript で回して、Blender と同じ動きを付けました。</li>
+    <li><strong>百合アニメ</strong>は、全体では「組み合わせて使う」です。動かない小道具と建具の形は Forma で作れます。キャラ（VRM）・骨・表情・動き・質感・描き出しは Blender のままです。</li>
+    <li><strong>猫の映像</strong>も「組み合わせて使う」です。家・塀・小物の形は Forma で作れます。質感・光・カメラの動き・Cycles の描き出しは Blender のままです。</li>
+  </ul>
+
+  <h2 id="what">Forma とは</h2>
+  <p>Forma は、短い式の並びで多面体（ポリゴン）の形を作る道具です。npm の名前は forma-3d で、WASM で動きます。形を 1 つ作るたびに、水密かどうかや非多様体の辺の数を点検して返します。AI が台本を書いて動かすことを前提にしていて、MCP の道具（eval・inspect・tx・export）も付いています。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>調べた物（2026 年 12 月 3 日の時点）</caption>
+      <thead><tr><th scope="col">項目</th><th scope="col">内容</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ポスト 1</th><td data-label="内容">@WrongNebula（Forma の作者）、2026-12-02 19:02 UTC。紹介の動画 1 本</td></tr>
+        <tr><th scope="row">ポスト 2</th><td data-label="内容">@s21walker、2026-12-02 22:11 UTC。ポスト 1 を引用した韓国語の紹介</td></tr>
+        <tr><th scope="row">版</th><td data-label="内容">v0.4.2。リポジトリは 2026-12-02 に作られた</td></tr>
+        <tr><th scope="row">ライセンス</th><td data-label="内容">GPL-3.0-or-later（LICENSE・README・Cargo.toml・npm の 4 か所が一致）。無料</td></tr>
+        <tr><th scope="row">大きさ</th><td data-label="内容">npm 版は展開して 855 KB（npm の情報）、依存なし。Blender 5.3 は 953 MB</td></tr>
+        <tr><th scope="row">できること</th><td data-label="内容">基本形、ブール演算、面取り、殻、押し出し、回転体、loft、sweep、細分化、曲線、変形、文字。glb・STEP・3MF・STL・OBJ・寸法つきの SVG 図面・4 面の PNG を書き出す</td></tr>
+        <tr><th scope="row">無いこと</th><td data-label="内容">骨・スキン・キーフレーム・時刻、画像のテクスチャ、透視のカメラと影のある描画、頂点を手で動かす操作とスカルプト、VRM と FBX</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>韓国語のポストと公式の説明には、食い違いが 2 つありました。ポストはライセンスを「MIT」と書いていますが、公式は GPL-3.0-or-later です。ポストの <code>npx -y forma-3d-mcp</code> は npm に無い名前です（正しくは <code>npx -y -p forma-3d forma-3d-mcp</code>）。無い名前を後で誰かが取ると、ポストのとおりに打った人はその人のコードを動かすことになります。</p>
+  <p>作者の測定の「Blender の 77 倍速い」は、6 種類の機械部品で、起動から glb の書き出しまでの時間を比べた数字です（16.9 ms と 1,306.8 ms）。Blender の側の大部分は起動の時間です。有機物・人物・キャラと動きは、測られていません。</p>
+
+  <h2 id="method">作り方</h2>
+  <ul>
+    <li><strong>同じ物を両方で作る。</strong>5 種類とも、寸法・色・関節の位置をそろえました。Forma は <code>.forma</code> の台本、Blender は Python（bpy）の台本です。</li>
+    <li><strong>画面を使わない。</strong>Forma は npm 版を Node から呼び、毎回 <code>strict</code> の点検を付けました。Blender は <code>blender -b --factory-startup</code> で台本を動かしました。どちらも MCP の設定は足していません。</li>
+    <li><strong>1 回ごとに記録する。</strong>動かすたびに、成否・エラー・時間・台本の行数を 1 行ずつ記録しました（<code>data/runs.jsonl</code>、32 行）。直した理由もその行に書きました。</li>
+    <li><strong>動きは同じ式。</strong>Blender は骨とキーフレームで、Forma はページの JavaScript で、同じ角度と周期の式を使いました。</li>
+    <li><strong>オリジナルにする。</strong>人物は実在の人に似せていません。キャラは、このサイトのオリジナルのキャラ「シオリ」です。</li>
+  </ul>
+  <p class="small">台本の行数は、空行と説明の行（<code>#</code> で始まる行）を除いて数えました。Blender の側には、5 つで使う共通の部品（<code>common.py</code>、259 行）が別にあります。三角形の数は、両方とも glb の添え字の数 ÷ 3 で数えました。</p>
+
+  <h2 id="samples">5 つの見本</h2>
+  <p>左が Forma の 4 面の絵（正面・右・上・斜め上。Forma が描く確認用の絵）、右が Blender の EEVEE の絵です。Forma の 4 面の絵は正射影で、影と透視がありません。</p>
+
+  <h3 id="fan">無機物: 卓上扇風機</h3>
+  <div class="pair">
+    <figure>
+      <img src="img/fan-forma-quad.webp" width="1024" height="1024" loading="lazy" alt="Forma の 4 面の絵。白い台と支柱の上に、金属のガードで囲んだ水色の 3 枚羽根の扇風機。正面・右・上・斜め上から見た図">
+      <figcaption>Forma（33 行・6 回のうち 4 回目に通った）。<a href="img/fan-forma-draw.svg">寸法つきの図面</a>（SVG、0.59 MB）</figcaption>
+    </figure>
+    <figure>
+      <img src="img/fan-blender.webp" width="1024" height="768" loading="lazy" alt="Blender の絵。灰色の床に置いた白い卓上扇風機。透明な水色の羽根が金属のガードの中に見え、床に影が落ちている">
+      <figcaption>Blender（77 行・1 回目に通った）</figcaption>
+    </figure>
+  </div>
+  <div class="good-bad">
+    <div>
+      <h4>Forma</h4>
+      <ul>
+        <li>台と羽根は回転体と押し出し、ガードは管を 16 本並べて作れました。</li>
+        <li>ガードのワイヤー・リング・中央の円板の結合で非多様体の辺が残り、<code>strict</code> の点検で 4 回止まりました。止まった形は自動で取り消されます。</li>
+        <li>結合の順番で結果が変わりました。リングから足すと壊れ、ワイヤーから足すと通りました。前後のガードをつなぐ留め具は、最後まで入れられませんでした。</li>
+        <li>分割の多い 4 回目は、組み立てに 19.1 秒かかりました。分割を減らした 6 回目は 2.8 秒です。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Blender</h4>
+      <ul>
+        <li>部品を重ねたまま 1 つにまとめ、ブール演算をしなかったので、1 回目で通りました。</li>
+        <li>羽根は透過の材質で、その設定は glb にも入ります（KHR_materials_transmission）。</li>
+        <li>首振りと羽根の回転を、キーフレームで glb に入れました。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="fish">有機物: 金魚</h3>
+  <div class="pair">
+    <figure>
+      <img src="img/fish-forma-quad.webp" width="1024" height="1024" loading="lazy" alt="Forma の 4 面の絵。だいだい色の金魚。丸い胴に背びれ・腹びれ・二股の尾びれが板の形で付いている">
+      <figcaption>Forma（26 行・3 回目に通った）。<a href="img/fish-forma-draw.svg">寸法つきの図面</a>（SVG、0.67 MB）</figcaption>
+    </figure>
+    <figure>
+      <img src="img/fish-blender.webp" width="1024" height="768" loading="lazy" alt="Blender の絵。床の上に浮かぶだいだい色の金魚。腹は白っぽく、淡い色のひれと金色の目が付いている">
+      <figcaption>Blender（118 行・1 回目に通った）</figcaption>
+    </figure>
+  </div>
+  <div class="good-bad">
+    <div>
+      <h4>Forma</h4>
+      <ul>
+        <li>胴は楕円体と円錐、ひれは薄い板にして、細分化で丸めました。尾と胸びれを別の部品にして、ページで振っています。</li>
+        <li>球の極（頂点の集まる点）が背びれの板の中に入ると、結合が壊れました。極を頭と尾の向きへ回し、縦の辺をひれの面からずらして通しました。</li>
+        <li>細分化した後の形に結合すると壊れたので、細分化は最後に 1 回だけにしました。口は輪の形が壊れたので、小さな球にしました。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Blender</h4>
+      <ul>
+        <li>胴は断面の輪をつないで細分化し、腹から背へ色を変える頂点の色を付けました。</li>
+        <li>背骨の骨 5 本と胸びれの骨 2 本で、尾まで波打つ泳ぎを付けました。胴の面ごと曲がります。</li>
+        <li>ひれの輪郭が角ばって見えたので、丸めて撮り直しました。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="person">リアルな人物: 作業着の大人</h3>
+  <div class="pair">
+    <figure>
+      <img src="img/person-forma-quad.webp" width="1024" height="1024" loading="lazy" alt="Forma の 4 面の絵。濃紺の上着と濃い色のズボンの人。腕と脚は太い円柱を肩・ひじ・ひざでつないだ形で、頭は楕円体に鼻と耳が付いている">
+      <figcaption>Forma（56 行・2 回目に通った・部品 13 個）。<a href="img/person-forma-draw.svg">寸法つきの図面</a>（SVG、1.17 MB）</figcaption>
+    </figure>
+    <figure>
+      <img src="img/person-blender.webp" width="1024" height="768" loading="lazy" alt="Blender の絵。青い作業着の上着に灰色のズボン、黒い靴の人が歩いている。体は 1 つのなめらかな面で、上着にはファスナー・胸ポケット・ベルトがある">
+      <figcaption>Blender（268 行・2 回目に通った・骨 16 本）</figcaption>
+    </figure>
+  </div>
+  <div class="good-bad">
+    <div>
+      <h4>Forma</h4>
+      <ul>
+        <li>腰・胴・頭・顔・髪と、腕と脚を 2 つずつ、計 13 の部品に分けました。関節の位置で回すと歩きます。</li>
+        <li>1 回目は、確かめの絵のために全部を結合したところで止まりました（非多様体の辺 82）。関節で部品が重なるためです。絵のための結合だけ <code>strict</code> を外しました。部品は 1 つずつ点検を通っています。</li>
+        <li>部品の継ぎ目は、動かすと割れて見えます。服のしわや体の丸みは、楕円体と円柱の組み合わせまでです。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Blender</h4>
+      <ul>
+        <li>体は「スキン」修飾子で点と太さから作り、細分化して 1 つの面にしました。骨 16 本に自動で重みを付けて、1 秒で左右 1 歩ずつ歩く動きを付けました。</li>
+        <li>ベルト・ファスナー・ポケットは、体の表面に光線を当てて位置を決めました。外から当てると腕に当たったので、体の中心から外へ当てました。</li>
+        <li>1 回目は修飾子の項目名の誤りで止まりました（<code>branch_smoothness</code>）。Blender が正しい名前の候補を返したので、1 回で直せました。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="house">リアルな建物: 2 階建ての木造住宅</h3>
+  <div class="pair">
+    <figure>
+      <img src="img/house-forma-quad.webp" width="1024" height="1024" loading="lazy" alt="Forma の 4 面の絵。切妻屋根の 2 階建ての家。窓は壁に彫り込まれ、玄関のひさしと 2 階のベランダがある">
+      <figcaption>Forma（56 行・3 回のうち 2 回目に通った）。<a href="img/house-forma-draw.svg">寸法つきの図面</a>（SVG、0.36 MB）</figcaption>
+    </figure>
+    <figure>
+      <img src="img/house-blender.webp" width="1024" height="768" loading="lazy" alt="Blender の絵。板張りの外壁と瓦の筋のある屋根の 2 階建ての家。窓・玄関の引き戸・ベランダ・室外機があり、右前から日が当たっている">
+      <figcaption>Blender（158 行・5 回のうち 2 回目に通った）</figcaption>
+    </figure>
+  </div>
+  <div class="good-bad">
+    <div>
+      <h4>Forma</h4>
+      <ul>
+        <li>壁は中身の詰まった箱にし、窓は外から 0.2 m 彫り込みました。寸法を台本の数字でそのまま決められ、寸法つきの図面も出ます。</li>
+        <li>前後の屋根の板と瓦の筋が棟の下で重なると、結合が壊れました。板を棟の円柱の中で止めて、2 回目に通りました。</li>
+        <li>3 回目は、玄関の奥に暗い板を足した回です。戸を引くと奥の壁が白く見えていました。Forma の機能ではなく、台本の抜けです。</li>
+        <li>三角形は 3,924 で、5 つの中でいちばん少ない形です。外壁の板張りの細かい凹凸は、形では作っていません。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Blender</h4>
+      <ul>
+        <li>窓とドアの穴は、ブール演算の修飾子で 1 度に開けました。瓦の筋と手すりの棒は、配列の修飾子で並べました。</li>
+        <li>外壁の板張りは、材質の凹凸と色の濃淡で描きました。これは撮る絵だけに効き、glb には入りません。</li>
+        <li>1 回目は配列の項目名の誤りで止まりました。残りの 3 回は、絵を見て光の向きと板張りの見え方を直した回です。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="shiori">アニメ風のキャラ: シオリ（このサイトのオリジナル）</h3>
+  <div class="pair">
+    <figure>
+      <img src="img/shiori-forma-quad.webp" width="1024" height="1024" loading="lazy" alt="Forma の 4 面の絵。濃紺のボブの髪、白いシャツ、濃紺のケープ風のベスト、灰色のプリーツスカート、ブーツの女の子。腕と脚は円柱で、目は色の付いた形を重ねている">
+      <figcaption>Forma（78 行・1 回目に通った・部品 10 個）。<a href="img/shiori-forma-draw.svg">寸法つきの図面</a>（SVG、1.13 MB）</figcaption>
+    </figure>
+    <figure>
+      <img src="img/shiori-blender.webp" width="1024" height="768" loading="lazy" alt="Blender の絵。アニメ調の陰と輪郭線で描いた女の子が右手を上げて振っている。濃紺のボブの髪に頭頂のはね毛、琥珀色の大きな目、白いシャツに濃紺のケープ風のベスト、灰色のスカート">
+      <figcaption>Blender（473 行・1 回目に通った・骨 18 本・画像 2 枚）</figcaption>
+    </figure>
+  </div>
+  <div class="good-bad">
+    <div>
+      <h4>Forma</h4>
+      <ul>
+        <li>髪は、上を球、下をまっすぐな円柱にして、あご下で切りそろえたボブにしました。スカートは、円錐のまわりにひだの板を 16 枚並べました。</li>
+        <li>画像を持てないので、目は瞳・瞳孔・光・まつげの形を重ねて作りました。まばたきは目の部品を縦に縮めています。</li>
+        <li>アニメ調の陰と輪郭線は、Forma の側にはありません。2 回とも点検を通り、2 回目はベストの形を整えた回です。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Blender</h4>
+      <ul>
+        <li>目と頬の赤みは、Python で画像を描いて顔に貼りました。この 2 枚の画像は glb に入ります。</li>
+        <li>アニメ調の陰（段の付いた陰）と輪郭線（裏返した殻）を、撮る絵の材質で描きました。これは Blender の材質なので、glb には入りません。このページの表示では、ふつうの陰で描いています。</li>
+        <li>4 回とも通りました。残りの 3 回は、絵を見て直した回です。輪郭線の殻が体に影を落としていたこと、頬の赤みが顔から浮いていたことは、絵を描いて初めて分かりました。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="numbers">数字のまとめ</h2>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>5 つの見本を作った記録</caption>
+      <thead>
+        <tr><th scope="col">見本</th><th scope="col">道具</th><th scope="col" class="num">台本</th><th scope="col">試行</th><th scope="col" class="num">組み立て</th><th scope="col" class="num">書き出し</th><th scope="col" class="num">絵</th><th scope="col" class="num">三角形</th><th scope="col" class="num">glb</th><th scope="col">部品・骨</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">扇風機</th><td data-label="道具">Forma</td><td data-label="台本" class="num">33 行</td><td data-label="試行">6 回（成功 2）、4 回目</td><td data-label="組み立て" class="num">2.82 s</td><td data-label="書き出し" class="num">0.03 s</td><td data-label="絵" class="num">0.14 s</td><td data-label="三角形" class="num">20,130</td><td data-label="glb" class="num">2.18 MB</td><td data-label="部品・骨">3 個・0 本</td></tr>
+        <tr><th scope="row">扇風機</th><td data-label="道具">Blender</td><td data-label="台本" class="num">77 行</td><td data-label="試行">2 回（成功 2）、1 回目</td><td data-label="組み立て" class="num">0.33 s</td><td data-label="書き出し" class="num">0.34 s</td><td data-label="絵" class="num">1.58 s</td><td data-label="三角形" class="num">21,424</td><td data-label="glb" class="num">0.65 MB</td><td data-label="部品・骨">3 個・0 本</td></tr>
+        <tr><th scope="row">金魚</th><td data-label="道具">Forma</td><td data-label="台本" class="num">26 行</td><td data-label="試行">3 回（成功 1）、3 回目</td><td data-label="組み立て" class="num">1.03 s</td><td data-label="書き出し" class="num">0.07 s</td><td data-label="絵" class="num">0.15 s</td><td data-label="三角形" class="num">28,984</td><td data-label="glb" class="num">3.14 MB</td><td data-label="部品・骨">4 個・0 本</td></tr>
+        <tr><th scope="row">金魚</th><td data-label="道具">Blender</td><td data-label="台本" class="num">118 行</td><td data-label="試行">2 回（成功 2）、1 回目</td><td data-label="組み立て" class="num">0.34 s</td><td data-label="書き出し" class="num">0.55 s</td><td data-label="絵" class="num">1.85 s</td><td data-label="三角形" class="num">13,392</td><td data-label="glb" class="num">0.81 MB</td><td data-label="部品・骨">1 個・7 本</td></tr>
+        <tr><th scope="row">人物</th><td data-label="道具">Forma</td><td data-label="台本" class="num">56 行</td><td data-label="試行">2 回（成功 1）、2 回目</td><td data-label="組み立て" class="num">0.29 s</td><td data-label="書き出し" class="num">0.07 s</td><td data-label="絵" class="num">0.16 s</td><td data-label="三角形" class="num">45,660</td><td data-label="glb" class="num">4.95 MB</td><td data-label="部品・骨">13 個・0 本</td></tr>
+        <tr><th scope="row">人物</th><td data-label="道具">Blender</td><td data-label="台本" class="num">268 行</td><td data-label="試行">3 回（成功 2）、2 回目</td><td data-label="組み立て" class="num">0.87 s</td><td data-label="書き出し" class="num">0.40 s</td><td data-label="絵" class="num">1.51 s</td><td data-label="三角形" class="num">60,672</td><td data-label="glb" class="num">1.29 MB</td><td data-label="部品・骨">6 個・16 本</td></tr>
+        <tr><th scope="row">住宅</th><td data-label="道具">Forma</td><td data-label="台本" class="num">56 行</td><td data-label="試行">3 回（成功 2）、2 回目</td><td data-label="組み立て" class="num">0.64 s</td><td data-label="書き出し" class="num">0.01 s</td><td data-label="絵" class="num">0.15 s</td><td data-label="三角形" class="num">3,924</td><td data-label="glb" class="num">0.43 MB</td><td data-label="部品・骨">2 個・0 本</td></tr>
+        <tr><th scope="row">住宅</th><td data-label="道具">Blender</td><td data-label="台本" class="num">158 行</td><td data-label="試行">5 回（成功 4）、2 回目</td><td data-label="組み立て" class="num">0.69 s</td><td data-label="書き出し" class="num">0.30 s</td><td data-label="絵" class="num">2.75 s</td><td data-label="三角形" class="num">6,012</td><td data-label="glb" class="num">0.30 MB</td><td data-label="部品・骨">2 個・0 本</td></tr>
+        <tr><th scope="row">シオリ</th><td data-label="道具">Forma</td><td data-label="台本" class="num">78 行</td><td data-label="試行">2 回（成功 2）、1 回目</td><td data-label="組み立て" class="num">0.52 s</td><td data-label="書き出し" class="num">0.06 s</td><td data-label="絵" class="num">0.14 s</td><td data-label="三角形" class="num">36,034</td><td data-label="glb" class="num">3.91 MB</td><td data-label="部品・骨">10 個・0 本</td></tr>
+        <tr><th scope="row">シオリ</th><td data-label="道具">Blender</td><td data-label="台本" class="num">473 行</td><td data-label="試行">4 回（成功 4）、1 回目</td><td data-label="組み立て" class="num">1.33 s</td><td data-label="書き出し" class="num">1.55 s</td><td data-label="絵" class="num">1.78 s</td><td data-label="三角形" class="num">84,824</td><td data-label="glb" class="num">2.13 MB</td><td data-label="部品・骨">10 個・18 本</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="small">
+    <li>「試行」は、動かした回数（そのうち成功した数）と、初めて通った回です。</li>
+    <li>「組み立て」は、通った回の中央の値です。Forma は台本の評価（毎回の点検を含む）、Blender は起動したあとの台本の実行です。起動の時間は含みません。起動は、Blender が 1.33〜1.41 秒、Node と Forma の読み込みが 0.13〜0.16 秒でした（どちらも 3 回測った）。</li>
+    <li>「書き出し」と「絵」は、最後に通った回の値です。シオリの Blender の最後の回は、組み立ても 5.2 秒かかった遅い回でした（ほかの 3 回は 1.3 秒）。</li>
+    <li>「絵」は、Forma が 4 面の確認用の絵（CPU で描く正射影、影なし）、Blender が EEVEE の 1 枚（1024 × 768、影あり）です。描いている物が違うので、時間は並べて比べる物ではありません。</li>
+    <li>測ったのは Windows 11 の 1 台の PC です。台本を書く時間は測っていません。</li>
+  </ul>
+
+  <h2 id="findings">見つかったこと</h2>
+  <ol class="steps">
+    <li><strong>Forma の点検は、壊れた形をその場で止めて取り消します。</strong>Forma の失敗 8 回は、すべて「結合した結果が非多様体になった」という理由でした。AI は失敗にすぐ気づけます。ただし、点検が返すのは辺の数だけで、どの辺かは分かりません。直すときは、分割の数・足す順番・位置を少しずつ変えて試しました（扇風機では 6 回）。</li>
+    <li><strong>結合は、頂点や辺がちょうど重なる所で壊れやすい。</strong>リングとワイヤーの交わり、球の極とひれの板、屋根の板の重なりが、どれも同じ理由で止まりました。Blender の見本では、重なった部品をブール演算せずに 1 つにまとめたので、この問題は起きませんでした。</li>
+    <li><strong>Blender の失敗 2 回は、Python の項目名の誤りでした。</strong>Blender はエラーと正しい名前の候補を返したので、どちらも次の 1 回で直りました。一方で、光の向き・板張りの見え方・頬の赤みの位置・輪郭線の影は、エラーにならず、絵を描いて見るまで分かりませんでした。Blender の成功した回のうち 8 回は、この見た目の直しです。</li>
+    <li><strong>台本は、Forma が Blender の 16〜43 % の行数でした。</strong>Forma の 1 行は形の式の並びです。Blender の台本は、修飾子・材質のノード・骨・重み・キーフレームを Python で組むので長くなります。動きと質感を含めた分が、Blender の行数に入っています。</li>
+    <li><strong>組み立ての時間は、形によって逆になりました。</strong>結合の多い扇風機と金魚は Forma の方が長く（2.82 s と 0.33 s、1.03 s と 0.34 s）、人物とシオリは Blender の方が長くなりました（0.29 s と 0.87 s、0.52 s と 1.33 s）。Blender は細分化・自動の重み・画像づくりに時間を使っています。起動の時間は Forma の方が 1.2 秒ほど短く、作者の測定と同じ傾向です。</li>
+    <li><strong>Forma の glb は、三角形 1 つあたり 108 バイトでした。</strong>頂点を隣の三角形と共有せず、三角形ごとに 3 つずつ持つためです（位置・法線・UV の 32 バイト × 3 と、添え字の 4 バイト × 3）。Blender の glb は 21〜60 バイトでした。三角形の数が近い扇風機でも、Forma の glb は 3.3 倍の大きさです。</li>
+    <li><strong>Forma の glb の法線は、三角形ごとの向きでした。</strong>金魚の胴（28,056 個）とシオリの髪（4,110 個）で、3 つの頂点の法線がすべての三角形で同じ向きです。そのため陰がなめらかにならず、上の画面の Forma の金魚の胴には面の角が見えます。Blender の glb は、隣の三角形と法線を共有してなめらかに描けます。</li>
+    <li><strong>Forma の glb の色は、そのままでは明るく見えます。</strong>Forma は台本の色の値を、そのまま glb の基本の色に入れます。glTF ではこの値を linear の色として扱うので、ふつうの glTF の表示では、台本で決めた色より明るく薄く出ます。このページでは、Forma の色を sRGB の値として読み直して描いています。</li>
+    <li><strong>Forma の glb は、部品ごとに別のファイルになります。</strong>npm 版の書き出しは、1 回に 1 つの形を書きます。動かす部品が 13 個ある人物は 13 個の glb になり、ページの側で関節の位置に合わせて組み立てました。</li>
+  </ol>
+
+  <h2 id="compare">8 つの点で比べる</h2>
+  <p>比べたのは Forma v0.4.2 と Blender 5.3 で、百合アニメと猫の映像に要る機能に絞りました。機能の量が大きく違うので、何ができるかを並べます。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>機能の比べ（見本で確かめた事を含む）</caption>
+      <thead><tr><th scope="col">点</th><th scope="col">Forma v0.4.2</th><th scope="col">Blender 5.3</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">形の作り方</th><td data-label="Forma">式の並びでメッシュを組む。寸法は台本の数字で決まり、寸法つきの図面も出る</td><td data-label="Blender">メッシュの編集、修飾子、ジオメトリノード、スカルプト</td></tr>
+        <tr><th scope="row">曲面・有機形</th><td data-label="Forma">回転体・loft・細分化で、金魚の胴やボブの髪は作れた。顔・筋肉・布のしわを作る道具は無い</td><td data-label="Blender">スキン修飾子と細分化で、体を 1 つの面にできた。スカルプトもある</td></tr>
+        <tr><th scope="row">人物・キャラ</th><td data-label="Forma">部品を組んだ人形の形になった。VRM を読めない</td><td data-label="Blender">VRM をアドオンで読める。見本では 1 つの面の体と画像の目を作れた</td></tr>
+        <tr><th scope="row">骨と動き</th><td data-label="Forma">無い。部品ごとの glb をページの JavaScript で回した</td><td data-label="Blender">骨・重み・キーフレームを glb に入れられた（骨 7〜18 本）</td></tr>
+        <tr><th scope="row">ファイル</th><td data-label="Forma">glb の形と色だけを読み、部品ごとに glb を書く。VRM・FBX は無い</td><td data-label="Blender">glTF・FBX は標準、VRM はアドオン</td></tr>
+        <tr><th scope="row">材質と描き出し</th><td data-label="Forma">色・金属感・粗さの数値。絵は 4 面の確認用</td><td data-label="Blender">材質のノード、透過、画像、アニメ調の陰と輪郭線、EEVEE と Cycles</td></tr>
+        <tr><th scope="row">軽さと速さ</th><td data-label="Forma">855 KB。起動 0.13〜0.16 秒</td><td data-label="Blender">953 MB。起動 1.33〜1.41 秒</td></tr>
+        <tr><th scope="row">AI からの操作</th><td data-label="Forma">短い台本。毎回の点検で、壊れた形をその場で止める。どの辺が壊れたかは返らない</td><td data-label="Blender">bpy の全部を使える。名前の誤りは候補つきで返る。見た目の誤りは絵を描くまで分からない</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="use">用途ごとの結論</h2>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>工程ごとに、Forma で置き換えられるか</caption>
+      <thead><tr><th scope="col">工程</th><th scope="col">百合アニメ（reports/itoko）</th><th scope="col">猫の映像（reports/neko）</th><th scope="col">見本での根拠</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">キャラの読み込み（VRM）</th><td data-label="百合アニメ">置き換えられない</td><td data-label="猫の映像">該当なし</td><td data-label="根拠">Forma は VRM を読まない。キャラは部品の人形の形になった</td></tr>
+        <tr><th scope="row">骨・表情・動き・カメラの動き</th><td data-label="百合アニメ">置き換えられない</td><td data-label="猫の映像">置き換えられない</td><td data-label="根拠">Forma の glb に骨と時刻が無い</td></tr>
+        <tr><th scope="row">動かない小道具の形</th><td data-label="百合アニメ">置き換えられる（形だけ）</td><td data-label="猫の映像">置き換えられる（形だけ）</td><td data-label="根拠">扇風機の形は 33 行で出た。結合の失敗は直しながら進める</td></tr>
+        <tr><th scope="row">部屋・町の組み立て</th><td data-label="百合アニメ">組み合わせて使う</td><td data-label="猫の映像">組み合わせて使う</td><td data-label="根拠">住宅の形と寸法の図面は Forma で出た。板張りの凹凸と光は Blender で描いた</td></tr>
+        <tr><th scope="row">質感（画像・材質のノード）</th><td data-label="百合アニメ">置き換えられない</td><td data-label="猫の映像">置き換えられない</td><td data-label="根拠">Forma は画像を持てない。目は形を重ねて作った</td></tr>
+        <tr><th scope="row">描き出し</th><td data-label="百合アニメ">置き換えられない</td><td data-label="猫の映像">置き換えられない</td><td data-label="根拠">Forma の絵は 4 面の確認用で、影と透視が無い</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>組み合わせるときは、Forma で形を作って glb を書き、Blender で読み込んで質感と光を付ける流れになります。そのときは、色を sRGB から直すこと、近い頂点をまとめて法線をなめらかに作り直すこと、部品ごとの glb を 1 つにまとめることが要ります。百合アニメのページのプレーヤーは自作の WebGL2 なので、Forma の glb を直接読むこともできます。</p>
+
+  <h2 id="limits">残った制約</h2>
+  <ul>
+    <li>どの見本も、Claude が台本を書いて動かした 1 回ずつの記録です。人が画面で作る時間とは違います。</li>
+    <li>Forma は v0.4.2 だけを試しました。まだ取り込まれていない PR（テクスチャを保つ・透視と影の描画・読み込んだ骨と動きを保つ）は試していません。</li>
+    <li>Forma の MCP は設定に足していません。npm 版の評価の関数を Node から呼びました。</li>
+    <li>百合アニメの VRM のキャラは、この比べに使っていません。Forma が VRM を読めないためです。</li>
+    <li>Blender の絵は EEVEE です。猫の映像で使った Cycles の描き出しは比べていません。</li>
+    <li>このページの 3D の表示は自作の WebGL2 の描画で、Blender の EEVEE の絵とは陰や色が違います。アニメ調の陰と輪郭線もここでは描いていません。</li>
+    <li>見た目の良し悪しは、作者が見て決める物です。ここでは、作れた事と作れなかった事を書きました。</li>
+  </ul>
+
+  <h2 id="repro">再現の手順</h2>
+  <p>リポジトリの直下で動かします。Forma は <code>runtime/forma-pkg</code> に入れました（<code>runtime/</code> は公開しない場所です）。</p>
+  <pre class="code"># Forma（npm 版 0.4.2）を入れる
+cd runtime/forma-pkg
+bun add forma-3d@0.4.2
+cd ../..
+
+# Forma で組み立てる（fan・fish・person・house・shiori）
+node reports/forma/src/forma/build.mjs fan --note "メモ"
+
+# Blender で組み立てる（Blender 5.3、画面なし）
+blender -b --factory-startup --python reports/forma/src/blender/build.py -- fan --note "メモ"
+
+# 記録と glb から、表と計器の数字をまとめる
+node reports/forma/src/summary.mjs
+
+# 絵を WebP に変える（Blender の絵は品質 86、Forma の 4 面の絵は劣化なし）
+cwebp -q 86 -m 6 reports/forma/img/fan-blender.png -o reports/forma/img/fan-blender.webp
+cwebp -lossless -z 9 reports/forma/img/fan-forma-quad.png -o reports/forma/img/fan-forma-quad.webp
+
+# ページを確かめる（26 項目。音を出さない画面外の Chrome で開く）
+node tools/serve.mjs 8802
+node reports/forma/src/check.mjs</pre>
+  <p class="small">どちらの台本も、1 回ごとの結果を <code>reports/forma/data/runs.jsonl</code> へ 1 行ずつ足します。glb は <code>reports/forma/models/</code>、絵は <code>reports/forma/img/</code> に書きます。元の PNG は git に入れていません。</p>
+
+  <h2 id="sources">出典</h2>
+  <ul>
+    <li><a href="https://x.com/WrongNebula/status/2128203228391395390">@WrongNebula のポスト（2026-12-02）</a></li>
+    <li><a href="https://x.com/s21walker/status/2128250689319244235">@s21walker のポスト（2026-12-02、韓国語）</a></li>
+    <li><a href="https://github.com/wrong-nebula/forma">Forma のリポジトリ（GitHub、wrong-nebula/forma）</a></li>
+    <li><a href="https://www.npmjs.com/package/forma-3d">forma-3d（npm）</a></li>
+    <li><a href="https://www.blender.org/">Blender</a></li>
+    <li>このサイトの関連: <a href="../itoko/">「いとこ同志」場面 7 の試作</a>、<a href="../neko/">野良猫の目線の 30 秒</a></li>
+  </ul>
+
+  <p class="foot">Forma は GPL-3.0-or-later です。このページは Forma のコードを含まず、Forma で書き出した glb と絵を載せています。見本の台本・表示の JavaScript・数字は、このリポジトリのほかのレポートと同じ扱いです。</p>
+</article>
+</main>
+</body>
+</html>

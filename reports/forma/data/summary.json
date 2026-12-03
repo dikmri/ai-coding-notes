@@ -1,0 +1,867 @@
+{
+ "generated": "2026-12-03T14:22:58.883Z",
+ "samples": [
+  {
+   "id": "fan",
+   "kind": "無機物",
+   "name": "卓上扇風機",
+   "period": 4,
+   "groups": [
+    "body",
+    "head",
+    "blades"
+   ],
+   "tools": {
+    "forma": {
+     "version": "0.4.2",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "invariant violation on 'guard': non-manifold result (WT=false, CW=false, NM=14, B=22, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": false,
+       "note": "分割数をずらし、帯を外して留め具 4 本に",
+       "error": "invariant violation on 'guard': non-manifold result (WT=false, CW=false, NM=3, B=4, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": false,
+       "note": "留め具を外す",
+       "error": "invariant violation on 'guard': non-manifold result (WT=false, CW=false, NM=1, B=0, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": true,
+       "note": "結合の順番をワイヤーからに",
+       "error": ""
+      },
+      {
+       "ok": false,
+       "note": "分割を減らして軽くする",
+       "error": "invariant violation on 'head': non-manifold result (WT=false, CW=false, NM=2, B=0, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": true,
+       "note": "前のワイヤーを中央の円板から離す",
+       "error": ""
+      }
+     ],
+     "make_ms": 2822.82,
+     "make_range": [
+      2822.82,
+      19091.97
+     ],
+     "first_ok": 4,
+     "export_ms": 34.63,
+     "render_ms": 137.17,
+     "script_lines": 33,
+     "script_bytes": 3275,
+     "common_lines": null,
+     "span_min": 5.9,
+     "files": [
+      {
+       "file": "fan-forma-body.glb",
+       "bytes": 118540,
+       "tris": 1084,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "fan-forma-head.glb",
+       "bytes": 1986848,
+       "tris": 18380,
+       "meshes": 1,
+       "materials": 3,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "fan-forma-blades.glb",
+       "bytes": 73044,
+       "tris": 666,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 2178432,
+     "tris": 20130,
+     "bones": 0,
+     "parts": 3,
+     "anims": 0,
+     "images": 0
+    },
+    "blender": {
+     "version": "5.3.0",
+     "attempts": [
+      {
+       "ok": true,
+       "note": "1 回目",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "撮影の距離の既定値を変えたので撮り直す",
+       "error": ""
+      }
+     ],
+     "make_ms": 330.6,
+     "make_range": [
+      330.6,
+      332.4
+     ],
+     "first_ok": 1,
+     "export_ms": 338.3,
+     "render_ms": 1579.1,
+     "script_lines": 77,
+     "script_bytes": 5594,
+     "common_lines": 259,
+     "span_min": 0,
+     "files": [
+      {
+       "file": "fan-blender.glb",
+       "bytes": 650460,
+       "tris": 21424,
+       "meshes": 3,
+       "materials": 6,
+       "bones": 0,
+       "anims": 2,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 650460,
+     "tris": 21424,
+     "bones": 0,
+     "parts": 3,
+     "anims": 2,
+     "images": 0
+    }
+   }
+  },
+  {
+   "id": "fish",
+   "kind": "有機物",
+   "name": "金魚",
+   "period": 2,
+   "groups": [
+    "body",
+    "tail",
+    "fin_l",
+    "fin_r"
+   ],
+   "tools": {
+    "forma": {
+     "version": "0.4.2",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "invariant violation on 'body': non-manifold result (WT=false, CW=false, NM=4, B=6, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": false,
+       "note": "球を 4.5 度回して経線と背びれをずらす",
+       "error": "invariant violation on 'body': non-manifold result (WT=false, CW=false, NM=3, B=16, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": true,
+       "note": "極を X へ回し、細分化を最後に 1 回、口を球に",
+       "error": ""
+      }
+     ],
+     "make_ms": 1031.3,
+     "make_range": [
+      1031.3,
+      1031.3
+     ],
+     "first_ok": 3,
+     "export_ms": 66.7,
+     "render_ms": 153.78,
+     "script_lines": 26,
+     "script_bytes": 3083,
+     "common_lines": null,
+     "span_min": 3.3,
+     "files": [
+      {
+       "file": "fish-forma-body.glb",
+       "bytes": 3032580,
+       "tris": 28056,
+       "meshes": 1,
+       "materials": 5,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "fish-forma-tail.glb",
+       "bytes": 6272,
+       "tris": 48,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "fish-forma-fin_l.glb",
+       "bytes": 48656,
+       "tris": 440,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "fish-forma-fin_r.glb",
+       "bytes": 48652,
+       "tris": 440,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 3136160,
+     "tris": 28984,
+     "bones": 0,
+     "parts": 4,
+     "anims": 0,
+     "images": 0
+    },
+    "blender": {
+     "version": "5.3.0",
+     "attempts": [
+      {
+       "ok": true,
+       "note": "1 回目",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "ひれの輪郭を丸め、床から浮かせて撮る",
+       "error": ""
+      }
+     ],
+     "make_ms": 335.9,
+     "make_range": [
+      335.9,
+      419.4
+     ],
+     "first_ok": 1,
+     "export_ms": 548.3,
+     "render_ms": 1849.7,
+     "script_lines": 118,
+     "script_bytes": 8297,
+     "common_lines": 259,
+     "span_min": 0,
+     "files": [
+      {
+       "file": "fish-blender.glb",
+       "bytes": 808372,
+       "tris": 13392,
+       "meshes": 1,
+       "materials": 5,
+       "bones": 7,
+       "anims": 1,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 808372,
+     "tris": 13392,
+     "bones": 7,
+     "parts": 1,
+     "anims": 1,
+     "images": 0
+    }
+   }
+  },
+  {
+   "id": "person",
+   "kind": "リアルな人物",
+   "name": "作業着の大人",
+   "period": 1,
+   "groups": [
+    "hips",
+    "torso",
+    "head",
+    "face",
+    "hair",
+    "arm_ul",
+    "arm_ll",
+    "arm_ur",
+    "arm_lr",
+    "leg_ul",
+    "leg_ll",
+    "leg_ur",
+    "leg_lr"
+   ],
+   "tools": {
+    "forma": {
+     "version": "0.4.2",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "invariant violation on 'preview': non-manifold result (WT=false, CW=false, NM=82, B=14, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": true,
+       "note": "絵のための結合だけ strict なしにする",
+       "error": ""
+      }
+     ],
+     "make_ms": 294.89,
+     "make_range": [
+      294.89,
+      294.89
+     ],
+     "first_ok": 2,
+     "export_ms": 74.9,
+     "render_ms": 158.95,
+     "script_lines": 56,
+     "script_bytes": 5019,
+     "common_lines": null,
+     "span_min": 1.1,
+     "files": [
+      {
+       "file": "person-forma-hips.glb",
+       "bytes": 545464,
+       "tris": 5040,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-torso.glb",
+       "bytes": 1373604,
+       "tris": 12708,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-head.glb",
+       "bytes": 1438396,
+       "tris": 13308,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-face.glb",
+       "bytes": 173844,
+       "tris": 1590,
+       "meshes": 1,
+       "materials": 4,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-hair.glb",
+       "bytes": 78216,
+       "tris": 714,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-arm_ul.glb",
+       "bytes": 361424,
+       "tris": 3336,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-arm_ll.glb",
+       "bytes": 140132,
+       "tris": 1284,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-arm_ur.glb",
+       "bytes": 358832,
+       "tris": 3312,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-arm_lr.glb",
+       "bytes": 133652,
+       "tris": 1224,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-leg_ul.glb",
+       "bytes": 37408,
+       "tris": 336,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-leg_ll.glb",
+       "bytes": 134936,
+       "tris": 1236,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-leg_ur.glb",
+       "bytes": 37408,
+       "tris": 336,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "person-forma-leg_lr.glb",
+       "bytes": 134936,
+       "tris": 1236,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 4948252,
+     "tris": 45660,
+     "bones": 0,
+     "parts": 13,
+     "anims": 0,
+     "images": 0
+    },
+    "blender": {
+     "version": "5.3.0",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "AttributeError: 'SkinModifier' object has no attribute 'branch_smoothness'. Did you mean: 'branch_smoothing'?"
+      },
+      {
+       "ok": true,
+       "note": "2 回目（修飾子の項目名の誤り）",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "ベルトの光線を内から外へ、靴を断面のつなぎに",
+       "error": ""
+      }
+     ],
+     "make_ms": 874.4,
+     "make_range": [
+      874.4,
+      875.4
+     ],
+     "first_ok": 2,
+     "export_ms": 400.3,
+     "render_ms": 1510.6,
+     "script_lines": 268,
+     "script_bytes": 15138,
+     "common_lines": 259,
+     "span_min": 0.1,
+     "files": [
+      {
+       "file": "person-blender.glb",
+       "bytes": 1289236,
+       "tris": 60672,
+       "meshes": 6,
+       "materials": 12,
+       "bones": 16,
+       "anims": 1,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 1289236,
+     "tris": 60672,
+     "bones": 16,
+     "parts": 6,
+     "anims": 1,
+     "images": 0
+    }
+   }
+  },
+  {
+   "id": "house",
+   "kind": "リアルな建物",
+   "name": "2 階建ての木造住宅",
+   "period": 4,
+   "groups": [
+    "house",
+    "door"
+   ],
+   "tools": {
+    "forma": {
+     "version": "0.4.2",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "invariant violation on 'roof': non-manifold result (WT=false, CW=false, NM=1, B=3, NaN=0) (auto-rolled back)"
+      },
+      {
+       "ok": true,
+       "note": "屋根の板を棟の中で止め、壁との隙間を詰める",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "玄関の奥に暗い板を足す（戸を引くと奥の壁が見えていた）",
+       "error": ""
+      }
+     ],
+     "make_ms": 637.98,
+     "make_range": [
+      637.98,
+      668.68
+     ],
+     "first_ok": 2,
+     "export_ms": 12.44,
+     "render_ms": 152.31,
+     "script_lines": 56,
+     "script_bytes": 5285,
+     "common_lines": null,
+     "span_min": 0.3,
+     "files": [
+      {
+       "file": "house-forma-house.glb",
+       "bytes": 418592,
+       "tris": 3840,
+       "meshes": 1,
+       "materials": 9,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "house-forma-door.glb",
+       "bytes": 10400,
+       "tris": 84,
+       "meshes": 1,
+       "materials": 3,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 428992,
+     "tris": 3924,
+     "bones": 0,
+     "parts": 2,
+     "anims": 0,
+     "images": 0
+    },
+    "blender": {
+     "version": "5.3.0",
+     "attempts": [
+      {
+       "ok": false,
+       "note": "1 回目",
+       "error": "AttributeError: 'ArrayModifier' object has no attribute 'constant_offset_displacement'. Did you mean: 'constant_offset_displace'?"
+      },
+      {
+       "ok": true,
+       "note": "2 回目（配列の項目名の誤り）",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "太陽を右前へ、板張りの凹凸を強く",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "太陽を強く",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "板張りの段に色の濃淡を足す",
+       "error": ""
+      }
+     ],
+     "make_ms": 685.2,
+     "make_range": [
+      663,
+      1116.4
+     ],
+     "first_ok": 2,
+     "export_ms": 296.8,
+     "render_ms": 2752.4,
+     "script_lines": 158,
+     "script_bytes": 11218,
+     "common_lines": 259,
+     "span_min": 0.1,
+     "files": [
+      {
+       "file": "house-blender.glb",
+       "bytes": 298496,
+       "tris": 6012,
+       "meshes": 2,
+       "materials": 11,
+       "bones": 0,
+       "anims": 1,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 298496,
+     "tris": 6012,
+     "bones": 0,
+     "parts": 2,
+     "anims": 1,
+     "images": 0
+    }
+   }
+  },
+  {
+   "id": "shiori",
+   "kind": "アニメ風の萌えキャラ",
+   "name": "シオリ（オリジナル）",
+   "period": 3,
+   "groups": [
+    "body",
+    "head",
+    "face",
+    "eyes",
+    "hair",
+    "arm_ul",
+    "arm_ll",
+    "arm_ur",
+    "arm_lr",
+    "ribbon"
+   ],
+   "tools": {
+    "forma": {
+     "version": "0.4.2",
+     "attempts": [
+      {
+       "ok": true,
+       "note": "1 回目",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "ベストの V 字を前へ、ケープとスカートを細く",
+       "error": ""
+      }
+     ],
+     "make_ms": 519.31,
+     "make_range": [
+      519.31,
+      544.74
+     ],
+     "first_ok": 1,
+     "export_ms": 59.2,
+     "render_ms": 138.83,
+     "script_lines": 78,
+     "script_bytes": 8104,
+     "common_lines": null,
+     "span_min": 0,
+     "files": [
+      {
+       "file": "shiori-forma-body.glb",
+       "bytes": 659712,
+       "tris": 6082,
+       "meshes": 1,
+       "materials": 8,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-head.glb",
+       "bytes": 1024976,
+       "tris": 9480,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-face.glb",
+       "bytes": 81692,
+       "tris": 740,
+       "meshes": 1,
+       "materials": 3,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-eyes.glb",
+       "bytes": 291792,
+       "tris": 2682,
+       "meshes": 1,
+       "materials": 4,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-hair.glb",
+       "bytes": 445700,
+       "tris": 4110,
+       "meshes": 1,
+       "materials": 3,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-arm_ul.glb",
+       "bytes": 327724,
+       "tris": 3024,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-arm_ll.glb",
+       "bytes": 374724,
+       "tris": 3456,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-arm_ur.glb",
+       "bytes": 327724,
+       "tris": 3024,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-arm_lr.glb",
+       "bytes": 370836,
+       "tris": 3420,
+       "meshes": 1,
+       "materials": 2,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      },
+      {
+       "file": "shiori-forma-ribbon.glb",
+       "bytes": 2808,
+       "tris": 16,
+       "meshes": 1,
+       "materials": 1,
+       "bones": 0,
+       "anims": 0,
+       "images": 0
+      }
+     ],
+     "glb_bytes": 3907688,
+     "tris": 36034,
+     "bones": 0,
+     "parts": 10,
+     "anims": 0,
+     "images": 0
+    },
+    "blender": {
+     "version": "5.3.0",
+     "attempts": [
+      {
+       "ok": true,
+       "note": "1 回目",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "影をくっきり、袖の色・首・頬の赤みを直す",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "輪郭線の殻が影を落とさないようにする",
+       "error": ""
+      },
+      {
+       "ok": true,
+       "note": "頬の赤みを面の上に置き直し、あご先を下げる",
+       "error": ""
+      }
+     ],
+     "make_ms": 1328.5,
+     "make_range": [
+      1311,
+      5207.3
+     ],
+     "first_ok": 1,
+     "export_ms": 1552.2,
+     "render_ms": 1784.6,
+     "script_lines": 473,
+     "script_bytes": 25394,
+     "common_lines": 259,
+     "span_min": 0,
+     "files": [
+      {
+       "file": "shiori-blender.glb",
+       "bytes": 2128664,
+       "tris": 84824,
+       "meshes": 10,
+       "materials": 17,
+       "bones": 18,
+       "anims": 1,
+       "images": 2
+      }
+     ],
+     "glb_bytes": 2128664,
+     "tris": 84824,
+     "bones": 18,
+     "parts": 10,
+     "anims": 1,
+     "images": 2
+    }
+   }
+  }
+ ]
+}
