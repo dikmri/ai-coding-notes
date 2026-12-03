@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>openFANZA — FANZA × DLsite を統合する C++/GTK4 ポータル ― AI コーディングノート</title>
+<meta name="description" content="Brave の拡張機能 FANZA プレビューを C++20 + GTK4 + WebKitGTK の GUI アプリに移植し、FANZA と DLsite の横断検索、動画プレビュー、マンガビューア、お気に入り、ローカル保存を付けた openFANZA のレポート。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e8758c'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='%232a1117' font-family='sans-serif' font-weight='800'%3E%E2%97%88%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 60rem; margin-inline: auto; padding: 2rem 1rem 5rem; }
+.report :is(p, ul, ol, .note) { max-inline-size: 44rem; }
+.report p, .report li { text-wrap: pretty; }
+.report h1 { margin: .2em 0 .4em; font: 800 clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.report h2 { margin: 3.4rem 0 1rem; padding-top: .6em; border-top: 2px solid var(--ink); font: 700 clamp(1.25rem, 1.1rem + .6vw, 1.6rem)/1.4 var(--serif); }
+.report h3 { margin: 2.1rem 0 .5rem; font-size: 1.05rem; }
+.report figure { margin: 1.5rem 0; }
+.report figure img { display: block; inline-size: 100%; block-size: auto; border-radius: var(--r); border: 1px solid var(--rule); background: var(--paper-2); }
+.report figcaption { margin-top: .4rem; color: var(--ink-2); font-size: .875rem; }
+.report code { font-family: var(--mono); font-size: .875em; overflow-wrap: anywhere; }
+.report pre { overflow-x: auto; padding: .9rem 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); font-size: .8125rem; line-height: 1.6; }
+.report table { border-collapse: collapse; font-size: .9375rem; }
+.report th, .report td { padding: .45em .8em; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.report thead th { border-bottom: 2px solid var(--ink-3); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end !important; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; }
+.shots figure { margin: 0; }
+.shots figcaption { min-block-size: 3.2em; }
+.note { margin: 1.5rem 0; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }
+.kicker { margin: 0; color: var(--ink-2); font-weight: 600; font-size: .875rem; }
+.lede { font-size: 1.0625rem; }
+.tag { display: inline-block; margin: 0 .3rem .3rem 0; padding: .15rem .5rem; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); font-size: .75rem; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="page">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+  <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
+  <h1>openFANZA — FANZA × DLsite を統合する C++/GTK4 ポータル</h1>
+  <p class="lede">Brave の「FANZA プレビュー」を、C++20 + GTK4 + WebKitGTK のデスクトップアプリに移植しました。動画のプレビュー、同人・マンガのビューア、お気に入りを残しつつ、FANZA と DLsite の横断検索と、この PC へのローカル保存を足しています。</p>
+  <p>
+    <span class="tag">C++20</span><span class="tag">GTK4</span><span class="tag">WebKitGTK 6.0</span><span class="tag">libsoup3</span><span class="tag">libxml2</span><span class="tag">SQLite</span><span class="tag">FANZA</span><span class="tag">DLsite</span>
+  </p>
+
+  <div class="note">
+    <p><strong>公開範囲:</strong> アプリのリポジトリはローカル git のみで、公開リモートはありません。GitHub の private リポジトリ（無料）は非公開で使えますが、今回は外部に置かない方を選びました。</p>
+  </div>
+
+  <h2>画面</h2>
+  <div class="shots">
+    <figure>
+      <img src="img/portal.webp" alt="openFANZA のポータル。検索欄と FANZA / DLsite のクイックリンク。">
+      <figcaption>ポータル。検索語、種類、検索先を選ぶ。ヒーローは FANZA の赤と DLsite の青を、暗い棚にまとめた。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/search.webp" alt="ASMR の横断検索結果。FANZA の動画と DLsite の同人が交互に並ぶ。">
+      <figcaption>「ASMR」の横断検索。FANZA と DLsite の結果を交互に並べ、種類と検索先で絞れる。サムネイルは各サイトから取得。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/viewer.webp" alt="DLsite の同人作品を openFANZA のマンガビューアで開いた画面。">
+      <figcaption>DLsite の商品ページ。移植した content script の「ビューア」から、商品ページ内のサンプル画像を 1P / 2P で読む。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/reader.webp" alt="ローカルに保存した読書ページ。サムネイル、タイトル、元ページへのリンク。">
+      <figcaption>ローカル保存した <code>index.html</code>。外部依存なしで、サムネイル・タイトル・保存元を表示する。</figcaption>
+    </figure>
+  </div>
+
+  <h2>移植したもの</h2>
+  <p>元は Brave に入っていた <strong>FANZA プレビュー 1.9.10</strong>（<code>apnbfpldkocbebbeipbggkmpjnnkalgg</code>）です。拡張の content script / CSS をそのまま WebKit に流すため、Chrome 拡張 API の薄い shim を用意しました。</p>
+  <table>
+    <thead><tr><th>拡張の機能</th><th>openFANZA での状態</th></tr></thead>
+    <tbody>
+      <tr><td>動画ページのタイトル横に missav / supjav ボタン</td><td>移植。WebKit の iframe でプレビュー。frame.js で広告のポーズを抑える。</td></tr>
+      <tr><td>同人・電子書籍のマンガビューア</td><td>移植。商品ページ内のサンプル画像を優先し、DLsite の <code>img_smpN</code> も抽出。</td></tr>
+      <tr><td>お気に入り（<code>chrome.storage.local</code>）</td><td><code>shim.js</code> 経由で SQLite の kv に保存。ポータルの「お気に入り」からも読む。</td></tr>
+      <tr><td>ストア切替ボタン</td><td>ボタンは残る。背景の横断検索までは完全移植していないため、空の結果になることがある。</td></tr>
+      <tr><td>テーマ / 共通ヘッダー</td><td>移植。ブランドを openFANZA に変更。</td></tr>
+      <tr><td>ローカル保存</td><td>新規。読書ページ + サムネイル + MHTML。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Chrome API の橋渡し</h3>
+  <pre><code>content.js  ── chrome.storage.local ──┐
+             └ chrome.runtime.sendMessage ─┤
+                                            ▼
+                              window.webkit.messageHandlers.openfan
+                                            │  (with-reply)
+                                            ▼
+                              C++ / GTK: SQLite, search, save
+                                            │
+                                            ▼
+                              JSCValue の JSON を返す</code></pre>
+  <p><code>chrome.storage.local.get</code> は Chrome と同じ「キーを持つオブジェクト」を返すようにし、<code>chrome.runtime.sendMessage</code> は <code>resolve</code> / <code>manga-pages</code> / <code>hitomi-pages</code> などへ応答する。返答は <code>WebKitScriptMessageReply</code> を ref して非同期に返す。</p>
+
+  <h2>横断検索</h2>
+  <p>検索は C++ 側で libsoup3 と libxml2 を使って行います。FANZA は <code>www.dmm.co.jp/search/?redirect=1&amp;enc=UTF-8&amp;category=&amp;searchstr=…</code>、DLsite は <code>maniax</code> と <code>books</code> の検索ページを取得。HTML から商品カードを取り出し、共通の <code>Item</code> に正規化します。</p>
+  <table>
+    <thead><tr><th>種類</th><th>FANZA</th><th>DLsite</th></tr></thead>
+    <tbody>
+      <tr><td>動画</td><td>横断検索の <code>video.dmm.co.jp</code> を抽出</td><td>—</td></tr>
+      <tr><td>同人</td><td><code>/dc/doujin/</code> を抽出</td><td><code>maniax</code> 検索</td></tr>
+      <tr><td>マンガ</td><td><code>book.dmm.co.jp</code> を抽出</td><td><code>books</code> 検索</td></tr>
+    </tbody>
+  </table>
+  <p>FANZA と DLsite の結果は交互に並べ、片方だけの棚にならないようにしています。年齢確認は Cookie（<code>age_check_done=1</code>, <code>adultchecked=1</code>）を WebKit と libsoup の両方に渡す。</p>
+
+  <h2>ローカル保存</h2>
+  <p><code>Ctrl+S</code> か作品ページ右下の「保存」で、<code>~/.local/share/openFANZA/library/&lt;sha1(url)&gt;/</code> に次を書きます。</p>
+  <ul>
+    <li><code>index.html</code> — 外部依存なしの読書ページ。タイトル、サムネイル、元ページへのリンク。</li>
+    <li><code>thumb.jpg</code> — 保存時に取得したサムネイル。</li>
+    <li><code>page.mhtml</code> — WebKit のページアーカイブ。重いので通常は <code>index.html</code> を開く。</li>
+  </ul>
+  <p>保存棚は SQLite の <code>library</code> テーブル。検索結果から保存した場合は読書ページだけを作り、作品ページから保存した場合は MHTML も残します。</p>
+
+  <h2>実測</h2>
+  <table>
+    <thead><tr><th>項目</th><th class="num">値</th><th>条件</th></tr></thead>
+    <tbody>
+      <tr><td>起動してウィンドウが出るまで</td><td class="num">464 ms</td><td>X11 / Ryzen 環境、WebKit 初期化込み</td></tr>
+      <tr><td>ASMR の横断検索（ウォーム）</td><td class="num">0.63 s</td><td>FANZA + DLsite、36 件上限</td></tr>
+      <tr><td>同検索（コールド寄り）</td><td class="num">3.3 s</td><td>初回の DNS / TLS を含む</td></tr>
+      <tr><td>実行ファイル</td><td class="num">2.9 MiB</td><td>RelWithDebInfo、strip 後 185 KiB</td></tr>
+      <tr><td>RSS / PSS</td><td class="num">218 MiB / 109 MiB</td><td>WebKit プロセス込み</td></tr>
+      <tr><td>保存 1 件</td><td class="num">3.4 MiB</td><td>MHTML 3.3 MiB + サムネイル 0.2 MiB</td></tr>
+    </tbody>
+  </table>
+  <p>枠は小さいが、WebKit の固定費が大きい。これは Shiori と同じ構図で、HTML をそのまま表示する代わりにメモリを払っている。</p>
+
+  <h2>確認したこと</h2>
+  <ul>
+    <li>ポータルから「ASMR」を検索し、FANZA 動画と DLsite 同人が混ざって 36 件出ることを確認。</li>
+    <li>DLsite の商品ページで「ビューア」を開き、商品ページ内のサンプル 5 枚を 1P で読めることを確認。</li>
+    <li>ビューアで <code>L</code> を押し、SQLite の <code>fanzaPreview.favorites</code> に保存されることを確認。</li>
+    <li><code>Ctrl+S</code> で <code>index.html</code> / <code>thumb.jpg</code> / <code>page.mhtml</code> が生成され、ライブラリから読書ページを開けることを確認。</li>
+    <li>検索フィルタ: <code>video/fanza</code> 13 件、<code>doujin/dlsite</code> 24 件、<code>comic/both</code> 36 件。</li>
+    <li><code>cmake --build</code> は警告 0。</li>
+  </ul>
+
+  <h2>残った制限</h2>
+  <ul>
+    <li>FANZA / DLsite の HTML 変更に弱い。検索は 2026-12 時点のカード構造に合わせている。</li>
+    <li>動画プレビューは missav / supjav の埋め込みに依存。Cloudflare のチャレンジで止まる場合がある。</li>
+    <li>ストア切替ボタンは拡張の背景処理を完全には持っていない。</li>
+    <li>MHTML はサイトの JS を再実行しないため、見た目が崩れることがある。読書ページを主に使う。</li>
+    <li>DLsite の言語提案モーダルは、WebKit の優先言語を <code>ja-JP</code> にして出にくくした。</li>
+  </ul>
+
+  <h2>ビルドと管理</h2>
+  <pre><code>cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+./build/openfan</code></pre>
+  <p>ソースは <code>/home/dikmri/soft/openFANZA</code> のローカル git。公開リモートは設定していない。GitHub の private リポジトリを使う場合は、無料枠のまま非公開で push できる。</p>
+
+  <p class="small">注: 画面には成人向け商品のサムネイルが含まれます。検索結果・保存データは各サイトの利用条件に従って扱ってください。</p>
+</main>
+</body>
+</html>
