@@ -77,6 +77,10 @@
       <figcaption>DLsite の商品ページ。移植した content script の「ビューア」から、商品ページ内のサンプル画像を 1P / 2P で読む。</figcaption>
     </figure>
     <figure>
+      <img src="img/external.webp" alt="FANZA の同人作品を openFANZA のマンガビューアで開き、「別サイト」で momonga の 2 ページ目を表示している画面。">
+      <figcaption>FANZA の同人作品で「別サイト」。ビューアの <code>source</code> が <code>momonga</code> に切り替わり、FANZA のサンプルではなく外部サイトのページを読む。</figcaption>
+    </figure>
+    <figure>
       <img src="img/reader.webp" alt="ローカルに保存した読書ページ。サムネイル、タイトル、元ページへのリンク。">
       <figcaption>ローカル保存した <code>index.html</code>。外部依存なしで、サムネイル・タイトル・保存元を表示する。</figcaption>
     </figure>
@@ -88,7 +92,7 @@
     <thead><tr><th>拡張の機能</th><th>openFANZA での状態</th></tr></thead>
     <tbody>
       <tr><td>動画ページのタイトル横に missav / supjav ボタン</td><td>移植。WebKit の iframe でプレビュー。frame.js で広告のポーズを抑える。</td></tr>
-      <tr><td>同人・電子書籍のマンガビューア</td><td>移植。商品ページ内のサンプル画像を優先し、DLsite の <code>img_smpN</code> も抽出。</td></tr>
+      <tr><td>同人・電子書籍のマンガビューア</td><td>移植。商品ページ内のサンプル画像を優先し、DLsite の <code>img_smpN</code> も抽出。「別サイト」で momonga / 同人アンテナ / エロ漫画 / hitomi を検索し、hitomi はサムネイルを C++ 側で取得する。</td></tr>
       <tr><td>お気に入り（<code>chrome.storage.local</code>）</td><td><code>shim.js</code> 経由で SQLite の kv に保存。ポータルの「お気に入り」からも読む。</td></tr>
       <tr><td>ストア切替ボタン</td><td>ボタンは残る。背景の横断検索までは完全移植していないため、空の結果になることがある。</td></tr>
       <tr><td>テーマ / 共通ヘッダー</td><td>移植。ブランドを openFANZA に変更。</td></tr>
@@ -148,6 +152,8 @@
   <ul>
     <li>ポータルから「ASMR」を検索し、FANZA 動画と DLsite 同人が混ざって 36 件出ることを確認。</li>
     <li>DLsite の商品ページで「ビューア」を開き、商品ページ内のサンプル 5 枚を 1P で読めることを確認。</li>
+    <li>FANZA の同人作品（<code>d_864615</code>）で「ビューア」→「別サイト」を押し、<code>momonga</code> の 10 ページを取得。2 ページ目への移動も確認。</li>
+    <li><code>hitomi-pages</code> を単体で呼び、24 枚の AVIF サムネイルを data URL で取得できることを確認（ホットリンク対策の Referer 付き）。</li>
     <li>ビューアで <code>L</code> を押し、SQLite の <code>fanzaPreview.favorites</code> に保存されることを確認。</li>
     <li><code>Ctrl+S</code> で <code>index.html</code> / <code>thumb.jpg</code> / <code>page.mhtml</code> が生成され、ライブラリから読書ページを開けることを確認。</li>
     <li>検索フィルタ: <code>video/fanza</code> 13 件、<code>doujin/dlsite</code> 24 件、<code>comic/both</code> 36 件。</li>
@@ -160,6 +166,7 @@
     <li>動画プレビューは missav / supjav の埋め込みに依存。Cloudflare のチャレンジで止まる場合がある。</li>
     <li>ストア切替ボタンは拡張の背景処理を完全には持っていない。</li>
     <li>MHTML はサイトの JS を再実行しないため、見た目が崩れることがある。読書ページを主に使う。</li>
+    <li>hitomi の「別サイト」はサムネイルを data URL で渡すため、24 ページで数秒かかる。画像クリックで原寸を読む用途ではなく、ページの当たりを付けるための表示。</li>
     <li>DLsite の言語提案モーダルは、WebKit の優先言語を <code>ja-JP</code> にして出にくくした。</li>
   </ul>
 
