@@ -1,0 +1,46 @@
+# 無機物: 卓上扇風機（Z が上、単位はメートル、正面は -Y）
+# groups: body head blades
+# preview: preview
+
+# 台（回転体）と操作ボタン、支柱
+base = revolve([(0,0), (0.11,0), (0.116,0.006), (0.112,0.02), (0.09,0.03), (0.03,0.034), (0,0.034)], segs=64)
+  | mat("white_abs", color=(0.92,0.92,0.90), metallic=0.0, roughness=0.45)
+buttons = box(0.018, 0.012, 0.012, at=[(-0.03,-0.082,0.027), (0,-0.082,0.027), (0.03,-0.082,0.027)])
+  | mat("button", color=(0.30,0.55,0.85), metallic=0.0, roughness=0.35)
+pole = cyl(0.012, 0.25, z0=0.03, at=(0,0.045,0))
+  | mat("white_abs", color=(0.92,0.92,0.90), metallic=0.0, roughness=0.45)
+collar = cyl(0.016, 0.02, z0=0.268, at=(0,0.045,0))
+  | mat("white_abs", color=(0.92,0.92,0.90), metallic=0.0, roughness=0.45)
+body = base | add(buttons) | add(pole) | add(collar)
+
+# 首振りの頭: つなぎ・モーター・ガード
+yoke = box(0.03, 0.04, 0.04, at=(0,0.045,0.302))
+  | mat("white_abs", color=(0.92,0.92,0.90), metallic=0.0, roughness=0.45)
+# 分割数は、ワイヤーの 22.5 度ごとの位置と頂点が重ならない数にする（重なると結合が壊れる）
+motor = revolve([(0,0), (0.035,0), (0.048,0.012), (0.05,0.05), (0.044,0.075), (0.025,0.088), (0,0.09)], segs=50)
+  | rot(-90,0,0) | move(0,0,0.335)
+  | mat("white_abs", color=(0.92,0.92,0.90), metallic=0.0, roughness=0.45)
+ring_front = torus(0.15, 0.004, segs=60) | rot(90,0,0) | move(0,-0.062,0.335)
+ring_mid = torus(0.10, 0.003, segs=50) | rot(90,0,0) | move(0,-0.072,0.335)
+ring_in = torus(0.05, 0.003, segs=40) | rot(90,0,0) | move(0,-0.075,0.335)
+badge = cyl(0.03, 0.008, segs=40, axis=y, at=(0,-0.076,0.335))
+  | mat("badge", color=(0.20,0.45,0.80), metallic=0.2, roughness=0.3)
+wires_front = tube([(0.036,-0.075,0), (0.075,-0.0745,0), (0.12,-0.069,0), (0.151,-0.061,0)], r=0.002, segs=8) | radial(16, axis=y) | move(0,0,0.335)
+wires_rear = tube([(0.03,0.006,0), (0.10,-0.002,0), (0.151,-0.008,0)], r=0.002, segs=8) | radial(16, axis=y) | move(0,0,0.335)
+ring_rear = torus(0.15, 0.004, segs=60) | rot(90,0,0) | move(0,-0.008,0.335)
+# 前後のガードをつなぐ留め具は、筒・角柱のどちらでもリングとの結合が壊れたので外した
+# 結合は順番でも結果が変わった（リングから始めると壊れ、ワイヤーから始めると通った）
+guard = wires_front | add(ring_front) | add(ring_mid) | add(ring_in) | add(wires_rear) | add(ring_rear)
+  | mat("steel", color=(0.80,0.82,0.85), metallic=0.85, roughness=0.3)
+head = yoke | add(motor) | add(guard) | add(badge)
+
+# 回る羽根: 軸・ハブ・羽根 3 枚（20 度のピッチ）
+blade = extrude2d([(0.022,-0.010), (0.045,-0.022), (0.075,-0.032), (0.102,-0.036), (0.120,-0.030), (0.130,-0.015), (0.131,0.002), (0.124,0.018), (0.108,0.028), (0.082,0.030), (0.055,0.022), (0.035,0.013), (0.022,0.008)], -0.002, 0.002)
+  | rot(110,0,0)
+fan3 = blade | radial(3, axis=y)
+hub = revolve([(0,0), (0.028,0), (0.028,0.012), (0.02,0.025), (0,0.03)], segs=50) | rot(90,0,0) | move(0,-0.015,0)
+shaft = cyl(0.006, 0.03, axis=y, at=(0,0.0,0))
+blades = fan3 | move(0,-0.03,0) | add(hub) | add(shaft) | move(0,0,0.335)
+  | mat("blade_pc", color=(0.62,0.78,0.92), metallic=0.0, roughness=0.25)
+
+preview = body | add(head) | add(blades)
