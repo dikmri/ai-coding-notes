@@ -56,7 +56,7 @@
 <main id="main" class="report">
   <p class="kicker">実験レポート ・ 2026 年 12 月 4 日</p>
   <h1>辺境の冒険者と小さな置屋 — Rust + raylib で作るミニエロゲと AI 分業</h1>
-  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具、3 室構成のフロア、罠、エリート、ボス第 2 形態まで足しています。村には宿・鍛冶・教会・祠の 4 施設が賑わいで順に開き、成人向けの CG は A〜G の 7 場面に増え、宿屋のミアの夜と朝を追加しました。ゲーム側は灯火の湿原、鬼火の敵、装備 affix まで追加しています。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業に加え、Codex 実装 → Claude レビュー → Codex 修正 → Claude 画面レビューのループを回しています。</p>
+  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具、3 室構成のフロア、罠、エリート、ボス第 2 形態まで足しています。村には宿・鍛冶・教会・祠の 4 施設が賑わいで順に開き、成人向けの CG は A〜G の 7 場面に増え、宿屋のミアの夜と朝を追加しました。ゲーム側は灯火の湿原、鬼火、affix、カメラ追従、攻撃モーション、A 調べる、CG のメッセージ表示切替まで追加しています。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業に加え、Codex 実装 → Claude レビュー → Codex 修正 → Claude 画面レビューのループを回しています。</p>
   <p>
     <span class="tag">Rust</span><span class="tag">raylib 6.0</span><span class="tag">ピクセルアート</span><span class="tag">アクション</span><span class="tag">経済</span><span class="tag">AI 分業</span><span class="tag">18+</span>
   </p>
@@ -73,7 +73,8 @@
       <tr><td>1</td><td>左右スティック、A/B/X/Y の 4 武器、R2/L2/L1/R1、4 武器の実装</td><td>コードレビューで 5 major / 12 minor、画面レビューで 8 major</td><td>69 → 73 テスト。D-pad スキル、フォント、インベントリ、ボス画面、BGM 切り替えを修正</td></tr>
       <tr><td>2</td><td>M1.5 の修正</td><td>コード → 修正 → 画面の順で再レビュー</td><td>75 テスト、21 画面。V-1（インベントリの X と捨てるの衝突）を修正</td></tr>
       <tr><td>3</td><td>M2 スキルツリー</td><td>3 分岐 14 ノード、ポイント、振り直し、セーブ、UI</td><td>86 テスト、22 画面。Claude の画面レビュー後にカード状態・前提コネクタ・capstone・respec を修正し、再レビューで承認</td></tr>
-      <tr><td>4</td><td>M3 灯火の湿原</td><td>新ゾーン、鬼火、affix 2 種、地図と CyberSprite 素材</td><td>95 テスト、25 画面。stale 画面・life-on-hit・周回を修正し、画面レビューの装備比較も追加</td></tr>
+      <tr><td>4</td><td>M3 灯火の湿原</td><td>新ゾーン、鬼火、affix 2 種、地図と CyberSprite 素材</td><td>95 テスト、25 画面。stale 画面・life-on-hit・周回・装備比較を修正</td></tr>
+      <tr><td>5</td><td>M4 カメラ / モーション / CG</td><td>6× 追従カメラ、攻撃の予兆・振り・戻り、A 調べる、V/B で CG メッセージ切替、1920×1080 CG</td><td>103 テスト、36 画面。Claude の request-changes 後に HUD 下のボス、ジッタ、非表示中の入力を修正</td></tr>
     </tbody>
   </table>
   <p>ループの仕様は <code>tools/agent-loop/BRIEF.md</code>、現在地は <code>STATE.md</code>、評価軸は <code>REVIEW_RUBRIC.md</code> にあります。Codex には <code>--dangerously-bypass-approvals-and-sandbox</code>、Claude には <code>--dangerously-skip-permissions</code> を使い、1 サイクルを実装 → コードレビュー → 修正 → 画面レビューで閉じます。</p>
@@ -290,7 +291,7 @@ say so.</code></pre>
   </div>
 
   <h2>ミア — 宿屋の夜（新規）</h2>
-  <p>宿屋のミアに個別ルートを追加しました。宿の「話す」から「夜を過ごす」を選ぶと、最初の夜と朝の 2 場面を読みます。本文は <code>assets/brothel.story</code> の <code>mia_first</code> / <code>mia_end</code> にだけ置き、コード側には成人語を入れていません。CG は Qwen Image 3 Uncensored で生成し、1280×720 で 2 枚追加しました。</p>
+  <p>宿屋のミアに個別ルートを追加しました。宿の「話す」から「夜を過ごす」を選ぶと、最初の夜と朝の 2 場面を読みます。本文は <code>assets/brothel.story</code> の <code>mia_first</code> / <code>mia_end</code> にだけ置き、コード側には成人語を入れていません。CG は Qwen Image 3 Uncensored で生成し、NanoGPT の Upscaler で 1920×1080 に高解像度化しました。</p>
   <div class="grid">
     <figure>
       <img src="img/mia_first.webp" alt="宿屋のミア。炉の前でカイの上に跨り、胸を露出した成人向け CG。">
@@ -319,6 +320,34 @@ say so.</code></pre>
   <audio controls preload="none" src="audio/field.mp3">field BGM</audio>
   <audio controls preload="none" src="audio/depths.mp3">depths BGM</audio>
   <p>効果音は既存の 7 種（ヒット、コイン、レベル、扉、ポーション、被弾、決定）を使っています。外部 CDN は読まず、レポート内の音声もローカルファイルです。</p>
+
+  <h2>カメラ・攻撃モーション — M4</h2>
+  <p>マップを固定するのをやめ、プレイヤーの胴を追う <strong>6× の追従カメラ</strong>にしました。320×180 のワールドを約 267×150 の viewport で切り出し、マップ端ではクランプします。ワールド、ダメージ数字、村ラベルは同じ変換で動き、HUD だけが 1600×900 の画面座標に残り、HUD の下にプレイフィールドを確保します。マウス照準はカメラの逆変換でワールド座標へ戻します。</p>
+  <div class="grid">
+    <figure>
+      <img src="img/camera-before.webp" alt="ノアの森の西側。プレイヤーが中央、スライムと木、HUD。">
+      <figcaption>歩く前。カメラはプレイヤーを中央付近に置く。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/camera-after.webp" alt="ノアの森の東側。プレイヤーは同じ位置、背景の木とスライムが左へ流れている。">
+      <figcaption>東へ歩いた後。HUD は固定、背景・敵・小物が左へスクロールする。</figcaption>
+    </figure>
+  </div>
+  <p>攻撃は「予兆 → 振り / 突き → 戻り」の手続きモーションにしました。武器の向きとプレイヤーの傾きが変わり、ダメージはモーションの 35% 地点で 1 回だけ入ります。当たり判定は見た目の reach / width と同じです。通常・特殊の両方に適用し、移動や部屋移動で未完了の振りは消えます。</p>
+  <figure>
+    <img src="img/normal-swing.webp" alt="洞窟で剣を振る瞬間。白い軌跡、武器、プレイヤーの傾き。">
+    <figcaption>通常攻撃の振り。白い軌跡と武器の向きで攻撃方向が読める。予兆と戻りは 28–30 番のキャプチャ。</figcaption>
+  </figure>
+  <p>洞窟・宝箱・サービス・出口の「調べる」は <strong>A</strong> に変更しました。A は武器 1 / 決定とも重なりますが、フィールドでは調べるが優先されます。プロンプトも <code>A 洞窟へ</code> のように表示します。R3 は使わなくなりました。</p>
+  <figure>
+    <img src="img/a-interact.webp" alt="村の洞窟前。A 洞窟へ のプロンプトとプレイヤー。">
+    <figcaption>A で洞窟へ。武器スロット 1 の A と重なるが、近くの対象があるときは調べるが優先。</figcaption>
+  </figure>
+  <p>CG 表示中は <strong>V / ゲームパッド B</strong> でメッセージウィンドウとヘッダーを隠せます。文字の進行状態は変えず、CG は 1600×900 にアスペクト比を保ってフィットします。CG は 1280×720 から <strong>1920×1080</strong> に更新しました。</p>
+  <figure>
+    <img src="img/cg-hidden.webp" alt="CG表示中にVでメッセージを隠した状態。右上にV メッセージ表示のラベル。">
+    <figcaption>V / B でメッセージを隠した状態。CG は全画面、右上に戻すためのラベルだけ残る。</figcaption>
+  </figure>
 
   <h2>灯火の湿原 — M3</h2>
   <p>リーフ村の東に、新しい屋外ゾーン「灯火の湿原」を追加しました。板道と石の灯台を目印にした 320×180 のマップで、左端からリーフ村へ戻れます。鬼火（Wisp）は距離を調整してから 0.65 秒の予兆で向きを固定し、紫の弾を 1 発撃ちます。予兆の輪と点線で発射方向が読めます。</p>
@@ -386,16 +415,16 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">9,921</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 133 行（合計 10,054）</td></tr>
-      <tr><td>テスト</td><td class="num">95</td><td>economy 13、game 4、items 4、reveal 6、save 2、story 2、world 30 + 操作系/D-pad/BGM/スキルツリー/湿原/affix の追加分。全部通る</td></tr>
+      <tr><td>Rust の行数</td><td class="num">10,416</td><td><code>src/</code> 10 ファイル + <code>assets/brothel.story</code> 133 行（合計 10,549）</td></tr>
+      <tr><td>テスト</td><td class="num">103</td><td>economy 13、game 4、items 4、reveal 6、save 2、story 2、world 30 + 操作系/D-pad/BGM/スキルツリー/湿原/affix/カメラ/モーション/CG の追加分。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.9 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
       <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
       <tr><td>フォント atlas</td><td class="num">616</td><td>96px atlas + bilinear。UI ソースと物語から走査したグリフ数</td></tr>
-      <tr><td>CG</td><td class="num">7</td><td>A〜G の専用 CG 7 枚（リタ 4 + リリア 1 + ミア 2）。すべて 1280×720</td></tr>
-      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=11、cgs=7（1280×720）</td></tr>
+      <tr><td>CG</td><td class="num">7</td><td>A〜G の専用 CG 7 枚（リタ 4 + リリア 1 + ミア 2）。すべて 1920×1080</td></tr>
+      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=11、cgs=7（1920×1080）</td></tr>
       <tr><td>ゲームパッド</td><td class="num">1</td><td>Generic X-Box pad。GLFW マッピング登録 + 生 joystick フォールバック</td></tr>
-      <tr><td>スクリーンショット</td><td class="num">25 + 1</td><td><code>--shots</code> の 25 枚（ミア 2 枚 + スキルツリー + 湿原/鬼火/affix）+ 全画面の実画面</td></tr>
+      <tr><td>スクリーンショット</td><td class="num">36 + 1</td><td><code>--shots</code> の 36 枚（カメラ 2、攻撃 6、CG 非表示、A プロンプト、外周ヒットを含む）+ 全画面の実画面</td></tr>
       <tr><td>Claude の指摘</td><td class="num">9</td><td>1 回目 3 件 + 2 回目 6 件。8 件修正、エリートの 3 ダメージは仕様として残す</td></tr>
     </tbody>
   </table>
@@ -436,7 +465,7 @@ cargo run --release
 # ロジックのセルフテスト（窓を開かない）
 cargo run --release -- --selftest
 
-# 25 枚のスクリーンショットを shots/ に出す
+# 36 枚のスクリーンショットを shots/ に出す
 cargo run --release -- --shots
 
 # アプリランチャー（SUPER+Space の fuzzel）から
@@ -456,7 +485,8 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td>HP ポーション</td><td>Q</td><td>R1</td></tr>
       <tr><td>MP ポーション</td><td>F</td><td>L1</td></tr>
       <tr><td>回避</td><td>K / Space</td><td>D-pad 下 / L3</td></tr>
-      <tr><td>調べる</td><td>E</td><td>R3</td></tr>
+      <tr><td>調べる</td><td>E</td><td>A（武器 1 と重複）</td></tr>
+      <tr><td>CG メッセージ表示</td><td>V</td><td>B</td></tr>
       <tr><td>スキル 1 / 2 / 3</td><td>Shift+1 / 2 / 3</td><td>D-pad 左 / 上 / 右</td></tr>
       <tr><td>装備</td><td>Tab / I</td><td>Back / View</td></tr>
       <tr><td>決定</td><td>Enter</td><td>A</td></tr>
@@ -466,9 +496,9 @@ cargo run --release -- --gamepad</code></pre>
 
   <h2>検証したこと</h2>
   <ul>
-    <li><code>cargo test</code> — 95 本すべて成功（操作系・D-pad スキル・BGM 選択・スキルツリー・湿原/鬼火/affix を含む）。</li>
-    <li><code>--selftest</code> — <code>selftest: ok; story scenes=11 start=rita gold=25 prosperity=1 brothel_level=1 cgs=7 (1280x720)</code>。ミア 2 枚を含む 7 枚を確認。</li>
-    <li><code>--shots</code> — 25 枚を生成。既存 19 枚にミアの夜（20）、朝（21）、スキルツリー（22）、湿原（23）、鬼火（24）、affix（25）を追加。</li>
+    <li><code>cargo test</code> — 103 本すべて成功（カメラ、攻撃タイミング、A 調べる、CG フィット、非表示中の入力ゲートを含む）。</li>
+    <li><code>--selftest</code> — <code>selftest: ok; story scenes=11 start=rita gold=25 prosperity=1 brothel_level=1 cgs=7</code>。ミア 2 枚を含む 7 枚を 1920×1080 で確認。</li>
+    <li><code>--shots</code> — 36 枚を生成。カメラ前後、通常/特殊の予兆・振り・戻り、CG 非表示、A プロンプト、外周ヒットを追加。</li>
     <li>全画面 — <code>run.sh</code> から起動し、Hyprland の <code>hyprctl clients</code> で <code>fullscreen: 2</code>、1920×1080 の実画面を確認。</li>
     <li>ゲームパッド — <code>--gamepad</code> で <code>mapped: 1</code>、GUID <code>03000000373500009310000096010000</code>、生入力 15 buttons / 6 axes を確認。GLFW マッピングと生 joystick フォールバックを追加。</li>
     <li>建物の当たり判定 — 体全体 12×15 のボックスに変更。<code>player_head_cannot_enter_the_shop_facade</code> で壁の前後を確認。</li>
@@ -494,7 +524,7 @@ cargo run --release -- --gamepad</code></pre>
     <li>エリートの接触 3 ダメージは B2 の 3 HP 即死があり得る。バランス判断として残した。</li>
     <li>Noto Sans CJK の TTC は raylib 6.0 で豆腐になったため、単体 OTF を <code>assets/</code> に置いている（16 MiB）。</li>
     <li>装備画面のマウス操作は行の選択まで。装備/外すは Enter / A。ドラッグ＆ドロップは未対応。</li>
-    <li><code>--shots</code> は状態を 4 フレーム描いてから撮る。Xvfb / GL のタイミングで 1 枚前の状態が混ざるのを避け、最終版は全 25 枚を確認した。</li>
+    <li><code>--shots</code> は状態を 4 フレーム描いてから撮る。Xvfb / GL のタイミングで 1 枚前の状態が混ざるのを避け、最終版は全 36 枚を確認した。</li>
     <li>成人向け CG と文章はデータ側のみ。コード側に成人語はないが、年齢確認の仕組みはレポートの注記だけ。</li>
   </ul>
 
@@ -511,7 +541,7 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td><code>src/skills.rs</code></td><td>3 分岐 12 ノードのスキルツリー、ポイント、前提、振り直し</td></tr>
       <tr><td><code>src/assets.rs</code></td><td>画像、フォント atlas、BGM のゾーン切り替え、効果音の読み込み</td></tr>
       <tr><td><code>assets/brothel.story</code></td><td>成人向けの文章と選択肢（データ）。各場面の <code>@cg</code> キー</td></tr>
-      <tr><td><code>assets/cg/*.png</code></td><td>A〜G の専用 CG（リタ 4 + リリア 1 + ミア 2、1280×720）</td></tr>
+      <tr><td><code>assets/cg/*.png</code></td><td>A〜G の専用 CG（リタ 4 + リリア 1 + ミア 2、1920×1080）</td></tr>
       <tr><td><code>assets/bgm/{field,depths}.mp3</code></td><td>Suno v6 のフィールド / 洞窟 BGM。<code>bgm.mp3</code> はフォールバック</td></tr>
       <tr><td><code>assets/cyber/{bat,wisp}.{csprite,png}</code></td><td>CyberSprite 0.1.0 で作った 16×16 の敵アイコン（鬼火は M3 で使用）</td></tr>
       <tr><td><code>assets/marsh.png</code></td><td><code>tools/gen_maps.py</code> seed 27 で生成した灯火の湿原（320×180）</td></tr>
