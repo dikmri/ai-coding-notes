@@ -5480,3 +5480,114 @@ test('浮動小数の変換: 正確な値と、JavaScript の書き方', () => {
     assert.equal(F.jsText(dig, exp), want);
   }
 });
+
+const ASM = 'tr-20261203-asm-equiv';
+const ASM_NAMES = ['rvParse', 'rvExec', 'rvRun', 'rvVerify', 'rvSearch', 'rvCost', 'RV_SYM', 'RV_EXAMPLES', 'sVar', 'sEval', 'bddNew', 'rng32'];
+
+test('機械語の等価性: 疑似命令と分岐の読み取り、扱わない物はエラー', () => {
+  const F = trendCore(ASM, ASM_NAMES);
+  const p = F.rvParse('ble a0, a1, .L\nmv a0, a1\n.L:\nret');
+  assert.equal(p.length, 3);
+  assert.equal([p[0].op, p[0].rs1, p[0].rs2, p[0].tgt].join(), 'bge,2,1,2');
+  assert.equal([p[1].op, p[1].rd, p[1].rs1, p[1].imm].join(), 'addi,1,2,0');
+  const q = F.rvParse('neg t0, a0  # コメント\nnot a1, a1\nli t1, 100000\nseqz a0, a0');
+  assert.equal(q.map((o) => o.op).join(), 'sub,xori,addi,sltiu');
+  assert.equal(F.rvCost(q).n, 5);   // 12 ビットに入らない li は 2 命令
+  assert.equal(F.rvCost(p).cyc, 3);  // 分岐 2 + mv 1
+  for (const bad of ['mul a0, a0, a1', 'sll a0, a0, a1', 'lw a0, 0(a1)', 'foo a0', 'addi a0, a0, 5000', '.L:\nbeqz a0, .L', 'beqz a0, .X', 'add a0, a0', '']) {
+    assert.throws(() => F.rvParse(bad), bad || '(空)');
+  }
+  assert.throws(() => F.rvExec(F.rvParse('add a0, t0, a0'), 1, 2), /書く前に読んで/);
+});
+
+test('機械語の等価性: 1 命令の値が JavaScript で直接計算した値と合う', () => {
+  const F = trendCore(ASM, ASM_NAMES);
+  const r = F.rng32(7);
+  const cases = {
+    'min a0, a0, a1': (x, y) => ((x | 0) < (y | 0) ? x : y),
+    'maxu a0, a0, a1': (x, y) => Math.max(x, y),
+    'sh3add a0, a0, a1': (x, y) => (x * 8 + y) % 2 ** 32,
+    'srai a0, a0, 7': (x) => (x >> 7) >>> 0,
+    'andn a0, a0, a1': (x, y) => (x & ~y) >>> 0,
+    'sltu a0, a0, a1': (x, y) => (x < y ? 1 : 0),
+    'slti a0, a0, -3': (x) => ((x | 0) < -3 ? 1 : 0),
+  };
+  for (const [src, f] of Object.entries(cases)) {
+    const p = F.rvParse(src);
+    for (let i = 0; i < 200; i++) { const x = r(), y = r(); assert.equal(F.rvExec(p, x, y), f(x, y), src); }
+  }
+});
+
+test('機械語の等価性: でたらめな列で、正規化した式と BDD の値が、実際に動かした値と一致する', () => {
+  const F = trendCore(ASM, ASM_NAMES);
+  const r = F.rng32(99);
+  const regs = ['zero', 'a0', 'a1', 't0'];
+  const R = ['add', 'sub', 'and', 'or', 'xor', 'slt', 'sltu', 'sh1add', 'sh2add', 'sh3add', 'min', 'max', 'minu', 'maxu', 'andn', 'orn', 'xnor'];
+  const I = [['addi', 5], ['andi', 255], ['xori', -1], ['slti', 3], ['sltiu', 1], ['slli', 3], ['srli', 5], ['srai', 31], ['ori', -16]];
+  const edge = [0, 1, 0xffffffff, 0x80000000, 0x7fffffff, 2, 0xfffffffe, 3];
+  for (let n = 0; n < 60; n++) {
+    const lines = ['mv t0, a1'];
+    const len = 2 + (r() % 5);
+    for (let i = 0; i < len; i++) {
+      const rd = regs[1 + (r() % 3)], s1 = regs[r() % 4];
+      if (r() % 5 === 0) { lines.push(`blt ${s1}, ${regs[r() % 4]}, .L${i}`, `xor ${rd}, ${s1}, a0`, `.L${i}:`); continue; }
+      if (r() % 2) lines.push(`${R[r() % R.length]} ${rd}, ${s1}, ${regs[r() % 4]}`);
+      else { const [op, imm] = I[r() % I.length]; lines.push(`${op} ${rd}, ${s1}, ${imm}`); }
+    }
+    const text = lines.join('\n');
+    const p = F.rvParse(text);
+    const sym = F.rvRun(p, F.RV_SYM, F.sVar('x'), F.sVar('y'));
+    const M = F.bddNew();
+    const bv = F.rvRun(p, M.D, M.input(0), M.input(1));
+    for (let k = 0; k < 40; k++) {
+      const x = k < edge.length ? edge[k] : r(), y = k < edge.length ? edge[(k + 3) % edge.length] : r();
+      const want = F.rvExec(p, x, y);
+      assert.equal(F.sEval(sym, x, y), want, text);
+      let got = 0;
+      for (let i = 0; i < 32; i++) got |= M.evalAt(bv[i], x, y) << i;
+      assert.equal(got >>> 0, want, text);
+    }
+  }
+});
+
+test('機械語の等価性: 例の判定（式で一致・BDD で一致・反例・前提・節点の上限）', () => {
+  const F = trendCore(ASM, ASM_NAMES);
+  const P = (i, k) => F.rvParse(F.RV_EXAMPLES[i][k]);
+  const ex = (i, pre) => F.rvVerify(P(i, 'a'), P(i, 'b'), pre);
+  const v9 = ex(0);
+  assert.equal([v9.symA, v9.symB, v9.symEq, v9.bdd].join('|'), '9·x|9·x|true|same');
+  const mn = ex(2);
+  assert.equal([mn.symA, mn.symB, mn.symEq, mn.bdd].join('|'), 'min(x, y)|min(x, y)|true|same');   // 分岐の列と min 命令が同じ形
+  assert.equal([ex(3).symEq, ex(3).bdd].join(), 'false,same');   // 絶対値: 式は違うがビットでは同じ
+  const half = ex(4);
+  assert.equal(half.bdd, 'diff');
+  assert.notEqual(F.rvExec(P(4, 'a'), half.cex.x, 0), F.rvExec(P(4, 'b'), half.cex.x, 0));
+  assert.equal(ex(4, 'u16').bdd, 'same');
+  assert.equal(ex(5).bdd, 'diff');
+  assert.equal(ex(5, 'u16').bdd, 'same');
+  assert.equal([ex(6).symEq, ex(6).bdd].join(), 'false,same');   // x + y = (x ^ y) + 2(x & y)
+  for (const pre of ['none', 'u16']) {
+    const t = ex(7, pre);
+    assert.equal(t.bdd, 'diff');
+    assert.notEqual(F.rvExec(P(7, 'a'), t.cex.x, t.cex.y), F.rvExec(P(7, 'b'), t.cex.x, t.cex.y));
+    if (pre === 'u16') assert.ok(t.cex.x < 65536 && t.cex.y < 65536);
+  }
+  assert.equal(F.rvVerify(P(3, 'a'), P(3, 'b'), 'none', 2000).bdd, 'limit');
+});
+
+test('機械語の等価性: 総当たりで短い列を見つけ、無いときは見つからないと返す', () => {
+  const F = trendCore(ASM, ASM_NAMES);
+  const run = (i, pre) => {
+    const it = F.rvSearch(F.rvParse(F.RV_EXAMPLES[i].a), { pre, maxLen: 2 });
+    let r;
+    do { r = it.next(); } while (!r.done);
+    return Array.from(r.value.found, (f) => f.text);
+  };
+  assert.deepEqual(run(0), ['sh3add a0, a0, a0']);
+  assert.equal(run(2)[0], 'min a0, a0, a1');
+  assert.ok(run(3).includes('neg t0, a0\nmax a0, a0, t0'));
+  assert.equal(run(4).length, 0);                       // x / 2（0 の方へ丸める）は 2 命令以下では書けない
+  assert.ok(run(4, 'u16').includes('srai a0, a0, 1'));   // 前提があれば x ≥ 0 なので 1 命令
+  assert.deepEqual(run(3, 'u16'), ['']);                 // 前提があれば |x| = x で命令が要らない
+  assert.ok(run(5, 'u16').includes('add a0, a0, a1\nsrli a0, a0, 1'));
+});
