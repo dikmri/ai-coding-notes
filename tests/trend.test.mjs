@@ -5591,3 +5591,110 @@ test('機械語の等価性: 総当たりで短い列を見つけ、無いとき
   assert.deepEqual(run(3, 'u16'), ['']);                 // 前提があれば |x| = x で命令が要らない
   assert.ok(run(5, 'u16').includes('add a0, a0, a1\nsrli a0, a0, 1'));
 });
+
+// ---- 間取りを文章で書く（ArchLang） ----
+const FLOOR = 'tr-20261204-floor-code';
+const FP_NAMES = ['fpParse', 'fpCompile', 'fpApplyFix', 'fpFixAll', 'fpFaces', 'fpPlanRuns', 'fpZDiff', 'fpShared', 'FP_SAMPLE', 'FP_BROKEN'];
+
+test('間取り: 文章を読む（全角の数字・メモ・書き間違いの行番号）', () => {
+  const { fpParse } = trendCore(FLOOR, FP_NAMES);
+  const p = fpParse('外壁 １８０\n# メモ\n部屋 居間 0 0 3000 3000 居間 # 南向き\n部屋 寝室 3000 0 3000 3000\n扉 居間 寝室 800\n部屋 居間 0 0 900 900\n窓 寝室 上 900');
+  assert.equal(p.ext, 180);
+  assert.equal(p.rooms.length, 2);
+  assert.equal(p.rooms[0].use, '居間');
+  assert.equal(p.rooms[1].use, 'その他');
+  assert.deepEqual(Array.from(p.errors, (e) => e.line), [5, 6, 7]);
+});
+
+test('間取り: 部屋 1 つの内法は外壁の厚みを引いた広さ、2 つなら内壁の半分も引く', () => {
+  const { fpCompile } = trendCore(FLOOR, FP_NAMES);
+  const one = fpCompile('外壁 150\n部屋 A 0 0 3640 2730');
+  assert.equal(one.net[0], (3640 - 150) * (2730 - 150));
+  assert.equal(one.outer, (3640 + 150) * (2730 + 150));
+  const two = fpCompile('外壁 150\n内壁 120\n部屋 A 0 0 3000 3000\n部屋 B 3000 0 3000 3000');
+  assert.equal(two.net[0], (3000 - 75 - 60) * (3000 - 150));
+  assert.equal(two.net[1], two.net[0]);
+  assert.equal(two.segs.filter((s) => !s.ext).length, 1);
+});
+
+test('間取り: 2 つの部屋が接する区間と、B が線のどちら側か', () => {
+  const { fpShared } = trendCore(FLOOR, FP_NAMES);
+  const A = { x: 0, y: 0, w: 3000, h: 2000 }, B = { x: 1000, y: 2000, w: 4000, h: 1000 }, C = { x: 3000, y: -500, w: 1000, h: 1000 };
+  const ab = fpShared(A, B);
+  assert.deepEqual([ab.o, ab.c, ab.a, ab.b, ab.sideB], ['h', 2000, 1000, 3000, 1]);
+  const ac = fpShared(A, C);
+  assert.deepEqual([ac.o, ac.c, ac.a, ac.b, ac.sideB], ['v', 3000, 0, 500, 1]);
+  assert.equal(fpShared(B, C), null);
+});
+
+test('間取り: 見本の家は問題が無く、面積の合計が合う', () => {
+  const { fpCompile, FP_SAMPLE } = trendCore(FLOOR, FP_NAMES);
+  const m = fpCompile(FP_SAMPLE);
+  assert.equal(m.issues.length, 0);
+  assert.equal(m.rooms.length, 9);
+  assert.equal(m.rooms.reduce((s, r) => s + r.w * r.h, 0), 8190 * 7280);
+  assert.equal(m.outer, (8190 + 150) * (7280 + 150));
+  // 内法の合計 = 外壁の外側まで − 壁のセル（開口も壁として数える）
+  let wall = 0;
+  for (let j = 0; j < m.ny; j++) for (let i = 0; i < m.nx; i++) if (m.kind[j * m.nx + i]) wall += (m.xs[i + 1] - m.xs[i]) * (m.ys[j + 1] - m.ys[j]);
+  assert.equal(m.net.reduce((s, a) => s + a, 0), m.outer - wall);
+  assert.equal(m.openings.filter((o) => o.kind === 'win').length, 8);
+});
+
+test('間取り: わざと間違えた家の問題と、全部直した後', () => {
+  const { fpCompile, fpFixAll, FP_BROKEN } = trendCore(FLOOR, FP_NAMES);
+  const m = fpCompile(FP_BROKEN);
+  const codes = Array.from(m.issues, (x) => x.code).sort().join(' ');
+  assert.equal(codes, 'E_FIT E_INSIDE E_UNREACHABLE E_UNREACHABLE E_UNREACHABLE W_NO_WINDOW');
+  // ドアが置けなかったせいで行けない部屋には、別のドアを足す案を出さない
+  assert.equal(m.issues.filter((x) => x.code === 'E_UNREACHABLE' && x.fix).length, 1);
+  const r = fpFixAll(FP_BROKEN);
+  assert.deepEqual(Array.from(r.log, (s) => s.split(':')[0]), ['E_FIT', 'E_INSIDE', 'E_UNREACHABLE', 'W_NO_WINDOW']);
+  assert.equal(fpCompile(r.text).issues.length, 0);
+  assert.match(r.text, /ドア 廊下 洗面 790/);
+  assert.match(r.text, /窓 寝室2 北 1690/);
+  assert.match(r.text, /ドア LDK 収納 780/);
+});
+
+test('間取り: 重なり・接していないドア・同じ壁で重なる開口・出入り口なし', () => {
+  const { fpCompile, fpApplyFix } = trendCore(FLOOR, FP_NAMES);
+  const ov = fpCompile('部屋 A 0 0 3000 3000\n部屋 B 2000 1000 3000 3000\nドア A 外 西 800');
+  assert.ok(ov.issues.some((x) => x.code === 'E_OVERLAP' && x.line === 2));
+  const nt = fpCompile('部屋 A 0 0 3000 3000\n部屋 B 5000 0 3000 3000\nドア A 外 800\nドア A B 800');
+  assert.ok(nt.issues.some((x) => x.code === 'E_NOT_TOUCH' && x.line === 4));
+  const cl = fpCompile('部屋 A 0 0 4000 3000 居間\nドア A 外 南 800 1000\n窓 A 南 1200 1500');
+  assert.ok(cl.issues.some((x) => x.code === 'E_CLASH' && x.line === 3));
+  const ne = fpCompile('部屋 玄関 0 0 1820 1820 玄関');
+  const it = ne.issues.find((x) => x.code === 'E_NO_ENTRANCE');
+  assert.ok(it && it.fix);
+  assert.equal(fpCompile(fpApplyFix('部屋 玄関 0 0 1820 1820 玄関', it.fix)).issues.length, 0);
+});
+
+test('間取り: 居室の窓が床の 1/7 に足りないと注意し、幅を広げる案を出す', () => {
+  const { fpCompile, fpFixAll } = trendCore(FLOOR, FP_NAMES);
+  const t = '部屋 寝室 0 0 3640 3640 寝室\nドア 寝室 外 南 800\n窓 寝室 北 600';
+  const m = fpCompile(t);
+  const it = m.issues.find((x) => x.code === 'W_LIGHT');
+  assert.ok(it && it.fix);
+  const fixed = fpFixAll(t).text;
+  const m2 = fpCompile(fixed);
+  assert.equal(m2.issues.length, 0);
+  assert.ok(m2.winArea[0] >= m2.net[0] / 7);
+});
+
+test('間取り: 区間の引き算と、立体の面の面積', () => {
+  const { fpZDiff, fpCompile, fpFaces } = trendCore(FLOOR, FP_NAMES);
+  assert.deepEqual(JSON.parse(JSON.stringify(fpZDiff([[0, 2400]], [[0, 900], [2000, 2400]]))), [[900, 2000]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(fpZDiff([[2000, 2400]], [[0, 2400]]))), []);
+  // 部屋 1 つ（ドアも窓も無い）: 上の面は壁の広さ、横の面は内と外の周りの長さ × 高さ
+  const m = fpCompile('外壁 150\n高さ 2400\n部屋 A 0 0 3000 2000');
+  const f = fpFaces(m);
+  const top = f.filter((x) => x.f === 'T').reduce((s, x) => s + (x.x1 - x.x0) * (x.y1 - x.y0), 0);
+  const side = f.filter((x) => 'NSEW'.includes(x.f)).reduce((s, x) => s + (x.x1 - x.x0 + x.y1 - x.y0) * (x.z1 - x.z0), 0);
+  assert.equal(top, 2 * 150 * (3000 + 2000));
+  assert.equal(side, 4 * (3000 + 2000) * 2400);
+  // 窓を開けると、窓の上下の壁とガラスの面ができる
+  const w = fpFaces(fpCompile('外壁 150\n部屋 A 0 0 3000 2000\n窓 A 南 1000'));
+  assert.equal(w.filter((x) => x.f === 'G').length, 1);
+  assert.ok(w.some((x) => x.f === 'T' && x.z1 === 900));
+});
