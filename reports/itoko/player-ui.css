@@ -26,10 +26,13 @@
   background: #000;
 }
 .wp canvas { display: block; inline-size: 100%; block-size: 100%; }
+/* 改行は player.mjs が文節の区切りで入れる（subs.mjs）。
+   max-inline-size: none は、レポートの本文の段落の幅の上限（itoko.css の .report p）を外すため。外さないと箱が縮んで左に寄る */
 .wp .it-sub {
   position: absolute;
   inset-inline: 6%;
   inset-block-end: 5.5%;
+  max-inline-size: none;
   margin: 0;
   text-align: center;
   color: #fff;

@@ -7,6 +7,7 @@ import { loadAll, fmtTime, fmtTimeJa, NAMES } from './data.mjs';
 import { createRenderer } from './render.mjs';
 import { voiceAt } from './track.mjs';
 import { duckCurve, gainAt } from './mix.mjs';
+import { wrapSub, SUB_PHRASES } from './subs.mjs';
 
 // 曲: 0 秒から鳴らす。ふだんは声より約 7 dB 下、声の間は約 15 dB 下（曲と声はどちらも約 -16 LUFS）
 const MUSIC = { file: 'bgm-s7.m4a', base: 0.45, duck: 0.17, attack: 0.5, release: 1.2 };
@@ -61,18 +62,31 @@ function backing() {
   const w = Math.max(320, Math.min(1920, Math.round(r.width * Math.min(1.5, devicePixelRatio || 1))));
   return { width: w, height: Math.round(w * 9 / 16) };
 }
-let subOn = true, lastSub = '';
+let subOn = true, lastSub = '', lastSubW = 0;
+// 字幕を行に分けて入れる。いったん文を入れて実際の字の大きさと幅を読み、1 行の字数を出してから、
+// subs.mjs の文節の区切りで折る（区切りが無い台詞は、ブラウザの折り返しに任せる）
+function setSub(v, text) {
+  subEl.dataset.who = v ? v.voice.who : '';
+  if (!text) { subEl.replaceChildren(); return; }
+  subEl.textContent = text;
+  const cs = getComputedStyle(subEl);
+  const fs = parseFloat(cs.fontSize), ls = parseFloat(cs.letterSpacing) || 0;
+  const maxChars = Math.floor((subEl.clientWidth + ls) / (fs + ls));
+  const phr = SUB_PHRASES[v.voice.name];
+  const lines = phr && phr.replaceAll('/', '') === text ? wrapSub(phr, maxChars) : [text];
+  subEl.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
+}
 function frameAt(t, dt, still = false, test = null) {
   const size = backing();
   if (canvas.width !== size.width || canvas.height !== size.height) { canvas.width = size.width; canvas.height = size.height; }
   const info = R.render(t, dt, { ...size, still, test });
-  // 字幕: セリフの少し前から、言い終えて少しあとまで
+  // 字幕: セリフの少し前から、言い終えて少しあとまで。画面の幅が変わったら折り直す
   const v = voiceAt(A.track.voices.map((x) => ({ ...x, at: x.at - 0.1, len: x.len + 0.5 })), t);
   const text = subOn && v ? v.voice.text : '';
-  if (text !== lastSub) {
-    subEl.textContent = text;
-    subEl.dataset.who = v ? v.voice.who : '';
-    lastSub = text;
+  const w = text ? subEl.parentElement.clientWidth : 0;
+  if (text !== lastSub || w !== lastSubW) {
+    setSub(v, text);
+    lastSub = text; lastSubW = w;
   }
   return info;
 }

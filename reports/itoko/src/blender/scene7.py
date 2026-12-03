@@ -206,6 +206,11 @@ def standing(st, key, pos, yaw):
     return ch
 
 
+# 歩く記録をそのまま当てると、体のいちばん低い点が床から平均 2.0 cm 浮く（立ち姿は 0.5 cm）。記録の人とモデルの
+# 脚の長さの割合が違うため。腰をこの分だけ下げる（2026-12-03 に 69 コマで測った）
+WALK_SINK = 0.015
+
+
 def walking(st, key, start, yaw, t, speed_scale=1.0):
     """歩く記録で歩く。start から yaw の向きへ、記録の歩幅で進む。足もとの位置を返す"""
     ch = st.chars[key]
@@ -222,7 +227,7 @@ def walking(st, key, start, yaw, t, speed_scale=1.0):
     dist = (fwd0 - hg[2]) + loops * (fwd0 - c["hips"][-1, 2])
     ch["pose"] = bones
     # 腰: 前へ進む分は足もとの位置へ回し、腰には上下と左右の揺れだけ残す
-    hb = Vector((-hg[0], -0.007, hg[1])) * k
+    hb = Vector((-hg[0], -0.007, hg[1])) * k - Vector((0, 0, WALK_SINK))
     ch["hips"] = hb
     f = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))
     ch["pos"] = Vector(start) + f * dist * k
@@ -247,6 +252,164 @@ def stop_walk(st, key, start, yaw, t_walk, t_stop, t, stop_pose=None):
     w = ramp(t, t_walk, t_walk + 0.6)
     ch["pose"] = anim.blend(ch["pose"], stop_pose or P_stand(), w)
     ch["hips"] = ch["hips"].lerp(Vector((0, -0.007, hips_rest(key).z)), w)
+    return ch
+
+
+# ---- 曲がりながら歩く（2026-12-03 作者の指摘「その場で滑るように回る。人は歩きながら横を向く」）
+# 動きの記録に曲がる歩きは無いので、まっすぐの歩きの記録から作る。床に着いている足を動かさず、その足を軸に体を回して
+# 足もとの位置を積む（足が滑らない）。頭は体より先に、胸は腰より少し先に新しい向きへ向ける（turn_lead）
+_FOOT = {}
+_PATH = {}
+
+
+def foot_table(key):
+    """歩く記録の各コマの、左右の足の「床に着く点」（足首とつま先の中点、アーマチュアの空間の xy）と、
+    その高さ（足首とつま先の z の和）。向き 0・足もと (0,0) に置き、Blender で骨を当てて測る（1 回だけ）"""
+    if key in _FOOT:
+        return _FOOT[key]
+    import numpy as np
+    arm = _arm(key)
+    c = anim.clips()["walk"]
+    k = hips_rest(key).z / 0.8794
+    rig.place(arm, (0, 0, 0), 0)
+    for s in "LR":
+        rig.ik_influence(arm, 0.0, s)
+    pts = np.zeros((c["n"], 2, 2))
+    hz = np.zeros((c["n"], 2))
+    for f in range(c["n"]):
+        bones, hg = anim.clip_pose("walk", f / c["fps"], loop=False)
+        rig.reset(arm)
+        for b, L in bones.items():
+            if b in arm.pose.bones:
+                rig.set_local(arm, b, L)
+        rig.set_hips(arm, Vector((-hg[0], -0.007, hg[1])) * k - Vector((0, 0, WALK_SINK)))
+        bpy.context.view_layer.update()
+        for i, s in enumerate("LR"):
+            a = arm.matrix_world @ arm.pose.bones[f"J_Bip_{s}_Foot"].head
+            o = arm.matrix_world @ arm.pose.bones[f"J_Bip_{s}_ToeBase"].head
+            pts[f, i] = ((a.x + o.x) / 2, (a.y + o.y) / 2)
+            hz[f, i] = a.z + o.z
+    # 立ち姿の左右の足の床の点（止まる時に、床に残す足の位置をここへ寄せる）
+    rig.reset(arm)
+    for b, L in P_stand().items():
+        if b in arm.pose.bones:
+            rig.set_local(arm, b, L)
+    rig.set_hips(arm, Vector((0, -0.007, hips_rest(key).z)))
+    bpy.context.view_layer.update()
+    stand = []
+    for s in "LR":
+        a = arm.matrix_world @ arm.pose.bones[f"J_Bip_{s}_Foot"].head
+        o = arm.matrix_world @ arm.pose.bones[f"J_Bip_{s}_ToeBase"].head
+        stand.append(Vector(((a.x + o.x) / 2, (a.y + o.y) / 2, 0)))
+    _FOOT[key] = (pts, hz, stand)
+    return _FOOT[key]
+
+
+def foot_at(key, tt):
+    """歩く記録の tt 秒（繰り返す）の、左右の足の床の点と高さ"""
+    pts, hz, _ = foot_table(key)
+    c = anim.clips()["walk"]
+    f = (tt * c["fps"]) % (c["n"] - 1)
+    i = int(f)
+    u = f - i
+    return pts[i] * (1 - u) + pts[i + 1] * u, hz[i] * (1 - u) + hz[i + 1] * u
+
+
+def _rot2(v, yaw):
+    a = math.radians(yaw)
+    return Vector((v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a), 0.0))
+
+
+def turn_walk_path(key, yaw_fn, t_end, dt=1 / 120):
+    """向き yaw_fn(t)（度）で t_end 秒歩いた時の足もとの位置の列（始めは (0,0,0)）。
+    床に着いている足（低い方。入れ替えは 1 cm 低くなってから）の床の点を動かさず、そこを軸に体を回す"""
+    def at(tt):
+        return foot_at(key, tt)
+
+    P = Vector((0.0, 0.0, 0.0))
+    p, h = at(0.0)
+    sf = 0 if h[0] <= h[1] else 1
+    W = P + _rot2(p[sf], yaw_fn(0.0))
+    ts, ps = [0.0], [P.copy()]
+    t = 0.0
+    while t < t_end - 1e-9:
+        t = min(t_end, t + dt)
+        p, h = at(t)
+        y = yaw_fn(t)
+        if h[1 - sf] < h[sf] - 0.01:
+            sf = 1 - sf
+            W = P + _rot2(p[sf], y)
+        P = W - _rot2(p[sf], y)
+        ts.append(t)
+        ps.append(P.copy())
+    return ts, ps
+
+
+def path_at(ts, ps, t):
+    if t <= ts[0]:
+        return ps[0].copy()
+    if t >= ts[-1]:
+        return ps[-1].copy()
+    dt = ts[1] - ts[0]
+    i = min(len(ts) - 2, int((t - ts[0]) / dt))
+    u = (t - ts[i]) / (ts[i + 1] - ts[i])
+    return ps[i].lerp(ps[i + 1], u)
+
+
+def turn_lead(pose, yaw_fn, t, lead=0.18):
+    """向きを変える途中で、胸を腰より少し先に新しい向きへひねる（背骨の 3 つの骨に分けて）"""
+    a = yaw_fn(t + lead) - yaw_fn(t)
+    if abs(a) < 0.05:
+        return pose
+    return add(pose, {"J_Bip_C_Spine": [("z", a * 0.25)], "J_Bip_C_Chest": [("z", a * 0.35)],
+                      "J_Bip_C_UpperChest": [("z", a * 0.40)]})
+
+
+def walk_and_turn(st, key, end, yaw_fn, t_walk, t, stop=0.6, cache=None, start=0.0):
+    """yaw_fn の向きで t_walk 秒歩き、stop 秒で立ち姿になって止まる。止まる間は、t_walk に床に着いていた足を
+    動かさず（もう一方の足が下りてきて横にそろう）、その足を軸に yaw_fn の残りを回る。止まった後の足もとが end になる"""
+    ck = cache or (key, t_walk)
+    if ck not in _PATH:
+        ts, ps = turn_walk_path(key, yaw_fn, t_walk)
+        p, h = foot_at(key, t_walk)
+        sf = 0 if h[0] <= h[1] else 1
+        p_walk = Vector((p[sf][0], p[sf][1], 0.0))
+        W = ps[-1] + _rot2(p_walk, yaw_fn(t_walk))
+        _PATH[ck] = (ts, ps, sf, W, p_walk)
+    ts, ps, sf, W, p_walk = _PATH[ck]
+    p_stand = foot_table(key)[2][sf]
+    final = W - _rot2(p_stand, yaw_fn(t_walk + stop + 100.0))
+    off = Vector(end) - final
+    tw = min(t, t_walk)
+    ch = walking(st, key, (0, 0, 0), yaw_fn(tw), tw)
+    ch["yaw"] = yaw_fn(t)
+    if t < start:
+        # 立ち姿から歩き出す: 始めに床に着いている足を動かさず、もう一方の足を持ち上げながら歩く姿勢へ混ぜる
+        w0 = ramp(t, 0.0, start)
+        p0, h0 = foot_at(key, 0.0)
+        f0 = 0 if h0[0] <= h0[1] else 1
+        W0 = ps[0] + _rot2(Vector((p0[f0][0], p0[f0][1], 0.0)), yaw_fn(0.0))
+        pn, _ = foot_at(key, t)
+        loc = foot_table(key)[2][f0].lerp(Vector((pn[f0][0], pn[f0][1], 0.0)), w0)
+        ch["pos"] = off + W0 - _rot2(loc, yaw_fn(t))
+        ch["pose"] = anim.blend(P_stand(), ch["pose"], w0)
+        lift = math.sin(math.pi * w0) * 0.7
+        s2 = "LR"[1 - f0]
+        ch["pose"] = add(ch["pose"], {f"J_Bip_{s2}_UpperLeg": [("x", -14 * lift)], f"J_Bip_{s2}_LowerLeg": [("x", 30 * lift)]})
+        ch["hips"] = Vector((0, -0.007, hips_rest(key).z)).lerp(ch["hips"], w0)
+    elif t <= t_walk:
+        ch["pos"] = off + path_at(ts, ps, t)
+    else:
+        w = ramp(t, t_walk, t_walk + stop)
+        ch["pose"] = anim.blend(ch["pose"], P_stand(), w)
+        # もう一方の足は、姿勢を混ぜるだけだと先に床へ下りて滑るので、途中でひざと股を曲げて持ち上げ、最後に下ろす
+        lift = math.sin(math.pi * w)
+        s2 = "LR"[1 - sf]
+        ch["pose"] = add(ch["pose"], {f"J_Bip_{s2}_UpperLeg": [("x", -9 * lift)], f"J_Bip_{s2}_LowerLeg": [("x", 20 * lift)]})
+        ch["hips"] = ch["hips"].lerp(Vector((0, -0.007, hips_rest(key).z)), w)
+        ch["pos"] = off + W - _rot2(p_walk.lerp(p_stand, w), yaw_fn(t))
+    ch["pos"].z = end[2]
+    ch["pose"] = turn_lead(ch["pose"], yaw_fn, t)
     return ch
 
 
@@ -367,12 +530,14 @@ def c701(st, t, d):
 
 def c702(st, t, d):
     # 縁側の廊下: 足もとと袴の裾を低い位置から横に追う。政子は止まり、障子の方を向く
-    t_walk = 3.8
-    start = Vector((-1.50 - walk_dist("masako", t_walk), -1.80, -0.015))
-    ch = stop_walk(st, "masako", start, 90, t_walk, t_walk + 0.6, t)
-    if t > t_walk + 0.8:
-        ch["yaw"] = 90 + 90 * ramp(t, t_walk + 0.8, t_walk + 1.8)     # 障子（北）の方を向く
-    look(st, "masako", ch["pos"] + Vector((2.0, 0.5, 1.2)))
+    # 歩きながら障子（北）の方へ曲がり、足をそろえて止まる。止まる 0.7 秒前から曲がり始め、歩き終えた時に 140 度、
+    # 足をそろえる間に残りを回す。頭は体より 0.35 秒先に向く（横のずれは約 0.21 m なので、縁側の真ん中寄りを歩く）
+    # 歩き終える時刻は、宙の足が床の足の横を通る所（記録の 4.0 秒）。後ろで上がった所で止めると、最後の一歩が袴の外へ大きく出る
+    t_walk = 4.0
+    yaw_fn = lambda x: 90 + 90 * ramp(x, t_walk - 0.7, t_walk + 0.6)
+    ch = walk_and_turn(st, "masako", (-1.50, -1.80, -0.015), yaw_fn, t_walk, t, cache=("masako", "c702"))
+    hy = math.radians(yaw_fn(t + 0.35))
+    look(st, "masako", ch["pos"] + Vector((2.0 * math.sin(hy), -2.0 * math.cos(hy), 1.25)))
     # 廊下の先から望遠で、床すれすれに。近づく足もとと袴の裾を圧縮して見せる。ピントは足もとを追う
     x = ch["pos"].x
     cp = lerpv((1.25, -1.84, 0.12), (0.95, -1.84, 0.12), ease(t / d))
@@ -397,8 +562,8 @@ def yoshiko_reading(st, t, head_turn=0.0):
 def c703(st, t, d):
     # 芳子が修業証書を読む。斜め後ろから、ゆっくり寄る。最後に障子の外で政子の影が止まり、障子が開き始める
     yoshiko_reading(st, t, head_turn=-25 * ramp(t, d - 1.0, d - 0.3))
-    standing(st, "masako", (-1.50, -1.85, 0.0), 180)
-    look(st, "masako", Vector((-1.5, 0.0, 1.3)))
+    standing(st, "masako", (-1.62, -1.88, 0.0), 180)     # 7-04 の歩き出しの位置（曲がり方から決まる）とそろえる
+    look(st, "masako", Vector((-1.62, 0.0, 1.3)))
     st.shoji[0] = SHOJI_OPEN * ramp(t, d - 0.8, d) * 0.4
     # 芳子の右肩越しに、読んでいる証書の表へゆっくり寄る（手前に髪をぼかして入れる）。最後に障子の方へピントを送る
     u = ease(t / d)
@@ -424,24 +589,15 @@ def c704(st, t, d):
         ch["pole"][s] = Vector((sg * 0.45, 0.10, hz + 0.10))
     st.props["cert"] = (cert_matrix(st, "yoshiko"), True)
     face(st, "yoshiko", **mixf(F_READ, F_NEUTRAL, lower))
-    # 政子: 敷居をまたいで入り、芳子の前へ。座る
-    a = Vector((-1.52, -1.85, 0.0))
-    b = Vector((-1.45, -0.95, 0.0))
+    # 政子: 敷居をまたいで入り、歩きながら芳子の方へ曲がって、席の横で止まる。座る
+    # 曲がり方は、始めの位置が障子の前（-1.52, -1.85）に来る組を 400 通りから選んだ（ずれ 3.6 cm、敷居は x = -1.49 で越える）
     c = M_SEAT + Vector((-0.02, 0.0, 0.0))
-    t1, t2, t3 = 0.9, 2.3, 4.2                     # 歩き出し、曲がり角、席
-    if t < t1:
-        standing(st, "masako", a, 180)
-    elif t < t3:
-        # 歩く記録の姿勢で、道筋の上を等速で進む（足の滑りは目立たない距離）
-        u = (t - t1) / (t3 - t1)
-        L1 = (b - a).length
-        L2 = (c - b).length
-        s = u * (L1 + L2)
-        p = a.lerp(b, s / L1) if s < L1 else b.lerp(c, (s - L1) / L2)
-        yaw = 180 if s < L1 * 0.8 else 180 - 90 * ramp(s, L1 * 0.8, L1 + L2 * 0.4)
-        ch = walking(st, "masako", a, 180, t - t1)
-        ch["pos"] = p
-        ch["yaw"] = yaw
+    t1, t3 = 0.75, 4.65                            # 歩き出し、席に着く（止まり終わる）。歩き終えは記録の 3.3 秒（宙の足が横を通る所）
+    tw = (t3 - t1) - 0.6
+    yaw_fn = lambda x: 180 - 65 * ramp(x, 0.6, 1.5) - 25 * ramp(x, tw - 0.3, tw + 0.6)
+    if t < t3:
+        # 立ち姿から 0.3 秒で歩き出す（walk_and_turn の start）。歩き出す前は、その始めの姿のまま待つ
+        ch = walk_and_turn(st, "masako", c, yaw_fn, tw, max(0.0, t - t1), cache=("masako", "c704"), start=0.3)
     else:
         # 立ち姿 → 膝立ち → 正座
         k = ramp(t, t3, t3 + 0.9)
@@ -462,9 +618,14 @@ def c704(st, t, d):
             for s in "LR":
                 ch["ik"][s] = (ch["ik"][s][0], ch["ik"][s][1], k2)
     ch = st.chars["masako"]
-    down = ramp(t, 6.2, 7.2)
-    look(st, "masako", lambda: head_pos("yoshiko", st) if t > 3.6 else ch["pos"] + Vector((0, 3, 1.3)), (0, 22 * down, 0))
-    face(st, "masako", **mixf(F_NEUTRAL, F_SORROW, ramp(t, 5.5, 7.0)))
+    # 視線: 歩く間は、体より 0.4 秒先の向きの少し下を見る（曲がる前に頭が先に芳子の方へ向く）。近づくにつれて
+    # 芳子の顔へ移し（2.4〜3.4 秒）、座ってからうつむく。前は 3.6 秒で 1 コマのうちに北から芳子へ切り替わっていた
+    down = ramp(t, 6.6, 7.5)
+    hy = math.radians(yaw_fn(max(0.0, t - t1) + 0.4))
+    ahead = ch["pos"] + Vector((2.0 * math.sin(hy), -2.0 * math.cos(hy), 1.15))
+    wy = ramp(t, 2.4, 3.4)
+    look(st, "masako", lambda: ahead.lerp(head_pos("yoshiko", st), wy), (0, 22 * down, 0))
+    face(st, "masako", **mixf(F_NEUTRAL, F_SORROW, ramp(t, 5.9, 7.3)))
     look(st, "yoshiko", lambda: head_pos("masako", st) if t > 1.2 else st.props["cert"][0].translation, (0, 0, 0))
     # カメラ: 部屋の北東の隅、床に近い広角。開いた障子から入る光を背に政子が入ってくるのを、部屋の奥行きごと見せる
     u = ease(t / d)
