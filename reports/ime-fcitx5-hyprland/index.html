@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Hyprland で日本語入力が固まったので、fcitx5 の設定を見直した ― AI コーディングノート</title>
+<meta name="description" content="Hyprland の fcitx5 + Mozc で、キーがアプリに届かず日本語入力ができなくなった。fcitx5 は動いていたので、WaylandIM の入力コンテキストが固まったとみて、仮想キーボードを維持する設定、復旧コマンドと SUPER+ALT+I、GTK の IM フォールバックを足した。kitty・GTK3・Brave で確かめた記録。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+body { font-size: 0.9375rem; }
+.report { max-inline-size: 60rem; margin-inline: auto; padding: 2rem 1rem 5rem; }
+.report :is(p, ul, ol, .note, details) { max-inline-size: 44rem; }
+.report p, .report li { text-wrap: pretty; }
+.report a { overflow-wrap: anywhere; }
+.kicker { margin: 0; color: var(--ink-2); font-weight: 600; font-size: 0.875rem; }
+.report h1 { margin: 0.2em 0 0.4em; font: 800 clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.lede { font-size: 1.0625rem; }
+.report h2 { margin: 3.5rem 0 1rem; padding-top: 0.6em; border-top: 2px solid var(--ink); font: 700 clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem)/1.4 var(--serif); text-wrap: balance; }
+.report h3 { margin: 2.2rem 0 0.6rem; font-size: 1.0625rem; }
+.report figure { margin: 1.5rem 0; }
+.report figure img { display: block; inline-size: 100%; block-size: auto; border-radius: var(--r); border: 1px solid var(--rule); background: var(--paper-2); }
+.report figcaption { margin-top: 0.4rem; color: var(--ink-2); font-size: 0.875rem; }
+.note { margin: 1.5rem 0; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }
+.report code { font-family: var(--mono); font-size: 0.875em; overflow-wrap: anywhere; }
+.report pre { overflow-x: auto; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); font-size: 0.8125rem; line-height: 1.6; }
+.report pre code { overflow-wrap: normal; white-space: pre; }
+.report table { border-collapse: collapse; font-size: 0.9375rem; }
+.report caption { text-align: start; font-weight: 700; padding-bottom: 0.4rem; }
+.report th, .report td { padding: 0.45em 0.8em; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.report thead th { border-bottom: 2px solid var(--ink-3); }
+.report tbody th { font-weight: 600; }
+.report .num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.table-wrap { overflow: auto; max-inline-size: 100%; margin: 1rem 0 1.5rem; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1rem; }
+.shots figure { margin: 0; }
+.shots figcaption { min-block-size: 3.2em; }
+.foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.875rem; }
+@media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="page">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">設定 ・ 2026 年 12 月 3 日</p>
+  <h1>Hyprland で日本語入力が固まったので、fcitx5 の設定を見直した</h1>
+  <p class="lede">21:04 ごろ、kitty で日本語が打てなくなった。fcitx5 は動いていて、DBus にも応答する。でもキーがアプリに届かず、ローマ字のまま入力された。fcitx5 を作り直すと直ったので、再発したときに 1 キーで戻せるようにし、WaylandIM の仮想キーボードを維持する設定と、GTK の IM フォールバックを足した。</p>
+
+  <h2>症状</h2>
+  <p>ユーザーが書いたメッセージはローマ字だった。</p>
+  <pre><code>mata nihongo ga utenaku natta node settei wo minaosite kudasai.</code></pre>
+  <p>調べた時点で、fcitx5 のプロセス（PID 820340、12 月 2 日 23:53 起動）は生きていた。<code>fcitx5-remote</code> は <code>1</code>（非アクティブ）を返し、<code>fcitx5-remote -n</code> は <code>keyboard-jp</code>。つまりデーモンは動いているが、入力メソッドがオフの状態だった。</p>
+  <p><code>fcitx5-remote -e</code> で古いプロセスを終了し、次の <code>fcitx5-remote</code> 呼び出しで D-Bus が新しい fcitx5（PID 1582730）を起動した。<code>fcitx5-remote -o</code> でアクティブにすると <code>state=2</code>、<code>im=mozc</code> になり、kitty で「にほんご」→「日本語」が入力できた。同じ設定のまま、プロセスを作り直しただけで直った。</p>
+
+  <div class="note">
+    <p><strong>ポイント。</strong> fcitx5 の設定ファイル（profile / config）は壊れていなかった。古い fcitx5 の WaylandIM 入力コンテキストが固まり、キーイベントは fcitx5 に渡るのに、コミットがアプリに戻らない状態だったと見ている。古いプロセスの標準出力は残っていないため、内部のどの状態だったかは特定できていない。</p>
+  </div>
+
+  <h2>原因の見立て</h2>
+  <p>fcitx5 の <code>waylandim</code> アドオンは、<code>PersistentVirtualKeyboard=False</code>（既定）のとき、入力メソッドのアクティブ化・非アクティブ化のたびに <code>zwp_virtual_keyboard_v1</code> を作り直す。Hyprland 側には <code>hl-virtual-keyboard-fcitx5</code> という仮想キーボードが見えている。切り替えのたびにこのオブジェクトを作り直すと、コンポジタのキーボードグラブが古いオブジェクトを掴んだままになることがある。</p>
+  <p>fcitx5 の設定画面には <code>PersistentVirtualKeyboard</code>（「V2 プロトコルの仮想キーボードオブジェクトを維持する」）があり、Sway 1.9 以下や RiverWM 0.3.0 以下のバグを避けるための項目として説明されている。Hyprland でも同じ種類の取りこぼしが起きうると考え、これを有効にした。</p>
+
+  <h2>直したこと</h2>
+  <div class="table-wrap">
+    <table>
+      <caption>変更したファイル</caption>
+      <thead><tr><th>ファイル</th><th>変更</th><th>理由</th></tr></thead>
+      <tbody>
+        <tr><th><code>~/.config/fcitx5/conf/waylandim.conf</code></th><td><code>PersistentVirtualKeyboard=True</code></td><td>アクティブ化のたびに仮想キーボードを作り直さない。コンポジタ側のグラブが古いオブジェクトを掴むのを避ける。</td></tr>
+        <tr><th><code>~/.local/bin/kargui-ime</code></th><td><code>restart</code> を追加</td><td>fcitx5 を確実に終了して起動し直し、Mozc を選んでアクティブにする。固まったときの復旧用。</td></tr>
+        <tr><th><code>~/.config/hypr/hyprland.lua</code></th><td><code>SUPER + ALT + I</code> → <code>kargui-ime restart</code></td><td>マウスもターミナルも使わずに復旧できるようにする。</td></tr>
+        <tr><th><code>~/.config/hypr/keys.txt</code></th><td>復旧キーを追記</td><td><code>SUPER + K</code> の一覧に出す。</td></tr>
+        <tr><th><code>~/.config/gtk-3.0/settings.ini</code><br><code>~/.config/gtk-4.0/settings.ini</code><br><code>~/.gtkrc-2.0</code></th><td><code>gtk-im-module=fcitx</code></td><td>XWayland で動く GTK アプリのフォールバック。ネイティブ Wayland の GTK はこれまでどおり text-input-v3 を使う。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>kargui-ime restart</code> の本体は次のとおり。既存の <code>fcitx5</code> を止め、最大 1 秒待ち、それでも残っていれば <code>-9</code> で落とし、<code>fcitx5 -d</code> で起動する。起動を待ってから <code>fcitx5-remote -s mozc</code> と <code>-o</code> を送る。</p>
+  <pre><code>restart)
+    pkill -x fcitx5 2&gt; /dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -x fcitx5 &gt; /dev/null || break
+        sleep 0.1
+    done
+    pkill -9 -x fcitx5 2&gt; /dev/null || true
+    fcitx5 -d &gt; /dev/null 2&gt;&amp;1
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        fcitx5-remote --check &gt; /dev/null 2&gt;&amp;1 &amp;&amp; break
+        sleep 0.1
+    done
+    fcitx5-remote -s mozc &gt; /dev/null 2&gt;&amp;1 || true
+    fcitx5-remote -o &gt; /dev/null 2&gt;&amp;1 || true
+    echo "fcitx5 を作り直した（Mozc をオン）"
+    ;;</code></pre>
+
+  <h2>確かめたこと</h2>
+  <p>入力の確認には <code>ydotool</code> を使った。カーネルの <code>uinput</code> から本物のキーイベントを出すので、Wayland の text-input と fcitx5 の入力メソッドの経路をそのまま通る。<code>wtype</code> は仮想キーボードを直接使うため、IME がアクティブなときはキーが IME に渡らず、テストには向かなかった。</p>
+
+  <h3>kitty（Wayland の text-input-v3）</h3>
+  <div class="shots">
+    <figure>
+      <img src="img/kitty-preedit.png" alt="kitty の入力欄に「にほんご」の変換前文字が表示されている" loading="lazy">
+      <figcaption>「nihongo」と打った直後。候補の窓は画面の左上に出る（kitty では既知の位置ずれ）。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/kitty-candidate.png" alt="「日本語」の候補が選ばれている" loading="lazy">
+      <figcaption>Space で「日本語」を選択。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/kitty-committed.png" alt="kitty の入力欄に「日本語」が確定して表示されている" loading="lazy">
+      <figcaption>Enter で確定。アプリ側に「日本語」が渡った。</figcaption>
+    </figure>
+  </div>
+
+  <h3>GTK3（ネイティブ Wayland）</h3>
+  <div class="shots">
+    <figure>
+      <img src="img/gtk3-preedit.png" alt="GTK3 の入力欄に「にほんご」が表示されている" loading="lazy">
+      <figcaption>GTK3 の <code>Gtk.Entry</code>。変換前の文字がアプリ側に出ている。</figcaption>
+    </figure>
+    <figure>
+      <img src="img/gtk3-committed.png" alt="GTK3 の入力欄に「日本語」が確定して表示されている" loading="lazy">
+      <figcaption>確定後。「日本語」が入力欄に残った。</figcaption>
+    </figure>
+  </div>
+
+  <h3>Brave（ネイティブ Wayland）</h3>
+  <figure>
+    <img src="img/brave-preedit.png" alt="Brave の textarea に「にほんご」と候補の窓が表示されている" loading="lazy">
+    <figcaption>Brave 1.100.59 の <code>textarea</code>。候補の窓は入力欄の近くに出た。</figcaption>
+  </figure>
+
+  <div class="table-wrap">
+    <table>
+      <caption>実行した確認と結果</caption>
+      <thead><tr><th>確認</th><th>結果</th></tr></thead>
+      <tbody>
+        <tr><th><code>sh -n ~/.local/bin/kargui-ime</code></th><td>構文エラーなし</td></tr>
+        <tr><th><code>~/.local/bin/kargui-ime restart</code></th><td>PID が 1592670 → 1593389 に変わり、<code>state=2</code>、<code>im=mozc</code></td></tr>
+        <tr><th><code>hyprctl reload</code> → <code>hyprctl configerrors</code></th><td>エラーなし</td></tr>
+        <tr><th><code>SUPER + ALT + I</code>（ydotool で送出）</th><td>PID 1593389 → 1593938、<code>state=2</code>、<code>im=mozc</code></td></tr>
+        <tr><th><code>busctl … GetConfig s fcitx://config/addon/waylandim</code></th><td><code>PersistentVirtualKeyboard=True</code>（再起動後も維持）</td></tr>
+        <tr><th><code>fcitx5-diagnose</code></th><td>fcitx5 は 1 プロセス。WaylandIM フロントエンド有効。kitty の IC が <code>focus:1</code></td></tr>
+        <tr><th>kitty で「nihongo」→ Space → Enter</th><td>「日本語」がアプリに渡った</td></tr>
+        <tr><th>GTK3 で同じ操作</th><td>変換前「にほんご」、確定後「日本語」</td></tr>
+        <tr><th>Brave で「nihongo」</th><td>変換前「にほんご」と候補の窓</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>残ったこと</h2>
+  <ul>
+    <li><strong>古い fcitx5 がなぜ固まったかは特定できていない。</strong> 古いプロセスはターミナルから起動されていて、<code>journalctl</code> にログが残っていなかった。<code>PersistentVirtualKeyboard=True</code> は再発を減らすための対策で、原因を証明したものではない。再発したら <code>SUPER + ALT + I</code> で戻せる。</li>
+    <li><strong>kitty の候補の窓は画面の左上に出る。</strong> これは fcitx5 の既知の位置ずれ（<a href="https://github.com/fcitx/fcitx5/issues/1606">fcitx5 #1606</a>）で、入力自体は動く。Brave と GTK3 では入力欄の近くに出た。</li>
+    <li><strong>GTK2 の fcitx モジュールは入っていない。</strong> <code>fcitx5-diagnose</code> は GTK2 のモジュールを見つけられないと警告する。GTK2 アプリは XWayland の XIM（<code>XMODIFIERS=@im=fcitx</code>）で動く。必要なら <code>fcitx5-frontend-gtk2</code> を入れる。</li>
+    <li><strong><code>GTK_IM_MODULE</code> は未設定のまま。</strong> ネイティブ Wayland の GTK は text-input-v3 を使うため、これは意図どおり。XWayland の GTK 用に <code>settings.ini</code> の <code>gtk-im-module=fcitx</code> を足した。</li>
+  </ul>
+
+  <h2>再現と復旧のコマンド</h2>
+  <pre><code># 今の状態（1=非アクティブ、2=アクティブ、0=停止）
+fcitx5-remote
+fcitx5-remote -n
+
+# 固まったとき（または SUPER + ALT + I）
+~/.local/bin/kargui-ime restart
+
+# WaylandIM の設定を確認
+busctl --user --json=short call org.fcitx.Fcitx5 /controller \
+  org.fcitx.Fcitx.Controller1 GetConfig s fcitx://config/addon/waylandim \
+  | jq -r '.data[0].data | to_entries[] | "\(.key)=\(.value.data)"'
+
+# 入力の自動テスト（ydotool が必要）
+# kitty で <code>cat > /tmp/ime-test.txt</code> を開き、次を送る:
+#   ydotool type -d 80 nihongo
+#   ydotool key 57:1 57:0   # Space
+#   ydotool key 28:1 28:0   # Enter（確定）
+#   ydotool key 28:1 28:0   # Enter（行を送る）</code></pre>
+
+  <p class="foot"><a href="../">実験レポート一覧へ戻る</a> ・ <a href="../../">図鑑の表紙へ</a></p>
+</article>
+</main>
+</body>
+</html>
