@@ -3,7 +3,7 @@
 //   人:   VRM を vrm2js で詰めたデータ。骨の向きは track、髪は揺れもの（VRM 0.x の決まり）で動かす。目は視線の先を見る
 //   小道具: 修業証書（文字は canvas で描く）とお手玉 2 つ。障子 1 枚は開け閉めする
 // 座標は glTF（VRM 0.x）の軸: +Y が上、人は -Z を向く。
-import { cutIndex, clampToCut, sampleVec, sampleQuat, sampleProp, eventAt, voiceAt } from './track.mjs';
+import { cutIndex, clampToCut, sampleVec, sampleQuat, sampleProp, eventAt, voiceAt, cutFade } from './track.mjs';
 
 const TYPES = { Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Float32Array };
 
@@ -881,10 +881,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     for (const [k, c] of Object.entries(propT)) { const m = sampleProp(c.f, c.m, F, propM[k]); if (m) props[k] = m; }
     const shoji = sampleVec(shojiT.f, shojiT.v, 1, F, [0])[0];
     const into = (F0 - cut.f0) / T.fps, left = (cut.f1 - F0) / T.fps;
-    let fade = 1;
-    if (FADE_IN[cut.id]) fade = Math.min(fade, Math.max(0, into / FADE_IN[cut.id]));
-    if (FADE_OUT[cut.id]) fade = Math.min(fade, Math.max(0, left / FADE_OUT[cut.id]));
-    return { F0, F, ci, cut, props, shoji, fade: fade * fade * (3 - 2 * fade) };
+    return { F0, F, ci, cut, props, shoji, fade: cutFade(cut.id, into, left, false, FADE_IN, FADE_OUT), fadeStill: cutFade(cut.id, into, left, true, FADE_IN, FADE_OUT) };
   }
 
   function drawStatic(prog, mesh, mat, M, main) {
@@ -931,7 +928,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   }
 
   let cur = null, testCam = null;
-  // still: 止めている間の絵。暗転（フェード）を掛けない（0 秒や最後で止めても真っ黒にしない）
+  // still: 止めている間の絵。始めの暗転は掛けない（0 秒で止めても場面が見える）。終わりの暗転は掛ける（再生が終わったら真っ黒のまま）
   //   test（確かめの道具用）: { face: { 人: { 表情の組: 重み } }, cam: { who, dist, mm, yaw, pitch } } 顔の寄りを、決めた表情で描く
   function render(t, dt, { width, height, still = false, test = null }) {
     stats.draws = 0;
@@ -1056,7 +1053,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     gl.useProgram(P.post.p);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, scene.vol.tex);
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
-    const fade = still ? 1 : cur.fade;
+    const fade = still ? cur.fadeStill : cur.fade;
     // 太陽が画面のどこにあるか（画面の外や後ろなら光芒を出さない）
     const sp = [camV.pos[0] + sunDir[0] * 300, camV.pos[1] + sunDir[1] * 300, camV.pos[2] + sunDir[2] * 300];
     const sw = VP[3] * sp[0] + VP[7] * sp[1] + VP[11] * sp[2] + VP[15];

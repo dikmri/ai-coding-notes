@@ -341,7 +341,7 @@ function setupPlayer() {
         playing = false; offset = R.duration; stopVoices();
         log('ended', { pos: +t.toFixed(2) });
         updateButtons();
-        loop();   // 終わったあとは、止めた絵（暗転なし）を描き直す
+        loop();   // 終わったあとは、止めた絵を描き直す（終わりの暗転は残るので真っ黒のまま）
       } else loop();
     } else perf.last = 0;
   }

@@ -716,21 +716,43 @@ def add_sleeve_bones(key):
     g.parent = arm
     g.location = (0, 0, -50)
     g.hide_viewport = True
-    for s in "LR":
+    sleeve_hang(key)
+    return info
+
+
+SLEEVE_OUT = 0.27       # 袂を垂らす向き: 真下から体の外へ傾ける量（1 m 下がる間に横へ 0.27 m、約 15 度）
+
+
+def sleeve_hang(key):
+    """袂（袖の垂れた袋）の骨を、真下から少し体の外へ傾けた向きへ垂らす。
+    2026-12-03 作者の指摘「袴の後ろから、ピンクの布が一部飛び出ている」。前は袋の 1 本目の骨を、腕に沿った軸の周りにだけ
+    振れる形（LOCKED_TRACK、X を固定）で下へ向けていた。腕を水平に上げた時は真下に垂れるが、腕を下ろすとその軸がほぼ真下を
+    向き、袋の向きが定まらない。立つ・歩く時に袋が内と後ろへ回り、腰の後ろで袴を突き抜けた。
+    いまは 2 本とも、アーマチュアの下 50 m で左右へずらした目標へ向ける（DAMPED_TRACK）。目標はアーマチュアの子なので、
+    体の向きと一緒に回る。外へ傾けるのは、袴の広がりに袋が入らないようにするため"""
+    arm = arm_of(key)
+    for s, sg in (("L", 1), ("R", -1)):
+        nm = f"grav_{key}_{s}"
+        g = bpy.data.objects.get(nm)
+        if g is None:
+            g = bpy.data.objects.new(nm, None)
+            arm.users_collection[0].objects.link(g)
+        g.parent = arm
+        g.matrix_parent_inverse.identity()
+        g.location = (sg * SLEEVE_OUT * 50, 0, -50)
+        g.hide_viewport = True
         p1 = arm.pose.bones[f"J_Adj_{s}_Sleeve1"]
         p2 = arm.pose.bones[f"J_Adj_{s}_Sleeve2"]
         for p in (p1, p2):
             for cst in list(p.constraints):
                 p.constraints.remove(cst)
-        c1 = p1.constraints.new('LOCKED_TRACK')
+        c1 = p1.constraints.new('DAMPED_TRACK')
         c1.target = g
-        c1.lock_axis = 'LOCK_X'
         c1.track_axis = 'TRACK_Y'
         c2 = p2.constraints.new('DAMPED_TRACK')
         c2.target = g
         c2.track_axis = 'TRACK_Y'
         c2.influence = 0.75
-    return info
 
 
 def sleeve(key, coll, side, ns=26, nphi=36, hang=0.27, mat=None):

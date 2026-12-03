@@ -1,7 +1,7 @@
 // reports/itoko/js/track.mjs のテスト。間引いた動きのキーから、時刻の値を正しく補えるか。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutIndex, clampToCut, sampleVec, sampleQuat, sampleProp, eventAt, voiceAt } from '../reports/itoko/js/track.mjs';
+import { cutIndex, clampToCut, sampleVec, sampleQuat, sampleProp, eventAt, voiceAt, cutFade } from '../reports/itoko/js/track.mjs';
 
 const CUTS = [{ id: 'a', f0: 0, f1: 10 }, { id: 'b', f0: 10, f1: 25 }, { id: 'c', f0: 25, f1: 40 }];
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} と ${b} が近くない`);
@@ -87,4 +87,15 @@ test('声: 時刻に話している声と、話し始めからの秒数', () => 
   near(a.into, 0.5);
   assert.equal(voiceAt(voices, 3.6), null);
   assert.equal(voiceAt(voices, 5.5).voice.name, 'y');
+});
+
+test('暗転: 再生中は始めの暗転と終わりの暗転を掛ける。止めた絵は始めの暗転だけ外し、終わりの暗転は残す', () => {
+  const FI = { '7-01': 1.2 }, FO = { '7-14': 2.2 };
+  assert.equal(cutFade('7-01', 0, 14, false, FI, FO), 0);          // 再生の始めは真っ黒から
+  assert.equal(cutFade('7-01', 0, 14, true, FI, FO), 1);           // 0 秒で止めた絵は見える
+  near(cutFade('7-01', 0.6, 14, false, FI, FO), 0.5);              // 半ばは 0.5（なめらかな曲線の中点）
+  assert.equal(cutFade('7-08', 3, 3, false, FI, FO), 1);           // 暗転の無いカット
+  assert.equal(cutFade('7-14', 22, 0, false, FI, FO), 0);
+  assert.equal(cutFade('7-14', 22, 0, true, FI, FO), 0);           // 再生が終わって止まった絵も真っ黒のまま（2026-12-03 作者の指摘）
+  near(cutFade('7-14', 21, 1.1, true, FI, FO), cutFade('7-14', 21, 1.1, false, FI, FO));   // 暗くなる途中で止めても、見ていた明るさのまま
 });

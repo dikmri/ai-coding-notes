@@ -5,8 +5,14 @@
 import bpy, json, math, os, wave
 from mathutils import Quaternion, Vector, Matrix
 
-import rig, anim, costume
+import rig, anim, costume, gait
 from anim import ramp, ease
+
+# カットごとの歩き（gait.py で組んだ歩き）。載っていないカットは歩きの記録（anim.clip_pose("walk")）を使う。
+# 2026-12-03 作者の指摘「外はここまで頭を左右に動かさなくてよい」「家の中・縁側はすり足で、頭をほとんど動かさない」。
+# 7-03 は歩かないが、政子の立つ所（masako_outside）を 7-04 の入る歩きから逆に決めるので、7-04 と同じにする
+GAIT_OF = {"7-01": "out", "7-02": "suri", "7-03": "suri", "7-04": "suri"}
+_GAIT = None                     # いま計算しているカットの歩き（state() が決める）
 
 FPS = 24
 VOICE_DIR = r"H:\test\yuri-anime\voice\s7"
@@ -167,31 +173,52 @@ def H_hold(s, up=PAPER_UP_READ, inward=0.55):
     return (_basis(f, n) @ M0.inverted()).to_quaternion()
 
 
+# 立つ・歩く時の手首の置き場所。2026-12-03 作者の指摘「腕をブンブン振って歩かない」で、手を袴に添える形にした。
+# 最初は袴の斜め前（体の中心から 45 度）に添えたが、肩の関節から手まで前へ 16cm 届くので上腕が前へ 19 度傾き、
+# 作者に「肩だけ前にグイッと出た感じで固定されている」と言われた（同じ日）。いまは体の横から ARM_ANG 度だけ前の袴の面に添え、
+# 上腕がほぼ真下を向くようにする。袴の面は、手の高さで体の横が中心から 17.8cm、15 度前が 16.8cm、30 度前が 15.4cm（政子で測った）
+# 置き場所は肩の関節から逆算した: 上腕を外へ 15 度・前後はほぼ真下、肘を 20 度曲げた時の手首（政子の上腕 0.24m・前腕 0.234m）
+ARM_DROP = 0.10                  # 手首の高さ: 腰の高さ（休みの姿勢）からの深さ（0.085 では肘が 37 度曲がった）
+ARM_R = 0.198                    # 手首の中心の、体の中心からの距離（袴の面から 3.5cm ほど外）
+ARM_ANG = 22.0                   # 体の真横から前へ回す角度（度）
+ARM_SWING = 0.08                 # 前後の揺れ: 反対の足の前後の 8%（1 周期で ±1.2cm ほど）
+# 肘の向きの直し。この人形の腕の IK では、肘は pole の向きから「肩→手」の軸のまわりに約 -52 度回った所に来る
+# （左右とも同じ向き。2026-12-03 に 4 つの時刻で測ると -50.5〜-54.2 度）。そのため左の肘は後ろへ、右の肘は外と前へ出て、
+# 右の上腕が前へ傾き、右肩が前へ出て見えた。立つ・歩く手だけ、pole をこの角度だけ逆へ回して置く
+# （座る・紙を持つカットは今の肘の向きで作者が確かめたので変えない）
+POLE_FIX = 52.0
+ELBOW_BACK = 70.0                # 肘を向ける向き: 真横から後ろへ回す角度（度）。立ち姿で上腕は前後 -1.5 度・外へ 15 度、肘の曲げ 23 度（左右同じ）
+
+
 def H_side(s):
-    """立つ・歩く時の手: 指は下へ向け、袴の裾の広がりに沿って少し前と外へ。手のひらは袴の斜め前の面（体の側）を向く"""
+    """立つ・歩く時の手: 指は下へ向け、袴の裾の広がりに沿って少し外と前へ。手のひらは腿の横（体の中心の側）を向く"""
     sx = 1 if s == "L" else -1
-    f = Vector((sx * 0.20, -0.20, -1.0))
-    p = Vector((-sx * 0.707, 0.707, 0.0))
+    a = math.radians(ARM_ANG)
+    f = Vector((sx * 0.15, -0.08, -1.0))
+    p = Vector((-sx * math.cos(a), math.sin(a), 0.0))
     M0 = _basis((sx, 0, 0), (0, 0, -1))
     return (_basis(f, p) @ M0.inverted()).to_quaternion()
 
 
-# 立つ・歩く時の手首の置き場所（腰の高さからの深さと、袴の斜め前の面から 2.5cm 外）。2026-12-03 作者の指摘
-# 「腕をブンブン振って歩かない」。前は歩く記録の腕（外へ開いて振る）のままで、右手は袴の中に埋まっていた
-ARM_DROP = 0.095
-ARM_DIAG = 0.152
-ARM_SWING = 0.08                 # 前後の揺れ: 反対の足の前後の 8%（1 周期で ±1.2cm ほど）
-
-
-def side_arms(ch, key, tt=None):
-    """手を袴の斜め前に添える（IK）。tt を渡すと、歩く記録のその時刻の足に合わせて前後にわずかに揺らす"""
+def side_arms(ch, key, tt=None, swing=1.0):
+    """手を袴の横の少し前に添える（IK）。tt を渡すと、歩く記録のその時刻の足に合わせて前後にわずかに揺らす（swing はその割合）。
+    手の目標は、そのときの ch["hips"] に合わせる。歩きと立ち姿の間で腰を混ぜたら、混ぜた後でもう一度呼ぶ"""
     off = (ch["hips"] - Vector((0, -0.007, hips_rest(key).z))) if ch.get("hips") is not None else Vector()
     zw = hips_rest(key).z - ARM_DROP
     pts = foot_at(key, tt)[0] if tt is not None else None
+    bones = _arm(key).data.bones
+    k_sw = gait.GAITS[_GAIT]["arm_swing"] if _GAIT else 1.0     # すり足は手をほとんど揺らさない
     for i, (s, sg) in enumerate((("L", 1), ("R", -1))):
-        dy = -ARM_SWING * pts[i][1] if pts is not None else 0.0
-        ch["ik"][s] = (Vector((sg * ARM_DIAG, -ARM_DIAG + dy, zw)) + off, H_side(s), 1.0)
-        ch["pole"][s] = Vector((sg * 0.45, 0.30, 1.0))
+        dy = -ARM_SWING * swing * k_sw * pts[i][1] if pts is not None else 0.0
+        a = math.radians(ARM_ANG)
+        tgt = Vector((sg * ARM_R * math.cos(a), -ARM_R * math.sin(a) + dy, zw)) + off
+        ch["ik"][s] = (tgt, H_side(s), 1.0)
+        # 肘は真横から ELBOW_BACK 度後ろへ向ける。pole はその向きを「肩→手」の軸のまわりに POLE_FIX 度回した所
+        sh = bones[f"J_Bip_{s}_UpperArm"].head_local + off
+        ax = (tgt - sh).normalized()
+        b = math.radians(ELBOW_BACK)
+        want = sh + Vector((sg * math.cos(b), math.sin(b), -0.6)) * 0.5
+        ch["pole"][s] = sh + Matrix.Rotation(math.radians(POLE_FIX), 3, ax) @ (want - sh)
         # 指はそろえて軽く曲げる（決まり「手は腿に添え、指を揃える」）。親指は人差し指に沿わせる。
         # 付け根を紙を持つ時と逆の向きへ 60 度（前の 10 度では親指が手のひらから横へ突き出ていた。寄りの絵で選んだ）
         for b, rots in rig.grip_hand(s, curl=(10, 14, 8), thumb=(-60, -10, 0)).items():
@@ -281,6 +308,13 @@ def walking(st, key, start, yaw, t, speed_scale=1.0):
     ch["ik"] = {}
     k = hips_rest(key).z / 0.8794            # 記録の人（腰の高さ 0.879m）との背の比
     tt = t * speed_scale
+    if _GAIT:
+        bones, hb, _, _ = gait.pose(key, _GAIT, tt)
+        ch["pose"] = bones
+        ch["hips"] = hb
+        side_arms(ch, key, tt)
+        ch["pos"] = Vector(start) + _rot2(straight_at(key, tt), yaw)
+        return ch
     bones, hg = anim.clip_pose("walk", tt, loop=True)
     ch["pose"] = bones
     # 腰: 前へ進む分は足もとの位置へ回し、腰には上下と左右の揺れだけ残す。高さは、低い方の足が立ち姿の高さに来るように
@@ -303,9 +337,10 @@ _STRAIGHT = {}
 
 def straight_at(key, t):
     """向き 0（南）でまっすぐ t 秒歩いた時の足もとの位置（始めは原点）。床の足を軸に積む"""
-    if key not in _STRAIGHT:
-        _STRAIGHT[key] = turn_walk_path(key, lambda x: 0.0, 24.0, dt=1 / 60)
-    ts, ps = _STRAIGHT[key]
+    ck = (key, _GAIT)
+    if ck not in _STRAIGHT:
+        _STRAIGHT[ck] = turn_walk_path(key, lambda x: 0.0, 24.0, dt=1 / 60)
+    ts, ps = _STRAIGHT[ck]
     return path_at(ts, ps, t)
 
 
@@ -317,6 +352,8 @@ def stop_walk(st, key, start, yaw, t_walk, t_stop, t, stop_pose=None, speed=1.0)
     w = ramp(t, t_walk, t_walk + 0.6)
     ch["pose"] = anim.blend(ch["pose"], stop_pose or P_stand(), w)
     ch["hips"] = ch["hips"].lerp(Vector((0, -0.007, hips_rest(key).z)), w)
+    # 手は混ぜた腰に合わせて置き直す（前は歩きの最後のコマの手のまま止まり、左右の腕の開きが 11 度違った）
+    side_arms(ch, key, t_walk * speed, swing=1 - w)
     return ch
 
 
@@ -397,7 +434,9 @@ def walk_lift(key, tt):
 
 
 def foot_at(key, tt):
-    """歩く記録の tt 秒（繰り返す）の、左右の足の床の点と高さ"""
+    """歩く記録の tt 秒（繰り返す）の、左右の足の床の点と高さ（組んだ歩きでは「床から離れている度合い」。低い方が床の足）"""
+    if _GAIT:
+        return gait.pose(key, _GAIT, tt)[2:]
     pts, hz, _ = foot_table(key)
     c = anim.clips()["walk"]
     f = (tt * c["fps"]) % (c["n"] - 1)
@@ -459,7 +498,8 @@ def turn_lead(pose, yaw_fn, t, lead=0.18):
 def walk_and_turn(st, key, end, yaw_fn, t_walk, t, stop=0.6, cache=None, start=0.0):
     """yaw_fn の向きで t_walk 秒歩き、stop 秒で立ち姿になって止まる。止まる間は、t_walk に床に着いていた足を
     動かさず（もう一方の足が下りてきて横にそろう）、その足を軸に yaw_fn の残りを回る。止まった後の足もとが end になる"""
-    ck = cache or (key, t_walk)
+    ck = (cache or (key, t_walk)) + (_GAIT, t_walk)
+    fk = gait.GAITS[_GAIT]["fk_lift"] / 0.7 if _GAIT else 1.0     # 歩き出し・止まる時に足を持ち上げる量（すり足は床をする）
     if ck not in _PATH:
         ts, ps = turn_walk_path(key, yaw_fn, t_walk)
         p, h = foot_at(key, t_walk)
@@ -484,20 +524,22 @@ def walk_and_turn(st, key, end, yaw_fn, t_walk, t, stop=0.6, cache=None, start=0
         loc = foot_table(key)[2][f0].lerp(Vector((pn[f0][0], pn[f0][1], 0.0)), w0)
         ch["pos"] = off + W0 - _rot2(loc, yaw_fn(t))
         ch["pose"] = anim.blend(P_stand(), ch["pose"], w0)
-        lift = math.sin(math.pi * w0) * 0.7
+        lift = math.sin(math.pi * w0) * 0.7 * fk
         s2 = "LR"[1 - f0]
         ch["pose"] = add(ch["pose"], {f"J_Bip_{s2}_UpperLeg": [("x", -14 * lift)], f"J_Bip_{s2}_LowerLeg": [("x", 30 * lift)]})
         ch["hips"] = Vector((0, -0.007, hips_rest(key).z)).lerp(ch["hips"], w0)
+        side_arms(ch, key, tw, swing=w0)
     elif t <= t_walk:
         ch["pos"] = off + path_at(ts, ps, t)
     else:
         w = ramp(t, t_walk, t_walk + stop)
         ch["pose"] = anim.blend(ch["pose"], P_stand(), w)
         # もう一方の足は、姿勢を混ぜるだけだと先に床へ下りて滑るので、途中でひざと股を曲げて持ち上げ、最後に下ろす
-        lift = math.sin(math.pi * w)
+        lift = math.sin(math.pi * w) * fk
         s2 = "LR"[1 - sf]
         ch["pose"] = add(ch["pose"], {f"J_Bip_{s2}_UpperLeg": [("x", -9 * lift)], f"J_Bip_{s2}_LowerLeg": [("x", 20 * lift)]})
         ch["hips"] = ch["hips"].lerp(Vector((0, -0.007, hips_rest(key).z)), w)
+        side_arms(ch, key, tw, swing=1 - w)
         ch["pos"] = off + W - _rot2(p_walk.lerp(p_stand, w), yaw_fn(t))
     ch["pos"].z = end[2]
     ch["pose"] = turn_lead(ch["pose"], yaw_fn, t)
@@ -648,9 +690,9 @@ def cert_matrix(st, key, up=PAPER_UP_READ):
 def c701(st, t, d):
     # 引き: 三田家の門から政子が帰ってくる（遠く小さく）
     # 止まる所は門の前（前の歩きで決めた所）。控えめな歩きは歩幅が短いので、始めの位置を止まる所から逆に決める
-    # 屋外も小股で、足の運びを 1.35 倍に（約 0.4m/秒）
-    t_walk = min(d - 1.5, 9.5)
-    sp = 1.35
+    # 外の歩き（gait.py の "out"、0.54m/秒）。止まる時刻は、片足が宙の真ん中で床の足の横を通る所にそろえる
+    t_walk = gait.mid_swing("out", min(d - 1.5, 9.5))
+    sp = 1.0
     end = EXT + Vector((-0.2, -4.08, 0.0))
     start = end - Vector((0.0, walk_dist("masako", t_walk * sp), 0.0))
     ch = stop_walk(st, "masako", start, 180, t_walk, 0, t, speed=sp)
@@ -665,9 +707,11 @@ def c702(st, t, d):
     # 歩きながら障子（北）の方へ曲がり、足をそろえて止まる。止まる 0.7 秒前から曲がり始め、歩き終えた時に 140 度、
     # 足をそろえる間に残りを回す。頭は体より 0.35 秒先に向く（横のずれは約 0.21 m なので、縁側の真ん中寄りを歩く）
     # 歩き終える時刻は、宙の足が床の足の横を通る所（記録の 4.0 秒）。後ろで上がった所で止めると、最後の一歩が袴の外へ大きく出る
-    t_walk = 4.0
+    # すり足（gait.py の "suri"）。4.0 秒は片足が宙の真ん中に来る時刻。止まる所は、7-04 で歩き出す所（masako_outside）にそろえる
+    t_walk = gait.mid_swing("suri", 4.0)
     yaw_fn = lambda x: 90 + 90 * ramp(x, t_walk - 0.7, t_walk + 0.6)
-    ch = walk_and_turn(st, "masako", (-1.50, -1.80, -0.015), yaw_fn, t_walk, t, cache=("masako", "c702"))
+    po = masako_outside()
+    ch = walk_and_turn(st, "masako", (po.x, po.y, -0.015), yaw_fn, t_walk, t, cache=("masako", "c702"))
     hy = math.radians(yaw_fn(t + 0.35))
     look(st, "masako", ch["pos"] + Vector((2.0 * math.sin(hy), -2.0 * math.cos(hy), 1.25)))
     # 縁側を東の端の外から西へ、一点透視で（中間の空間）。右に障子、左に柱の列。政子は奥から歩いてきて、障子の前で止まる
@@ -696,15 +740,15 @@ def yoshiko_reading(st, t, head_turn=0.0):
 # 立ったままの略式にした。手は障子の縁（框）に掛け、障子の面に沿って動かす
 SHOJI_Y = -1.35                 # 障子の溝
 SHOJI_EDGE0 = -1.80             # 閉めた時の、入口の障子の西の縁
-WALK_SPEED_704 = 1.5            # 7-04 の歩き（足の運びを 1.5 倍に。畳の上は小股で速く、0.45m/秒ほど。MyWiki の meiji-manners.md 節 1-5）
-# 入って向き直る所（敷居から 0.30m 内）と、入る歩きの長さ。歩き始め（縁側で立つ所）は (-1.52, -1.81) になり、7-02 で止まる所
-# (-1.50, -1.80) とつながる。記録の歩きは足を止める側で左右に 8cm ずれるので、止まる足が右になる長さを選んだ
+WALK_SPEED_704 = 1.0            # 7-04 の歩きはすり足（gait.py の "suri"、0.47m/秒）。前の歩きの記録は足の運びを 1.5 倍にしていた
+# 入って向き直る所（敷居から 0.30m 内）と、入る歩きの長さ（片足が宙の真ん中で止まる時刻）。歩き始め（縁側で立つ所）は
+# (-1.52, -1.85) になる。止まる所は 1 歩ごとの段で決まり、1.2〜1.4 秒では (-1.50, -1.58) で障子に近すぎた。7-02 はここで止まる
 P_IN = Vector((-1.50, -1.05, 0.0))
-TW_IN = 1.4
-# 席へ歩く長さと向き。歩き始めが P_IN から席の側へ 14cm の所に来る組（向き直る間にその分を進む）。記録の歩きは左へ寄るので、
-# 席の向き（113 度）より 10 度右へ向けて歩き出す
-TW_SEAT = 3.7
-YAW_SEAT = 123.0
+TW_IN = 1.714
+# 席へ歩く長さと向き。歩き始めが P_IN から席の側へ 21cm の所に来る組（向き直る間にその分を進む）。席の向きは 114.7 度。
+# 3.429 秒より 1 歩長い 4.0 秒では、歩き始めが P_IN より 6cm 後ろになった
+TW_SEAT = 3.429
+YAW_SEAT = 115.0
 _WS = {}
 
 
@@ -1289,7 +1333,9 @@ CUT_FN = {"7-01": c701, "7-02": c702, "7-03": c703, "7-04": c704, "7-05": c705, 
 
 
 def state(t):
+    global _GAIT
     st = State(t)
+    _GAIT = GAIT_OF.get(st.cut)
     CUT_FN[st.cut](st, st.ct, st.dur)
     for ch in st.chars.values():
         if callable(ch["look"]):

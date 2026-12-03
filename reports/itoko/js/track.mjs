@@ -80,3 +80,13 @@ export function voiceAt(voices, t) {
   for (const v of voices) if (t >= v.at && t < v.at + v.len) return { voice: v, into: t - v.at };
   return null;
 }
+
+// カットの暗転の明るさ（0 真っ黒〜1）。into はカットの始まりからの秒、left は終わりまでの秒。
+// fadeIn・fadeOut はカットごとの暗転の秒。still（止めた絵）は始めの暗転だけを外す（0 秒で止めても場面が見える）。
+// 終わりの暗転は止めた絵にも掛ける（再生が終わった後も真っ黒のまま。2026-12-03 作者の指摘）
+export function cutFade(id, into, left, still, fadeIn, fadeOut) {
+  let f = 1;
+  if (!still && fadeIn[id]) f = Math.min(f, Math.max(0, into / fadeIn[id]));
+  if (fadeOut[id]) f = Math.min(f, Math.max(0, left / fadeOut[id]));
+  return f * f * (3 - 2 * f);
+}
