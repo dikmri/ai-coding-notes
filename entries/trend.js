@@ -38062,3 +38062,898 @@ tbody th { font-weight: 400; }
     }
   },
 });
+dekiru.add({
+  id: 'tr-20261203-asm-equiv', c: 'trend', lv: 3, date: '2026-12-03',
+  t: '機械語の 2 つの列が全部の入力で同じ答えを返すかを、記号実行の式と 32 ビットの BDD で証明して反例も出し、もっと短い列を総当たりで探す（AI に RISC-V の機械語を最適化させて正しさを Lean 4 で確かめた NoCompiler の記事）',
+  y: 'きかいごの ふたつの れつが ぜんぶの にゅうりょくで おなじ こたえを かえすかを きごうじっこうの しきと さんじゅうにびっとの びーでぃーでぃーで しょうめいして はんれいも だし もっと みじかい れつを そうあたりで さがす',
+  tags: ['NoCompiler', 'RISC-V', '記号実行', 'BDD（二分決定図）', '超最適化', 'field-sizing', 'scheduler.yield'],
+  d: '2026-12-02、コロンビア大学でシステムの安全性とソフトウェアの検証を研究している Koukyosyumei さんが、Zenn に「AIに直接バイナリを編集させたら、コンパイラの-O3よりも早くなり、その正しさもLean 4で証明できた話」を書き、2026-12-03 の Zenn の日ごとの人気記事で 4 位に入った（取得時 58 いいね）。'
+    + '記事のツール NoCompiler では、Clang の -O3 で作った RISC-V の機械語を AI のエージェント（Claude Sonnet 5.5 と GPT-6.2 Sol）に直接書き換えさせ、元の列と同じ結果になるかを別の検査器で確かめる。'
+    + '確かめ方は、レジスタの値を x や y の式のまま進める記号実行、式を共通の形にそろえる正規化、ビットごとの論理式にして SAT で調べる Lean 4 の bv_decide などの組み合わせで、検査器そのものの正しさも Lean 4 で証明している。'
+    + '実験では、推定のサイクル数（llvm-mca の見積もり）が最大で約 66% 減った。\n\n'
+    + 'この見本は、その「書き換える係と確かめる係を分ける」流れを、ブラウザの中だけで一から作った。'
+    + '左に元の命令列、右に置き換えの候補を書いて「確かめる」を押すと、2 段で調べる。'
+    + '① 記号実行で a0 の値を x と y の式にし、「定数 + 係数 × 原子」の形にそろえる。slli と add の列も sh3add 1 つも、どちらも 9·x になる。'
+    + '分岐は両方の道を最後まで進めて「条件 ? 真 : 偽」でまとめ、「a < b ? a : b」を min(a, b) に直すので、分岐を使う列と Zbb の min 命令が同じ形になる。'
+    + '② 形がそろわなかったら、a0 の 32 ビットを 1 ビットずつ BDD（二分決定図）にする。'
+    + 'BDD は、入力のビットを決まった順に 1 つずつ決めていく分かれ道の図で、同じ部分を共有し、どちらへ進んでも同じになる分かれ道を消すと、同じ論理式は必ず同じ節点になる。'
+    + 'そのため「元と候補の XOR」の図が 0 だけになれば、2^64 通りの入力を 1 つずつ試さなくても全部で同じだと言える。0 にならなければ、1 へ着く道を 1 本たどるだけで反例が出る。'
+    + '絶対値の 2 つの書き方や、記事の恒等式 x + y = (x ^ y) + 2(x & y) は、① では形が違うが ② で同じと分かる。記事の落とし穴 a + (b − a) / 2 は ② で反例が出る。'
+    + '「前提」を x, y < 65536 にすると、あふれない平均が add と srli の 2 命令で済むことや、x / 2 が srai 1 つで済むことも確かめられる（入力の範囲を使う最適化の話も記事にある）。\n\n'
+    + '「短い列を探す」は、AI のエージェントの代わりに総当たりで候補を作る（超最適化と呼ばれる方法）。'
+    + '元の列より短い長さで、zero・a0・a1・t0 の 4 つのレジスタと決まった即値の組み合わせを全部並べ、まずテスト値 23 組で絞り、通った物だけを ① と ② で確かめる。確かめで反例が出たら、その入力も次の候補から試す値に足す。'
+    + '長さ 3 は約 2600 万通りで、手元の Chrome では 0.5 秒ほどで調べ終わった。\n\n'
+    + '再現できていない所: 扱うのは 32 ビットの RV32 のうちレジスタだけを使う命令の一部で、メモリの読み書き・掛け算と割り算・後ろへ戻る分岐（くり返し）は入れていない。'
+    + '記事にある Lean 4 での証明、検査器自身の正しさの証明、くり返しのための関係不変条件、llvm-mca によるサイクルの見積もりは無い。サイクルは「分岐とジャンプは 2、ほかは 1」の目安で数える。'
+    + '比べるのは a0 だけ（記事の観測等価性のうち、戻り値だけを見る形）。BDD は掛け算のような式では大きくなりすぎるので、節点が 100 万個を超えたら「判定できない」と出す。',
+  p: '記号の式は「定数 c + Σ kᵢ · 原子ᵢ（2^32 で割った余り）」で持つ。足し算・引き算・左シフト（2^k 倍）・NOT（−a − 1）はこの形のまま計算でき、and・or・xor・右シフト・比較・min などは原子にして、引数を正規化したうえで文字の鍵にする。'
+    + 'and・or・xor は入れ子を平らにして並べ替え、同じ物を消す（xor は 2 つで打ち消す）。鍵が同じなら同じ関数と言えるが、鍵が違っても同じ関数のことがある。'
+    + 'BDD は変数の順番を x0, y0, x1, y1, … と下のビットから交互にした。足し算の繰り上がりも大小の比べも、下から見て「ここまでの結果」が 1 ビットで済むので、32 ビットでも数千〜数万の節点に収まる。'
+    + '節点は（変数, 0 の先, 1 の先）を鍵にした表で 1 つに決め、AND・OR・XOR は答えを覚えながら再帰で作る。'
+    + '符号付きの比べ方は、最上位ビットを反転してから符号なしで比べる。符号なしの a < b は、a + ~b + 1 の一番上からの繰り上がりが 0 になることと同じ。'
+    + '反例が出たら具体的な値で両方の列を動かして本当に違うことを見て、同じと判定したときもでたらめな 64 組で動かして食い違いが無いことを見る（検査器の誤りに気づくための二重の確かめ）。'
+    + '総当たりでは、最後の 1 命令の手前までのレジスタの値をテスト値 23 組ぶん配列に持っておき、最後の 1 命令だけを回す。たいていの候補は 1 組目で落ちる。30 ms ごとに scheduler.yield()（無ければ setTimeout）で区切り、画面を止めない。'
+    + '入力欄は field-sizing: content で中身の行数に合わせて伸びる（使えないブラウザでは決まった高さのまま）。',
+  refs: [
+    { title: 'AIに直接バイナリを編集させたら、コンパイラの-O3よりも早くなり、その正しさもLean 4で証明できた話（Koukyosyumei、Zenn、2026-12-02）', url: 'https://zenn.dev/koukyosyumei/articles/c12422d128b9c6' },
+    { title: 'h5i-dev/NoCompiler（GitHub）', url: 'https://github.com/h5i-dev/NoCompiler' },
+    { title: 'NoCompiler の機能等価性の論文（PDF）', url: 'https://nocompiler.dev/paper/nocompiler-equivalence-paper.pdf' },
+    { title: 'RISC-V Bit-Manipulation（Zba・Zbb の仕様）', url: 'https://github.com/riscv/riscv-bitmanip' },
+    { title: 'Graph-Based Algorithms for Boolean Function Manipulation（Bryant、1986、BDD の論文）', url: 'https://doi.org/10.1109/TC.1986.1676819' },
+    { title: 'Superoptimizer: A Look at the Smallest Program（Massalin、1987、超最適化の論文）', url: 'https://doi.org/10.1145/36177.36194' },
+  ],
+  html: `
+<div class="nc">
+  <div class="bar">
+    <span class="fld"><label for="ex">例</label><select id="ex" name="ex"></select></span>
+    <fieldset class="pre">
+      <legend>前提</legend>
+      <span><input type="radio" name="pre" id="preNone" value="none" checked> <label for="preNone">なし</label></span>
+      <span><input type="radio" name="pre" id="preU16" value="u16"> <label for="preU16">x, y &lt; 65536</label></span>
+    </fieldset>
+    <button type="button" id="check">確かめる</button>
+    <button type="button" id="search">短い列を探す</button>
+  </div>
+  <div class="panes">
+    <div class="pane">
+      <label for="asmA">元の命令列</label>
+      <textarea id="asmA" name="asmA" rows="6" spellcheck="false" autocorrect="off" autocapitalize="none" autocomplete="off" aria-describedby="regNote"></textarea>
+    </div>
+    <div class="pane">
+      <label for="asmB">置き換える候補</label>
+      <textarea id="asmB" name="asmB" rows="6" spellcheck="false" autocorrect="off" autocapitalize="none" autocomplete="off" aria-describedby="regNote"></textarea>
+    </div>
+  </div>
+  <p id="regNote" class="note">入力は a0 = x と a1 = y で、答えの a0 だけを比べる。使える命令: add sub and or xor slt sltu addi andi ori xori slti sltiu slli srli srai、Zba の sh1add sh2add sh3add、Zbb の min max minu maxu andn orn xnor、前へ進む分岐（beq bne blt bge bltu bgeu と ble bgt beqz bnez など）と j、疑似命令 mv li neg not seqz snez。レジスタは a0〜a3 と t0〜t2。</p>
+  <div class="res">
+    <p id="badge" role="status"></p>
+    <dl>
+      <dt>① 記号実行と式の正規化</dt>
+      <dd id="v1"></dd>
+      <dt>② ビットごとの正規形（BDD）</dt>
+      <dd id="v2"></dd>
+    </dl>
+    <table id="cost">
+      <caption>命令の数と目安のサイクル（分岐とジャンプは 2、ほかは 1）</caption>
+      <thead><tr><th scope="col">列</th><th scope="col">命令</th><th scope="col">サイクル</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="srch">
+    <progress id="prog" max="1" value="0" hidden></progress>
+    <p id="slog"></p>
+    <ol id="found"></ol>
+  </div>
+</div>
+`,
+  css: `
+.nc { display: grid; gap: .55rem; padding: .7rem; font-size: 14px; line-height: 1.5; }
+.nc :is(button, select, textarea, input) { font: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
+.fld { display: inline-flex; gap: .4rem; align-items: center; min-width: 0; max-width: 100%; }
+#ex { max-inline-size: min(100%, 24em); padding: .25rem .4rem; border-radius: 6px; }
+.pre { display: inline-flex; flex-wrap: wrap; gap: .1rem .7rem; align-items: center; margin: 0; padding: .1rem .6rem; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 6px; }
+.pre legend { float: left; padding: 0; margin-inline-end: .1rem; font-size: .82em; opacity: .75; }
+.pre input { accent-color: light-dark(#2f5d8a, #8fb8e8); }
+.panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); gap: .55rem; }
+.pane { display: grid; gap: .2rem; min-width: 0; align-content: start; }
+.pane label, .res dt { font-size: .82em; opacity: .75; }
+.nc textarea {
+  width: 100%; field-sizing: content; min-block-size: 5lh; max-block-size: 14lh; resize: vertical;
+  padding: .4rem .55rem; font: 13px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; tab-size: 8;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 6px; background: Field; color: FieldText;
+}
+.nc textarea[aria-invalid="true"] { border-color: light-dark(#b3261e, #ff8a80); box-shadow: 0 0 0 1px light-dark(#b3261e, #ff8a80); }
+.note { margin: 0; font-size: .78em; opacity: .7; }
+.res { display: grid; gap: .3rem; padding: .55rem .7rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; min-width: 0; }
+#badge { margin: 0; font-weight: 600; }
+#badge:not(:empty)::before { content: '■ '; }
+#badge.ok { color: light-dark(#1b6e3a, #7fd99b); }
+#badge.bad { color: light-dark(#b3261e, #ff8a80); }
+#badge.unk { color: light-dark(#8a5a00, #f2c14e); }
+.res dl { margin: 0; display: grid; gap: .1rem; }
+.res dd { margin: 0 0 .3rem; min-width: 0; }
+.ln { display: block; overflow-wrap: anywhere; }
+.why { font-size: .88em; opacity: .8; }
+.res code, .srch code { font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; overflow-wrap: anywhere; }
+#cost { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9em; justify-self: start; min-inline-size: min(100%, 26em); }
+#cost caption { text-align: start; font-size: .82em; opacity: .75; padding-block-end: .15rem; }
+#cost :is(th, td) { padding: .1rem .9rem .1rem 0; text-align: end; border-block-end: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-weight: 400; }
+#cost :is(th:first-child) { text-align: start; }
+#cost .cut td { font-weight: 600; }
+.srch { display: grid; gap: .3rem; min-width: 0; }
+#prog { width: 100%; height: .5rem; }
+#slog { margin: 0; font-size: .88em; font-variant-numeric: tabular-nums; }
+#slog:empty, #found:empty { display: none; }
+#found { margin: 0; padding-inline-start: 1.6em; display: grid; gap: .25rem; }
+#found li { min-width: 0; }
+#found button { margin-inline-start: .6rem; padding: .05rem .55rem; font-size: .85em; }
+.thumb .nc { padding: .45rem; gap: .3rem; font-size: 12px; }
+.thumb :is(.bar, .note, #cost, #found, .pane label) { display: none; }
+.thumb .panes { grid-template-columns: 1fr 1fr; gap: .35rem; }
+.thumb .nc textarea { font-size: 11px; min-block-size: 0; padding: .25rem .4rem; }
+.thumb .res { padding: .35rem .5rem; gap: .15rem; }
+.thumb .res code { font-size: 11px; }
+`,
+  core() {
+    // ---- 機械語の決まり（RV32 の一部と、Zba の sh1add〜sh3add、Zbb の min・max・andn など） ----
+    const RV_REGS = ['zero', 'a0', 'a1', 'a2', 'a3', 't0', 't1', 't2'];
+    const RV_R = ['add', 'sub', 'and', 'or', 'xor', 'slt', 'sltu', 'sh1add', 'sh2add', 'sh3add', 'min', 'max', 'minu', 'maxu', 'andn', 'orn', 'xnor'];
+    const RV_I = ['addi', 'andi', 'ori', 'xori', 'slti', 'sltiu', 'slli', 'srli', 'srai'];
+    const RV_B = ['beq', 'bne', 'blt', 'bge', 'bltu', 'bgeu'];
+    const RV_OPS = RV_R.concat(RV_I);
+    const RV_COMM = new Set(['add', 'and', 'or', 'xor', 'min', 'max', 'minu', 'maxu', 'xnor']);
+
+    // 1 命令の計算。値は 0〜2^32−1 の数で持つ。I 形では b に符号拡張した即値が入る
+    function rvOp(code, a, b) {
+      switch (code) {
+        case 0: case 17: return (a + b) >>> 0;
+        case 1: return (a - b) >>> 0;
+        case 2: case 18: return (a & b) >>> 0;
+        case 3: case 19: return (a | b) >>> 0;
+        case 4: case 20: return (a ^ b) >>> 0;
+        case 5: case 21: return (a | 0) < (b | 0) ? 1 : 0;
+        case 6: case 22: return a < b ? 1 : 0;
+        case 7: return ((a << 1) + b) >>> 0;
+        case 8: return ((a << 2) + b) >>> 0;
+        case 9: return ((a << 3) + b) >>> 0;
+        case 10: return (a | 0) < (b | 0) ? a : b;
+        case 11: return (a | 0) < (b | 0) ? b : a;
+        case 12: return a < b ? a : b;
+        case 13: return a < b ? b : a;
+        case 14: return (a & ~b) >>> 0;
+        case 15: return (a | ~b) >>> 0;
+        case 16: return ~(a ^ b) >>> 0;
+        case 23: return (a << (b & 31)) >>> 0;
+        case 24: return a >>> (b & 31);
+        case 25: return (a >> (b & 31)) >>> 0;
+      }
+      throw new Error('知らない命令の番号: ' + code);
+    }
+
+    function rvReg(s, ln) {
+      const r = RV_REGS.indexOf(s === 'x0' ? 'zero' : s);
+      if (r < 0) throw new Error(`${ln} 行目: レジスタ「${s}」は使えません（使えるのは ${RV_REGS.join('・')}）`);
+      return r;
+    }
+    function rvImm(s, ln, lo, hi) {
+      if (!/^-?(0x[0-9a-f]+|\d+)$/i.test(s || '')) throw new Error(`${ln} 行目: 数「${s}」が読めません`);
+      const neg = s[0] === '-';
+      const v = Number(neg ? s.slice(1) : s) * (neg ? -1 : 1);
+      if (v < lo || v > hi) throw new Error(`${ln} 行目: ${s} は ${lo}〜${hi} の範囲に入りません`);
+      return v;
+    }
+
+    // アセンブリの文字を命令の配列にする。疑似命令（mv・li・neg・ble など）は本物の命令に直す
+    function rvParse(text) {
+      const ins = [], labels = new Map(), lines = String(text).split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const ln = i + 1;
+        let s = lines[i].replace(/(#|\/\/).*$/, '').trim();
+        let m;
+        while ((m = /^([A-Za-z_.][\w.]*):\s*/.exec(s))) {
+          if (labels.has(m[1])) throw new Error(`${ln} 行目: 印「${m[1]}」が 2 回あります`);
+          labels.set(m[1], ins.length);
+          s = s.slice(m[0].length);
+        }
+        if (!s) continue;
+        const sp = s.search(/\s/);
+        const mn = (sp < 0 ? s : s.slice(0, sp)).toLowerCase();
+        const args = sp < 0 ? [] : s.slice(sp).trim().split(/[\s,]+/).filter((x) => x !== '');
+        const need = (n) => { if (args.length !== n) throw new Error(`${ln} 行目: ${mn} には ${n} 個の項目が要ります`); };
+        const R = (k) => rvReg(args[k].toLowerCase(), ln);
+        const push = (o) => ins.push(Object.assign({ line: ln }, o));
+        if (RV_R.includes(mn)) { need(3); push({ k: 'r', op: mn, rd: R(0), rs1: R(1), rs2: R(2) }); }
+        else if (mn === 'slli' || mn === 'srli' || mn === 'srai') { need(3); push({ k: 'i', op: mn, rd: R(0), rs1: R(1), imm: rvImm(args[2], ln, 0, 31) }); }
+        else if (RV_I.includes(mn)) { need(3); push({ k: 'i', op: mn, rd: R(0), rs1: R(1), imm: rvImm(args[2], ln, -2048, 2047) }); }
+        else if (RV_B.includes(mn)) { need(3); push({ k: 'b', op: mn, rs1: R(0), rs2: R(1), to: args[2] }); }
+        else if (mn === 'j') { need(1); push({ k: 'j', to: args[0] }); }
+        else if (mn === 'ret') { need(0); push({ k: 'ret' }); }
+        else if (mn === 'nop') { need(0); push({ k: 'i', op: 'addi', rd: 0, rs1: 0, imm: 0 }); }
+        else if (mn === 'mv') { need(2); push({ k: 'i', op: 'addi', rd: R(0), rs1: R(1), imm: 0 }); }
+        else if (mn === 'li') {
+          need(2);
+          const v = rvImm(args[1], ln, -2147483648, 4294967295);
+          push({ k: 'i', op: 'addi', rd: R(0), rs1: 0, imm: v | 0, big: (v | 0) < -2048 || (v | 0) > 2047 });
+        }
+        else if (mn === 'neg') { need(2); push({ k: 'r', op: 'sub', rd: R(0), rs1: 0, rs2: R(1) }); }
+        else if (mn === 'not') { need(2); push({ k: 'i', op: 'xori', rd: R(0), rs1: R(1), imm: -1 }); }
+        else if (mn === 'seqz') { need(2); push({ k: 'i', op: 'sltiu', rd: R(0), rs1: R(1), imm: 1 }); }
+        else if (mn === 'snez') { need(2); push({ k: 'r', op: 'sltu', rd: R(0), rs1: 0, rs2: R(1) }); }
+        else if (mn === 'sltz') { need(2); push({ k: 'r', op: 'slt', rd: R(0), rs1: R(1), rs2: 0 }); }
+        else if (mn === 'sgtz') { need(2); push({ k: 'r', op: 'slt', rd: R(0), rs1: 0, rs2: R(1) }); }
+        else if (mn === 'sgt' || mn === 'sgtu') { need(3); push({ k: 'r', op: mn === 'sgt' ? 'slt' : 'sltu', rd: R(0), rs1: R(2), rs2: R(1) }); }
+        else if (['beqz', 'bnez', 'bltz', 'bgez'].includes(mn)) { need(2); push({ k: 'b', op: mn.slice(0, 3), rs1: R(0), rs2: 0, to: args[1] }); }
+        else if (mn === 'blez' || mn === 'bgtz') { need(2); push({ k: 'b', op: mn === 'blez' ? 'bge' : 'blt', rs1: 0, rs2: R(0), to: args[1] }); }
+        else if (['bgt', 'ble', 'bgtu', 'bleu'].includes(mn)) {
+          need(3);
+          push({ k: 'b', op: { bgt: 'blt', ble: 'bge', bgtu: 'bltu', bleu: 'bgeu' }[mn], rs1: R(1), rs2: R(0), to: args[2] });
+        }
+        else if (['sll', 'srl', 'sra'].includes(mn)) throw new Error(`${ln} 行目: ${mn} は使えません。シフトの量は即値で書きます（${mn}i）`);
+        else if (/^(mul|div|rem)/.test(mn)) throw new Error(`${ln} 行目: ${mn} はこの見本では扱いません（掛け算と割り算の命令は入れていない）`);
+        else if (/^(l[bhwd]u?|s[bhwd])$/.test(mn)) throw new Error(`${ln} 行目: ${mn} はメモリの命令なので扱いません（レジスタだけの命令に限る）`);
+        else throw new Error(`${ln} 行目: 命令「${mn}」は知りません`);
+      }
+      for (let i = 0; i < ins.length; i++) {
+        const o = ins[i];
+        if (o.to === undefined) continue;
+        if (!labels.has(o.to)) throw new Error(`${o.line} 行目: 印「${o.to}」がありません`);
+        o.tgt = labels.get(o.to);
+        if (o.tgt <= i) throw new Error(`${o.line} 行目: 前へ戻る分岐（くり返し）はこの見本では扱いません`);
+      }
+      if (!ins.length) throw new Error('命令がありません（ret だけでも書けます）');
+      return ins;
+    }
+
+    // 命令の数と、目安のサイクル（分岐とジャンプは 2、ほかは 1。12 ビットに入らない li は 2 命令）
+    function rvCost(ins) {
+      let n = 0, cyc = 0;
+      for (const o of ins) {
+        if (o.k === 'ret') continue;
+        n += o.big ? 2 : 1;
+        cyc += o.k === 'b' || o.k === 'j' || o.big ? 2 : 1;
+      }
+      return { n, cyc };
+    }
+
+    // 具体的な値で 1 回動かす（a0 = x、a1 = y から始め、a0 を答えにする）
+    function rvExec(ins, x, y) {
+      const r = [0, x >>> 0, y >>> 0, undefined, undefined, undefined, undefined, undefined];
+      let pc = 0;
+      while (pc < ins.length) {
+        const o = ins[pc];
+        if (o.k === 'ret') break;
+        if (o.k === 'j') { pc = o.tgt; continue; }
+        const get = (k) => { const v = r[k]; if (v === undefined) throw new Error(`${o.line} 行目: ${RV_REGS[k]} を書く前に読んでいます`); return v; };
+        if (o.k === 'b') {
+          const a = get(o.rs1), b = get(o.rs2);
+          let c = o.op === 'beq' || o.op === 'bne' ? a === b : o.op === 'blt' || o.op === 'bge' ? (a | 0) < (b | 0) : a < b;
+          if (o.op === 'bne' || o.op === 'bge' || o.op === 'bgeu') c = !c;
+          pc = c ? o.tgt : pc + 1;
+          continue;
+        }
+        const v = rvOp(RV_OPS.indexOf(o.op), get(o.rs1), o.k === 'r' ? get(o.rs2) : o.imm >>> 0);
+        if (o.rd) r[o.rd] = v;
+        pc++;
+      }
+      return r[1];
+    }
+
+    // 命令の意味を、値の種類（記号の式・BDD）ごとの演算 D で書く
+    function rvAlu(D, op, a, b, imm) {
+      switch (op) {
+        case 'add': case 'addi': return D.add(a, b);
+        case 'sub': return D.sub(a, b);
+        case 'and': case 'andi': return D.and(a, b);
+        case 'or': case 'ori': return D.or(a, b);
+        case 'xor': return D.xor(a, b);
+        case 'xori': return imm === -1 ? D.not(a) : D.xor(a, b);
+        case 'slt': case 'slti': return D.lt(a, b);
+        case 'sltu': case 'sltiu': return D.ltu(a, b);
+        case 'sh1add': return D.add(D.shl(a, 1), b);
+        case 'sh2add': return D.add(D.shl(a, 2), b);
+        case 'sh3add': return D.add(D.shl(a, 3), b);
+        case 'min': return D.ite(D.lt(a, b), a, b);
+        case 'max': return D.ite(D.lt(a, b), b, a);
+        case 'minu': return D.ite(D.ltu(a, b), a, b);
+        case 'maxu': return D.ite(D.ltu(a, b), b, a);
+        case 'andn': return D.and(a, D.not(b));
+        case 'orn': return D.or(a, D.not(b));
+        case 'xnor': return D.not(D.xor(a, b));
+        case 'slli': return D.shl(a, imm);
+        case 'srli': return D.shr(a, imm);
+        case 'srai': return D.sar(a, imm);
+      }
+      throw new Error('知らない命令: ' + op);
+    }
+
+    // 記号のまま動かす。分岐の条件が決まらなければ両方の道を最後まで進め、ite（条件 ? 真 : 偽）でまとめる
+    function rvRun(ins, D, x, y) {
+      let forks = 0;
+      const walk = (pc, r) => {
+        while (pc < ins.length) {
+          const o = ins[pc];
+          if (o.k === 'ret') break;
+          if (o.k === 'j') { pc = o.tgt; continue; }
+          const get = (k) => { const v = r[k]; if (v === undefined) throw new Error(`${o.line} 行目: ${RV_REGS[k]} を書く前に読んでいます`); return v; };
+          if (o.k === 'b') {
+            const a = get(o.rs1), b = get(o.rs2);
+            const c = o.op === 'beq' || o.op === 'bne' ? D.eq(a, b) : o.op === 'blt' || o.op === 'bge' ? D.lt(a, b) : D.ltu(a, b);
+            const neg = o.op === 'bne' || o.op === 'bge' || o.op === 'bgeu';
+            const known = D.decide(c);
+            if (known !== null) { pc = known !== neg ? o.tgt : pc + 1; continue; }
+            if (++forks > 64) throw new Error('分かれ道が多すぎます');
+            const t = walk(o.tgt, r.slice()), f = walk(pc + 1, r.slice());
+            return r.map((_, k) => (t[k] === undefined || f[k] === undefined ? undefined : neg ? D.ite(c, f[k], t[k]) : D.ite(c, t[k], f[k])));
+          }
+          const a = get(o.rs1);
+          const v = o.k === 'r' ? rvAlu(D, o.op, a, get(o.rs2)) : rvAlu(D, o.op, a, D.c(o.imm >>> 0), o.imm);
+          if (o.rd) r[o.rd] = v;
+          pc++;
+        }
+        return r;
+      };
+      const r = walk(0, [D.c(0), x, y, undefined, undefined, undefined, undefined, undefined]);
+      if (r[1] === undefined) throw new Error('a0 の値が道によって決まりません');
+      return r[1];
+    }
+
+    // ---- 記号の式と正規化 ----
+    // 式は「定数 + Σ 係数·原子」（2^32 で割った余り）。原子は x・y か、足し算に分けられない演算
+    function sC(n) { return { c: n >>> 0, t: [] }; }
+    function sOne(atom) { return { c: 0, t: [[atom.key, 1, atom]] }; }
+    function sVar(name) { return sOne({ op: name, a: [], key: name }); }
+    function sIsC(A) { return A.t.length === 0; }
+    function sAtomOf(A) { return A.c === 0 && A.t.length === 1 && A.t[0][1] === 1 ? A.t[0][2] : null; }
+    function sKey(A) {
+      const at = sAtomOf(A);
+      if (at) return at.key;
+      const parts = A.t.map(([k, v]) => v + '*' + k);
+      if (A.c || !parts.length) parts.push(String(A.c));
+      return '{' + parts.join('+') + '}';
+    }
+    const sByKey = (p, q) => (p < q ? -1 : p > q ? 1 : 0);
+    function sAdd(A, B) {
+      const m = new Map();
+      for (const [k, v, at] of A.t) m.set(k, [k, v, at]);
+      for (const [k, v, at] of B.t) { const p = m.get(k); if (p) p[1] = (p[1] + v) >>> 0; else m.set(k, [k, v, at]); }
+      const t = [...m.values()].filter((e) => e[1] !== 0).sort((p, q) => sByKey(p[0], q[0]));
+      return { c: (A.c + B.c) >>> 0, t };
+    }
+    function sScale(A, k) {
+      k >>>= 0;
+      return { c: Math.imul(A.c, k) >>> 0, t: A.t.map(([key, v, at]) => [key, Math.imul(v, k) >>> 0, at]).filter((e) => e[1] !== 0) };
+    }
+    function sSub(A, B) { return sAdd(A, sScale(B, 0xffffffff)); }
+    function sNot(A) { return sAdd(sScale(A, 0xffffffff), sC(0xffffffff)); }   // ~a = −a − 1
+    function sMk(op, args) { return sOne({ op, a: args, key: op + '(' + args.map(sKey).join(',') + ')' }); }
+
+    // and・or・xor: 入れ子を平らにし、定数をまとめ、同じ物を消して並べ替える
+    function sBit(op, A, B) {
+      const ONES = 0xffffffff, ident = op === 'and' ? ONES : 0;
+      let c = ident;
+      const fold = (v) => { c = (op === 'and' ? c & v : op === 'or' ? c | v : c ^ v) >>> 0; };
+      const items = [];
+      for (const X of [A, B]) {
+        const at = sAtomOf(X);
+        if (sIsC(X)) fold(X.c);
+        else if (at && at.op === op) for (const Y of at.a) { if (sIsC(Y)) fold(Y.c); else items.push(Y); }
+        else items.push(X);
+      }
+      if (op === 'and' && c === 0) return sC(0);
+      if (op === 'or' && c === ONES) return sC(ONES);
+      const m = new Map();
+      for (const X of items) { const k = sKey(X); const p = m.get(k); if (p) p[1]++; else m.set(k, [X, 1]); }
+      const list = [...m.entries()].filter(([, [, n]]) => op !== 'xor' || n % 2 === 1).sort((p, q) => sByKey(p[0], q[0])).map(([, [X]]) => X);
+      let notOut = false;
+      if (op === 'xor' && c === ONES) { notOut = true; c = 0; }
+      let R;
+      if (!list.length) R = sC(c);
+      else if (list.length === 1 && c === ident) R = list[0];
+      else R = sMk(op, c === ident ? list : list.concat([sC(c)]));
+      return notOut ? sNot(R) : R;
+    }
+    function sShift(op, A, k) {
+      if (k === 0) return A;
+      if (sIsC(A)) return sC(op === 'shr' ? A.c >>> k : (A.c >> k) >>> 0);
+      return sMk(op, [A, sC(k)]);
+    }
+    function sCmp(op, A, B) {
+      const ka = sKey(A), kb = sKey(B);
+      if (ka === kb) return sC(op === 'eq' ? 1 : 0);
+      if (sIsC(A) && sIsC(B)) return sC(op === 'eq' ? (A.c === B.c ? 1 : 0) : rvOp(op === 'lt' ? 5 : 6, A.c, B.c));
+      if (op === 'ltu' && sIsC(B) && B.c === 0) return sC(0);
+      if (op === 'eq' && ka > kb) return sMk(op, [B, A]);
+      return sMk(op, [A, B]);
+    }
+    function sMinMax(op, A, B) {
+      const ka = sKey(A), kb = sKey(B);
+      if (ka === kb) return A;
+      if (sIsC(A) && sIsC(B)) return sC(rvOp({ smin: 10, smax: 11, umin: 12, umax: 13 }[op], A.c, B.c));
+      return ka < kb ? sMk(op, [A, B]) : sMk(op, [B, A]);
+    }
+    // ite(a < b, a, b) は min(a, b)、ite(a < b, b, a) は max(a, b) に直す（分岐を消した命令と同じ形にそろう）
+    function sIte(C, A, B) {
+      if (sIsC(C)) return C.c ? A : B;
+      const ka = sKey(A), kb = sKey(B);
+      if (ka === kb) return A;
+      const at = sAtomOf(C);
+      if (at && (at.op === 'lt' || at.op === 'ltu')) {
+        const kp = sKey(at.a[0]), kq = sKey(at.a[1]), u = at.op === 'ltu' ? 'u' : 's';
+        if (ka === kp && kb === kq) return sMinMax(u + 'min', A, B);
+        if (ka === kq && kb === kp) return sMinMax(u + 'max', A, B);
+      }
+      return sMk('ite', [C, A, B]);
+    }
+    const RV_SYM = {
+      c: sC, add: sAdd, sub: sSub, not: sNot,
+      and: (a, b) => sBit('and', a, b), or: (a, b) => sBit('or', a, b), xor: (a, b) => sBit('xor', a, b),
+      shl: (a, k) => sScale(a, (1 << k) >>> 0), shr: (a, k) => sShift('shr', a, k), sar: (a, k) => sShift('sar', a, k),
+      lt: (a, b) => sCmp('lt', a, b), ltu: (a, b) => sCmp('ltu', a, b), eq: (a, b) => sCmp('eq', a, b),
+      ite: sIte, decide: (c) => (sIsC(c) ? c.c !== 0 : null),
+    };
+    // 正規化した式に具体的な x・y を入れて値を出す（正規化が意味を変えていないかのテスト用）
+    function sEval(A, x, y) {
+      let s = A.c;
+      for (const [, k, at] of A.t) s = (s + Math.imul(k, sEvalAtom(at, x, y))) >>> 0;
+      return s;
+    }
+    function sEvalAtom(at, x, y) {
+      if (at.op === 'x') return x >>> 0;
+      if (at.op === 'y') return y >>> 0;
+      const v = at.a.map((X) => sEval(X, x, y));
+      switch (at.op) {
+        case 'and': return v.reduce((p, q) => (p & q) >>> 0);
+        case 'or': return v.reduce((p, q) => (p | q) >>> 0);
+        case 'xor': return v.reduce((p, q) => (p ^ q) >>> 0);
+        case 'shr': return v[0] >>> v[1];
+        case 'sar': return (v[0] >> v[1]) >>> 0;
+        case 'lt': return rvOp(5, v[0], v[1]);
+        case 'ltu': return rvOp(6, v[0], v[1]);
+        case 'eq': return v[0] === v[1] ? 1 : 0;
+        case 'ite': return v[0] ? v[1] : v[2];
+        case 'smin': return rvOp(10, v[0], v[1]);
+        case 'smax': return rvOp(11, v[0], v[1]);
+        case 'umin': return rvOp(12, v[0], v[1]);
+        case 'umax': return rvOp(13, v[0], v[1]);
+      }
+      throw new Error('知らない原子: ' + at.op);
+    }
+    function sNum(n) {
+      const s = n | 0;
+      return Math.abs(s) <= 65536 ? String(s).replace('-', '−') : '0x' + (n >>> 0).toString(16);
+    }
+    function sShowAtom(at) {
+      if (at.op === 'x' || at.op === 'y') return at.op;
+      const w = (X) => (sAtomOf(X) || sIsC(X) ? sShow(X) : '(' + sShow(X) + ')');
+      const a = at.a;
+      switch (at.op) {
+        case 'and': return '(' + a.map(w).join(' & ') + ')';
+        case 'or': return '(' + a.map(w).join(' | ') + ')';
+        case 'xor': return '(' + a.map(w).join(' ^ ') + ')';
+        case 'shr': return '(' + w(a[0]) + ' >>> ' + a[1].c + ')';
+        case 'sar': return '(' + w(a[0]) + ' >> ' + a[1].c + ')';
+        case 'lt': return '[' + w(a[0]) + ' < ' + w(a[1]) + ']';
+        case 'ltu': return '[' + w(a[0]) + ' <u ' + w(a[1]) + ']';
+        case 'eq': return '[' + w(a[0]) + ' = ' + w(a[1]) + ']';
+        case 'ite': return '(' + sShow(a[0]) + ' ? ' + sShow(a[1]) + ' : ' + sShow(a[2]) + ')';
+        default: return { smin: 'min', smax: 'max', umin: 'minu', umax: 'maxu' }[at.op] + '(' + sShow(a[0]) + ', ' + sShow(a[1]) + ')';
+      }
+    }
+    // 式を読める文字にする（係数は符号付きで、大きい物は 16 進で書く）
+    function sShow(A) {
+      let s = '';
+      const term = (k, body) => {
+        const v = k | 0, neg = v < 0 && v >= -65536, mag = neg ? -v : v;
+        const num = mag === 1 && body ? '' : Math.abs(v) <= 65536 ? String(mag) : '0x' + (k >>> 0).toString(16);
+        const txt = num && body ? num + '·' + body : num || body;
+        s += s ? (neg ? ' − ' : ' + ') + txt : (neg ? '−' : '') + txt;
+      };
+      // 読みやすさのため、正の項と x・y を先に並べる（比べるときの順番 sKey とは別）
+      const rank = ([key, k]) => ((k | 0) < 0 ? 4 : 0) + (key === 'x' ? 0 : key === 'y' ? 1 : 2);
+      const ts = A.t.slice().sort((p, q) => rank(p) - rank(q) || sByKey(p[0], q[0]));
+      for (const [, k, at] of ts) term(k, sShowAtom(at));
+      if (A.c || !A.t.length) term(A.c, '');
+      return s;
+    }
+
+    // ---- BDD（二分決定図）: ビットを x0, y0, x1, y1, … の順に決める分かれ道の図。同じ論理式は必ず同じ節点になる ----
+    function bddNew(limit) {
+      limit = Math.min(limit || 1 << 20, 1 << 21);
+      const V = new Int32Array(limit), L = new Int32Array(limit), H = new Int32Array(limit);
+      V[0] = V[1] = 64;
+      let n = 2;
+      const uniq = new Map(), memo = new Map();
+      const mk = (v, lo, hi) => {
+        if (lo === hi) return lo;
+        const key = (v * 2097152 + lo) * 2097152 + hi;
+        const r = uniq.get(key);
+        if (r !== undefined) return r;
+        if (n >= limit) throw new Error('BDD_LIMIT');
+        V[n] = v; L[n] = lo; H[n] = hi; uniq.set(key, n);
+        return n++;
+      };
+      const ap = (op, f, g) => {
+        if (op === 0) { if (f === 0 || g === 0) return 0; if (f === 1) return g; if (g === 1 || f === g) return f; }
+        else if (op === 1) { if (f === 1 || g === 1) return 1; if (f === 0) return g; if (g === 0 || f === g) return f; }
+        else { if (f === g) return 0; if (f === 0) return g; if (g === 0) return f; }
+        if (f > g) { const t = f; f = g; g = t; }
+        const key = (op * 2097152 + f) * 2097152 + g;
+        let r = memo.get(key);
+        if (r !== undefined) return r;
+        const vf = V[f], vg = V[g], v = vf < vg ? vf : vg;
+        r = mk(v, ap(op, vf === v ? L[f] : f, vg === v ? L[g] : g), ap(op, vf === v ? H[f] : f, vg === v ? H[g] : g));
+        memo.set(key, r);
+        return r;
+      };
+      const and = (f, g) => ap(0, f, g), or = (f, g) => ap(1, f, g), xor = (f, g) => ap(2, f, g), not = (f) => ap(2, f, 1);
+      const mux = (c, a, b) => or(and(c, a), and(not(c), b));
+      const bit = (b) => { const r = new Array(32).fill(0); r[0] = b; return r; };
+      const addc = (a, b, cin) => {
+        const r = new Array(32);
+        let c = cin;
+        for (let i = 0; i < 32; i++) { const p = xor(a[i], b[i]); r[i] = xor(p, c); c = or(and(a[i], b[i]), and(c, p)); }
+        return [r, c];
+      };
+      const ltu = (a, b) => not(addc(a, b.map(not), 1)[1]);   // a − b で桁借りが出れば a < b
+      const flip = (a) => a.map((x, i) => (i === 31 ? not(x) : x));   // 符号付きの比べ方は最上位ビットを反転して符号なしで比べる
+      const D = {
+        c: (n) => { const r = new Array(32); for (let i = 0; i < 32; i++) r[i] = (n >>> i) & 1; return r; },
+        add: (a, b) => addc(a, b, 0)[0],
+        sub: (a, b) => addc(a, b.map(not), 1)[0],
+        not: (a) => a.map(not),
+        and: (a, b) => a.map((x, i) => and(x, b[i])),
+        or: (a, b) => a.map((x, i) => or(x, b[i])),
+        xor: (a, b) => a.map((x, i) => xor(x, b[i])),
+        shl: (a, k) => a.map((_, i) => (i >= k ? a[i - k] : 0)),
+        shr: (a, k) => a.map((_, i) => (i + k < 32 ? a[i + k] : 0)),
+        sar: (a, k) => a.map((_, i) => a[Math.min(31, i + k)]),
+        lt: (a, b) => bit(ltu(flip(a), flip(b))),
+        ltu: (a, b) => bit(ltu(a, b)),
+        eq: (a, b) => bit(a.reduce((acc, x, i) => and(acc, not(xor(x, b[i]))), 1)),
+        ite: (c, a, b) => { const cb = c.reduce((p, q) => or(p, q), 0); return a.map((x, i) => mux(cb, x, b[i])); },
+        decide: (c) => (c.every((x) => x <= 1) ? c.some((x) => x === 1) : null),
+      };
+      const input = (j) => Array.from({ length: 32 }, (_, i) => mk(2 * i + j, 0, 1));
+      // 節点 f に x・y を入れたときの値（テスト用）
+      const evalAt = (f, x, y) => { while (f > 1) { const v = V[f], b = ((v & 1 ? y : x) >>> (v >> 1)) & 1; f = b ? H[f] : L[f]; } return f; };
+      return { D, V, L, H, and, or, xor, not, input, evalAt, size: () => n };
+    }
+
+    function rng32(seed) {
+      let s = seed >>> 0 || 1;
+      return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s; };
+    }
+    const RV_PRE = { none: () => true, u16: (x, y) => x < 65536 && y < 65536 };
+
+    // 2 つの命令列が、前提を満たす全部の入力で同じ a0 を返すかを調べる
+    function rvVerify(insA, insB, pre, limit) {
+      pre = pre || 'none';
+      const X = sVar('x'), Y = sVar('y');
+      const sa = rvRun(insA, RV_SYM, X, Y), sb = rvRun(insB, RV_SYM, X, Y);
+      const out = { symA: sShow(sa), symB: sShow(sb), symEq: sKey(sa) === sKey(sb), costA: rvCost(insA), costB: rvCost(insB), bdd: '', nodes: 0 };
+      let M = null;
+      try {
+        M = bddNew(limit);
+        const bx = M.input(0), by = M.input(1);
+        const ba = rvRun(insA, M.D, bx, by), bb = rvRun(insB, M.D, bx, by);
+        let diff = 0;
+        for (let i = 0; i < 32; i++) diff = M.or(diff, M.xor(ba[i], bb[i]));
+        if (pre === 'u16') for (let i = 16; i < 32; i++) diff = M.and(diff, M.and(M.not(bx[i]), M.not(by[i])));
+        out.nodes = M.size();
+        if (diff === 0) out.bdd = 'same';
+        else {
+          // 0 でない節点からは必ず 1 へ着く。0 の側へ行かない道を選ぶと反例になる（決めなかったビットは 0）
+          let x = 0, y = 0, f = diff;
+          while (f > 1) {
+            const v = M.V[f];
+            if (M.L[f] !== 0) f = M.L[f];
+            else { if (v & 1) y |= 1 << (v >> 1); else x |= 1 << (v >> 1); f = M.H[f]; }
+          }
+          x >>>= 0; y >>>= 0;
+          out.bdd = 'diff';
+          out.cex = { x, y, a: rvExec(insA, x, y), b: rvExec(insB, x, y) };
+          if (out.cex.a === out.cex.b) throw new Error('検査器の食い違い: 反例のはずの入力で同じ値になった');
+        }
+      } catch (e) {
+        if (e.message !== 'BDD_LIMIT') throw e;
+        out.bdd = 'limit';
+        out.nodes = M ? M.size() : 0;
+      }
+      if (out.symEq && out.bdd === 'diff') throw new Error('検査器の食い違い: 式は同じなのに反例が出た');
+      if (out.bdd === 'same') {
+        // 念のため、でたらめな入力 64 組でも動かして食い違わないことを見る
+        const r = rng32(2026);
+        for (let i = 0; i < 64; i++) {
+          let x = r(), y = r();
+          if (pre === 'u16') { x &= 0xffff; y &= 0xffff; }
+          if (rvExec(insA, x, y) !== rvExec(insB, x, y)) throw new Error('検査器の食い違い: 同じと判定したのに値が違う');
+        }
+      }
+      return out;
+    }
+
+    // ---- 短い命令列の総当たり（超最適化）: テスト値で絞り、通った物だけを rvVerify で確かめる ----
+    // 探すときのレジスタは zero・a0・a1・t0 の 4 つ（番号 0〜3）
+    const RV_SMAP = [0, 1, 2, 5];
+    function rvCandText(list) {
+      const nm = (k) => RV_REGS[RV_SMAP[k]];
+      return list.map((m) => {
+        if (m.s2 >= 0) {
+          if (m.op === 'sub' && m.s1 === 0) return `neg ${nm(m.rd)}, ${nm(m.s2)}`;
+          if (m.op === 'sltu' && m.s1 === 0) return `snez ${nm(m.rd)}, ${nm(m.s2)}`;
+          return `${m.op} ${nm(m.rd)}, ${nm(m.s1)}, ${nm(m.s2)}`;
+        }
+        if (m.op === 'xori' && m.simm === -1) return `not ${nm(m.rd)}, ${nm(m.s1)}`;
+        if (m.op === 'sltiu' && m.simm === 1) return `seqz ${nm(m.rd)}, ${nm(m.s1)}`;
+        return `${m.op} ${nm(m.rd)}, ${nm(m.s1)}, ${m.simm}`;
+      }).join('\n');
+    }
+    function* rvSearch(insA, opt) {
+      opt = opt || {};
+      const pre = opt.pre || 'none', want6 = opt.perLen || 6;
+      const usesY = /\by\b/.test(sKey(rvRun(insA, RV_SYM, sVar('x'), sVar('y'))));
+      const maxLen = Math.min(opt.maxLen || 3, rvCost(insA).cyc - 1);
+      const srcs = usesY ? [0, 1, 2, 3] : [0, 1, 3];
+      const IMM = { addi: [1, -1], andi: [1], xori: [-1], slti: [0, 1], sltiu: [1], slli: [1, 2, 3, 4, 16], srli: [1, 16, 31], srai: [1, 31] };
+      const alpha = (dsts) => {
+        const list = [];
+        for (const rd of dsts) {
+          for (const op of RV_R) for (const a of srcs) for (const b of srcs) {
+            if ((RV_COMM.has(op) && a > b) || (a === 0 && b === 0)) continue;
+            list.push({ code: RV_OPS.indexOf(op), op, rd, s1: a, s2: b, imm: 0 });
+          }
+          for (const [op, ims] of Object.entries(IMM)) for (const a of srcs) {
+            if (a === 0) continue;
+            for (const v of ims) list.push({ code: RV_OPS.indexOf(op), op, rd, s1: a, s2: -1, imm: v >>> 0, simm: v });
+          }
+        }
+        return list;
+      };
+      const mid = alpha([1, 3]), fin = alpha([1]);
+      // テスト値: でたらめな物を先に（たいていの候補は 1 つ目で落ちる）、続けて境目の値
+      const rnd = rng32(opt.seed || 12345);
+      const lim = (v) => (pre === 'u16' ? v & 0xffff : v) >>> 0;
+      const edge = [0, 1, 2, 3, 0xffffffff, 0x80000000, 0x7fffffff, 0xfffffffe, 0x80000001, 5, 0x10000, 0xffff, 100, 0x55555555, 0xaaaaaaaa];
+      const tx = [], ty = [];
+      for (let i = 0; i < 8; i++) { tx.push(lim(rnd())); ty.push(lim(rnd())); }
+      for (let i = 0; i < edge.length; i++) { tx.push(lim(edge[i])); ty.push(lim(edge[(i * 7 + 3) % edge.length])); }
+      const K = tx.length, want = tx.map((x, i) => rvExec(insA, x, ty[i]));
+      const extra = [];   // 確かめで見つかった反例。次からの候補はこれでも試す
+      const st = { len: 0, maxLen, tried: 0, passed: 0, proven: 0, refuted: 0, unknown: 0, found: [], frac: 0, tests: K, done: false };
+      // 長さ 0: 何もしなくても（a0 = x のまま）同じなら、それが一番短い
+      if (want.every((w, i) => w === tx[i])) {
+        const v = rvVerify(insA, rvParse('ret'), pre);
+        st.passed++;
+        if (v.bdd === 'same') { st.proven++; st.found.push({ text: '', sym: v.symB, symEq: v.symEq, nodes: v.nodes }); st.done = true; return st; }
+        if (v.bdd === 'diff') { st.refuted++; extra.push({ x: v.cex.x, y: v.cex.y, a: v.cex.a }); }
+      }
+      if (maxLen < 1) { st.done = true; return st; }
+      let nextYield = 200000;
+      for (let len = 1; len <= maxLen; len++) {
+        st.len = len;
+        const S = Array.from({ length: len }, () => new Uint32Array(K * 4));
+        for (let t = 0; t < K; t++) { S[0][t * 4 + 1] = tx[t]; S[0][t * 4 + 2] = ty[t]; }
+        const pick = new Array(len);
+        const tryFinal = (cur, mask, d) => {
+          for (let j = 0; j < fin.length; j++) {
+            const f = fin[j];
+            if (!((mask >> f.s1) & 1) || (f.s2 >= 0 && !((mask >> f.s2) & 1))) continue;
+            st.tried++;
+            let t = 0;
+            for (; t < K; t++) { const b = t * 4; if (rvOp(f.code, cur[b + f.s1], f.s2 >= 0 ? cur[b + f.s2] : f.imm) !== want[t]) break; }
+            if (t < K) continue;
+            st.passed++;
+            pick[d] = f;
+            const text = rvCandText(pick);
+            const insB = rvParse(text);
+            if (extra.some((e) => rvExec(insB, e.x, e.y) !== e.a)) { st.refuted++; continue; }
+            const v = rvVerify(insA, insB, pre);
+            if (v.bdd === 'same') { st.proven++; st.found.push({ text, sym: v.symB, symEq: v.symEq, nodes: v.nodes }); }
+            else if (v.bdd === 'diff') { st.refuted++; extra.push({ x: v.cex.x, y: v.cex.y, a: v.cex.a }); }
+            else st.unknown++;
+            if (st.found.length >= want6) return;
+          }
+        };
+        function* rec(d, mask) {
+          const cur = S[d];
+          if (d === len - 1) {
+            tryFinal(cur, mask, d);
+            if (st.tried >= nextYield) { nextYield = st.tried + 200000; yield st; }
+            return;
+          }
+          const nx = S[d + 1];
+          for (let i = 0; i < mid.length; i++) {
+            const m = mid[i];
+            if (!((mask >> m.s1) & 1) || (m.s2 >= 0 && !((mask >> m.s2) & 1))) continue;
+            for (let t = 0; t < K; t++) {
+              const b = t * 4;
+              nx[b + 1] = cur[b + 1]; nx[b + 2] = cur[b + 2]; nx[b + 3] = cur[b + 3];
+              nx[b + m.rd] = rvOp(m.code, cur[b + m.s1], m.s2 >= 0 ? cur[b + m.s2] : m.imm);
+            }
+            pick[d] = m;
+            if (d === 0) st.frac = i / mid.length;
+            yield* rec(d + 1, mask | (1 << m.rd));
+            if (st.found.length >= want6) return;
+          }
+        }
+        yield* rec(0, usesY ? 7 : 3);
+        st.frac = 1;
+        if (st.found.length) break;
+      }
+      st.done = true;
+      return st;
+    }
+
+    // 例（左は Zba・Zbb を使わない素直な列、右は置き換えの候補）
+    const RV_EXAMPLES = [
+      { name: 'x × 9（記事の例）', a: 'slli t0, a0, 3\nadd  a0, t0, a0\nret', b: 'sh3add a0, a0, a0\nret' },
+      { name: 'x × 10', a: 'slli t0, a0, 2\nadd  t0, t0, a0\nslli a0, t0, 1\nret', b: 'sh2add a0, a0, a0\nslli   a0, a0, 1\nret' },
+      { name: '上限で止める（分岐あり、記事の例）', a: 'ble a0, a1, .Ldone\nmv  a0, a1\n.Ldone:\nret', b: 'min a0, a0, a1\nret' },
+      { name: '絶対値 |x|', a: 'srai t0, a0, 31\nxor  a0, a0, t0\nsub  a0, a0, t0\nret', b: 'neg t0, a0\nmax a0, a0, t0\nret' },
+      { name: 'x / 2（0 の方へ丸める）', a: 'srli t0, a0, 31\nadd  a0, a0, t0\nsrai a0, a0, 1\nret', b: 'srai a0, a0, 1\nret' },
+      { name: 'あふれない平均 ⌊(x + y) / 2⌋', a: 'and  t0, a0, a1\nxor  a0, a0, a1\nsrli a0, a0, 1\nadd  a0, a0, t0\nret', b: 'add  a0, a0, a1\nsrli a0, a0, 1\nret' },
+      { name: 'x + y の別の書き方（記事の恒等式）', a: 'add a0, a0, a1\nret', b: 'xor    t0, a0, a1\nand    a0, a0, a1\nsh1add a0, a0, t0\nret' },
+      { name: 'a + (b − a) / 2 の落とし穴（記事の例）', a: 'add  a0, a0, a1\nsrli a0, a0, 1\nret', b: 'sub  t0, a1, a0\nsrli t0, t0, 1\nadd  a0, a0, t0\nret' },
+    ];
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const exSel = $('ex'), taA = $('asmA'), taB = $('asmB'), badge = $('badge');
+    RV_EXAMPLES.forEach((e, i) => exSel.add(new Option(e.name, String(i))));
+    const preOf = () => { const r = document.querySelector('input[name="pre"]:checked'); return r ? r.value : 'none'; };
+    const num = (n) => '0x' + (n >>> 0).toString(16).padStart(8, '0') + '（' + String(n | 0).replace('-', '−') + '）';
+    const fmt = (n) => n.toLocaleString('ja-JP');
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const code = (text) => el('code', null, text);
+
+    function parseBox(ta) {
+      try { const ins = rvParse(ta.value); ta.removeAttribute('aria-invalid'); return ins; }
+      catch (e) { ta.setAttribute('aria-invalid', 'true'); throw e; }
+    }
+    function fail(msg) {
+      badge.className = 'unk';
+      badge.textContent = msg;
+      $('v1').replaceChildren();
+      $('v2').replaceChildren();
+      $('cost').tBodies[0].replaceChildren();
+    }
+
+    function render(v, pre) {
+      const range = pre === 'u16' ? '前提の範囲の x と y のどの組（x, y < 65536 の 2^32 通り）でも' : 'x と y のどの組（2^64 通り）でも';
+      if (v.bdd === 'same') { badge.className = 'ok'; badge.textContent = '証明できた: ' + (pre === 'u16' ? '前提の範囲の' : '') + 'どの入力でも a0 は同じ'; }
+      else if (v.bdd === 'diff') { badge.className = 'bad'; badge.textContent = '反例あり: 同じ答えにならない入力がある'; }
+      else { badge.className = 'unk'; badge.textContent = '判定できない: BDD の節点が上限を超えた'; }
+
+      const l1 = el('span', 'ln'); l1.append('元　 a0 = ', code(v.symA));
+      const l2 = el('span', 'ln'); l2.append('候補 a0 = ', code(v.symB));
+      const l3 = el('span', 'ln why', v.symEq
+        ? '→ 正規形がそろったので、これだけで同じと言える'
+        : '→ 式の形が違う。形が違っても同じ関数のことがあるので ② で決める');
+      $('v1').replaceChildren(l1, l2, l3);
+
+      const v2 = $('v2');
+      if (v.bdd === 'same') {
+        v2.replaceChildren(el('span', 'ln', `a0 の 32 ビットが、${range}一致した（BDD の節点を ${fmt(v.nodes)} 個作った）`));
+      } else if (v.bdd === 'diff') {
+        const c = v.cex;
+        const a = el('span', 'ln'); a.append('反例 x = ', code(num(c.x)), '、y = ', code(num(c.y)));
+        const b = el('span', 'ln'); b.append('元は ', code(num(c.a)), '、候補は ', code(num(c.b)));
+        v2.replaceChildren(a, b);
+      } else {
+        v2.replaceChildren(el('span', 'ln', `節点が ${fmt(v.nodes)} 個に達したので止めた`));
+      }
+
+      const row = (name, c) => { const tr = el('tr'); const th = el('th', null, name); th.scope = 'row'; tr.append(th, el('td', null, String(c.n)), el('td', null, String(c.cyc))); return tr; };
+      const rows = [row('元', v.costA), row('候補', v.costB)];
+      if (v.bdd === 'same' && v.costA.cyc > 0 && v.costA.cyc !== v.costB.cyc) {
+        const up = v.costB.cyc > v.costA.cyc;
+        const tr = el('tr', 'cut'); const th = el('th', null, up ? '増えた割合' : '減った割合'); th.scope = 'row';
+        const p = (a, b) => (a ? Math.round(Math.abs(a - b) / a * 1000) / 10 + '%' : '—');
+        tr.append(th, el('td', null, p(v.costA.n, v.costB.n)), el('td', null, p(v.costA.cyc, v.costB.cyc)));
+        rows.push(tr);
+      }
+      $('cost').tBodies[0].replaceChildren(...rows);
+    }
+
+    function check() {
+      let A, B;
+      try { A = parseBox(taA); } catch (e) { fail('元の列: ' + e.message); return; }
+      try { B = parseBox(taB); } catch (e) { fail('候補: ' + e.message); return; }
+      // 書く前に読むレジスタなどは、どちらの列の誤りかを分けて伝える
+      for (const [ins, ta, name] of [[A, taA, '元の列'], [B, taB, '候補']]) {
+        try { rvRun(ins, RV_SYM, sVar('x'), sVar('y')); }
+        catch (e) { ta.setAttribute('aria-invalid', 'true'); fail(name + ': ' + e.message); return; }
+      }
+      const pre = preOf();
+      try { render(rvVerify(A, B, pre), pre); } catch (e) { fail(e.message); }
+    }
+
+    // ---- 総当たり ----
+    let busy = false;
+    const pause = () => ('scheduler' in window && 'yield' in window.scheduler ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+    function showStats(st, done) {
+      const head = done ? `長さ ${st.maxLen} まで調べた` : `長さ ${st.len} / ${st.maxLen} を調べている`;
+      $('slog').textContent = `${head}: 試した列 ${fmt(st.tried)} 個 → テスト値 ${st.tests} 組を通った ${fmt(st.passed)} 個 → 証明 ${st.proven} 個・反例で落ちた ${st.refuted} 個`
+        + (st.unknown ? `・判定できず ${st.unknown} 個` : '');
+      $('prog').value = st.maxLen ? Math.min(1, (st.len - 1 + st.frac) / st.maxLen) : 1;
+    }
+    function useCand(text) {
+      taB.value = (text ? text + '\n' : '') + 'ret';
+      check();
+    }
+    function showFound(st) {
+      const ol = $('found');
+      if (!st.found.length) {
+        $('slog').textContent += st.maxLen < 1
+          ? '。元の列が 1 サイクルなので、これより短い列は無い'
+          : `。長さ ${st.maxLen} 以下で同じ答えになる列は見つからなかった（探した命令の組の中では）`;
+        ol.replaceChildren();
+        return;
+      }
+      ol.replaceChildren(...st.found.map((f) => {
+        const li = el('li');
+        const b = el('button', null, '候補に入れる');
+        b.type = 'button';
+        b.addEventListener('click', () => useCand(f.text));
+        li.append(code(f.text ? f.text.replace(/\n/g, ' ; ') : '（命令なし。ret だけ）'), b);
+        return li;
+      }));
+      useCand(st.found[0].text);
+    }
+    async function search() {
+      if (busy) return;
+      let A;
+      try { A = parseBox(taA); } catch (e) { fail('元の列: ' + e.message); return; }
+      busy = true;
+      $('search').disabled = true;
+      const prog = $('prog');
+      prog.hidden = false;
+      prog.value = 0;
+      $('found').replaceChildren();
+      let r = null;
+      try {
+        const it = rvSearch(A, { pre: preOf() });
+        for (;;) {
+          const t0 = performance.now();
+          do { r = it.next(); } while (!r.done && performance.now() - t0 < 30);
+          showStats(r.value, r.done);
+          if (r.done) break;
+          await pause();
+        }
+      } catch (e) {
+        $('slog').textContent = '探索を止めた: ' + e.message;
+        r = null;
+      }
+      busy = false;
+      $('search').disabled = false;
+      prog.hidden = true;
+      if (r && r.done) showFound(r.value);
+    }
+
+    function load(i) {
+      const e = RV_EXAMPLES[i];
+      taA.value = e.a;
+      taB.value = e.b;
+      $('found').replaceChildren();
+      $('slog').textContent = '';
+      check();
+    }
+    exSel.addEventListener('change', () => load(Number(exSel.value)));
+    for (const r of document.querySelectorAll('input[name="pre"]')) r.addEventListener('change', check);
+    $('check').addEventListener('click', check);
+    $('search').addEventListener('click', search);
+    for (const ta of [taA, taB]) ta.addEventListener('input', () => ta.removeAttribute('aria-invalid'));
+
+    if (window.THUMB) {
+      // 一覧の小窓: 絶対値の例で、総当たりが 2 命令の列を見つけて証明するところを見せる
+      document.body.classList.add('thumb');
+      exSel.value = '3';
+      load(3);
+      taB.value = '';
+      setTimeout(search, 300);
+    } else {
+      load(0);
+    }
+  },
+});
