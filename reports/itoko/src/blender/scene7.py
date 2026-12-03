@@ -176,6 +176,7 @@ class State:
         self.lens = {"focus": None, "fstop": 2.8, "roll": 0.0}
         self.props = {}             # 名前 → (Matrix, 見せるか)
         self.shoji = {}             # 障子の番号 → 東へずらす量
+        self.hidden = set()         # このカットで描かない人（正面の切り返しで、カメラと話す人の間にいる聞き手。姿勢と視線の計算には使う）
         self.light = "day"
 
 
@@ -457,12 +458,13 @@ F_FUN = {"brw_fun": 0.6, "eye_joy": 0.9, "mth_fun": 0.9}                        
 F_READ = {"eye_joy": 0.1, "mth_up": 0.3, "brw_joy": 0.2}
 
 
-def cam(st, pos, target, lens, focus=None, fstop=2.8, roll=0.0):
+def cam(st, pos, target, lens, focus=None, fstop=2.8, roll=0.0, near=None):
     """カメラ: 置き場所・見る点・焦点距離（mm、撮像面の縦 24mm）。
     focus: "yoshiko" / "masako"（その人の両目の間にピントを合わせる。プレーヤーが骨から決める）、世界の点、距離（m）、None（画面の中心に近い顔）。
-    fstop: 絞り（小さいほど背景がぼける）。roll: 画面の傾き（度、+ で左回り）"""
+    fstop: 絞り（小さいほど背景がぼける）。roll: 画面の傾き（度、+ で左回り）。
+    near: 手前を切る距離（m、None はプレーヤーの既定 0.04）。壁の外にカメラを置くとき、壁を切る（スタジオで壁を外して撮るのと同じ）"""
     st.cam = (Vector(pos), Vector(target), lens)
-    st.lens = {"focus": focus, "fstop": fstop, "roll": roll}
+    st.lens = {"focus": focus, "fstop": fstop, "roll": roll, "near": near}
 
 
 def cam_frame(st):
@@ -481,7 +483,8 @@ def cam_frame(st):
         dist = float(f)
     elif f is not None:
         dist = max(0.05, (Vector(f) - pos).dot(fwd))
-    return {"q": q, "pos": pos, "fwd": fwd, "up": R @ Vector((0, 1, 0)), "lens": lens, "focus": dist, "who": who, "fstop": st.lens["fstop"]}
+    return {"q": q, "pos": pos, "fwd": fwd, "up": R @ Vector((0, 1, 0)), "lens": lens, "focus": dist, "who": who, "fstop": st.lens["fstop"],
+            "near": st.lens.get("near") or 0.04}
 
 
 def fdist(pos, target, point):
@@ -517,19 +520,25 @@ def cert_matrix(st, key):
 
 
 # ---------------------------------------------------------------- カットごとの演出
+# カメラは小津安二郎の撮り方に合わせた（2026-12-03、作者の依頼。調べた決まりは MyWiki の ozu-camera-rules.md、採った値は yuri-anime-blender.md）。
+#   - 14 カットとも動かさない。ピント送りもしない
+#   - 焦点距離は 60mm と 75mm だけ（撮像面の縦 24mm 基準。小津のアカデミー判の 40mm・50mm と同じ縦の画角）
+#   - カメラは写す物より低く、水平か数度上向き。見下ろさない
+#   - 会話は 2 人を結ぶ線を越えた正面の切り返し。聞き手は描かない（st.hidden）。向きの変化は 0・90・180 度
+#   - 六畳では 60mm で 2 人や立った人が入らないので、壁の外にカメラを置き、near で壁を切る（スタジオで壁を外すのと同じ）
+#   - 7-04 で開けた入口の障子は、そのあと開けたまま
 def c701(st, t, d):
-    # 引き: 三田家の門から政子が帰ってくる（遠く小さく）。カメラはゆっくり右へ
+    # 引き: 三田家の門から政子が帰ってくる（遠く小さく）
     start = EXT + Vector((-0.2, -12.5, 0.0))
     ch = stop_walk(st, "masako", start, 180, min(d - 1.5, 9.5), 0, t)
     face(st, "masako", **F_NEUTRAL)
     look(st, "masako", ch["pos"] + Vector((0, 5, 1.3)))
-    # 地面すれすれの広角で見上げ、空と雲を大きく入れる。歩いて帰る政子の後ろから、ゆっくり進みながら上がる
-    u = ease(t / d)
-    cam(st, EXT + lerpv((-7.2, -13.6, 0.55), (-6.2, -12.2, 1.25), u), EXT + lerpv((0.6, -6.2, 3.1), (1.4, -5.0, 2.6), u), 24, focus="masako", fstop=4.0)
+    # 道の正面から門と二階建ての家。門の中心より 0.4m 東に置き、少しだけ釣り合いを崩す。政子は門へ歩き、背中が小さくなる
+    cam(st, EXT + Vector((0.40, -24.0, 1.20)), EXT + Vector((0.40, -7.0, 1.79)), 60, focus="masako", fstop=8.0)
 
 
 def c702(st, t, d):
-    # 縁側の廊下: 足もとと袴の裾を低い位置から横に追う。政子は止まり、障子の方を向く
+    # 縁側の廊下: 政子が歩いてきて止まり、障子の方を向く
     # 歩きながら障子（北）の方へ曲がり、足をそろえて止まる。止まる 0.7 秒前から曲がり始め、歩き終えた時に 140 度、
     # 足をそろえる間に残りを回す。頭は体より 0.35 秒先に向く（横のずれは約 0.21 m なので、縁側の真ん中寄りを歩く）
     # 歩き終える時刻は、宙の足が床の足の横を通る所（記録の 4.0 秒）。後ろで上がった所で止めると、最後の一歩が袴の外へ大きく出る
@@ -538,10 +547,8 @@ def c702(st, t, d):
     ch = walk_and_turn(st, "masako", (-1.50, -1.80, -0.015), yaw_fn, t_walk, t, cache=("masako", "c702"))
     hy = math.radians(yaw_fn(t + 0.35))
     look(st, "masako", ch["pos"] + Vector((2.0 * math.sin(hy), -2.0 * math.cos(hy), 1.25)))
-    # 廊下の先から望遠で、床すれすれに。近づく足もとと袴の裾を圧縮して見せる。ピントは足もとを追う
-    x = ch["pos"].x
-    cp = lerpv((1.25, -1.84, 0.12), (0.95, -1.84, 0.12), ease(t / d))
-    cam(st, cp, (-4.0, -1.80, 0.30), 85, focus=Vector((x, -1.80, 0.18)), fstop=2.0)
+    # 縁側を東の端の外から西へ、一点透視で（中間の空間）。右に障子、左に柱の列。政子は奥から歩いてきて、障子の前で止まる
+    cam(st, (3.30, -1.80, 0.62), (-1.50, -1.80, 0.79), 60, focus="masako", fstop=5.6, near=1.0)
     st.shoji = {}
 
 
@@ -560,22 +567,17 @@ def yoshiko_reading(st, t, head_turn=0.0):
 
 
 def c703(st, t, d):
-    # 芳子が修業証書を読む。斜め後ろから、ゆっくり寄る。最後に障子の外で政子の影が止まり、障子が開き始める
+    # 芳子が修業証書を読む。最後に障子の外で政子が止まり、障子が開き始める
     yoshiko_reading(st, t, head_turn=-25 * ramp(t, d - 1.0, d - 0.3))
     standing(st, "masako", (-1.62, -1.88, 0.0), 180)     # 7-04 の歩き出しの位置（曲がり方から決まる）とそろえる
     look(st, "masako", Vector((-1.62, 0.0, 1.3)))
     st.shoji[0] = SHOJI_OPEN * ramp(t, d - 0.8, d) * 0.4
-    # 芳子の右肩越しに、読んでいる証書の表へゆっくり寄る（手前に髪をぼかして入れる）。最後に障子の方へピントを送る
-    u = ease(t / d)
-    cp = lerpv((0.55, 0.06, 1.06), (0.62, -0.02, 1.01), u)
-    tg = lerpv((1.0, -0.68, 0.52), (0.98, -0.70, 0.55), u)
-    cert = st.props["cert"][0].translation
-    rack = ramp(t, d - 1.3, d - 0.4)
-    cam(st, cp, tg, 50, focus=fdist(cp, tg, cert) * (1 - rack) + fdist(cp, tg, (0.6, -1.35, 0.9)) * rack, fstop=2.0)
+    # 西の壁ぎわから芳子の横顔（7-02 の 180 度反対）。右に文机と障子。最後に芳子が障子の方へ顔を向ける動きで次へつなぐ
+    cam(st, (-1.70, -0.40, 0.48), (0.95, -0.42, 0.62), 60, focus="yoshiko", fstop=5.6)
 
 
 def c704(st, t, d):
-    # 政子が障子を開けて入り、芳子の前に正座してうつむく。芳子の肩越し
+    # 政子が障子を開けて入り、芳子の前に正座してうつむく
     st.shoji[0] = SHOJI_OPEN * (0.4 + 0.6 * ramp(t, 0.0, 0.8))
     # 芳子: 証書を膝へ下ろし、西（政子の方）へ向き直る
     turn = ramp(t, 1.6, 3.4)
@@ -627,9 +629,9 @@ def c704(st, t, d):
     look(st, "masako", lambda: ahead.lerp(head_pos("yoshiko", st), wy), (0, 22 * down, 0))
     face(st, "masako", **mixf(F_NEUTRAL, F_SORROW, ramp(t, 5.9, 7.3)))
     look(st, "yoshiko", lambda: head_pos("masako", st) if t > 1.2 else st.props["cert"][0].translation, (0, 0, 0))
-    # カメラ: 部屋の北東の隅、床に近い広角。開いた障子から入る光を背に政子が入ってくるのを、部屋の奥行きごと見せる
-    u = ease(t / d)
-    cam(st, lerpv((1.55, 0.95, 0.52), (1.42, 0.72, 0.58), u), lerpv((-1.0, -1.0, 0.85), (-0.2, -0.6, 0.66), u), 22, focus="masako", fstop=2.8)
+    # 北の壁の外から南へ（引き）。画面の右の開いた障子の向こうから政子が現れ、左の芳子の前まで歩いて座る。
+    # 部屋の中からでは、立った人が 60mm に入らない（2.5m しか離れられない）。カメラを壁の外 2.55m に置き、壁は near で切る
+    cam(st, (-0.10, 3.90, 0.75), (-0.10, -0.60, 0.82), 60, focus="masako", fstop=5.6, near=2.75)
 
 
 def masako_bow(st, amount, hands_down):
@@ -646,6 +648,25 @@ def masako_bow(st, amount, hands_down):
     return ch
 
 
+# 正面の切り返し。2 人を結ぶ線を聞き手の後ろへ延ばした所から、話し手の顔と胸を 75mm で撮る。聞き手は描かない
+# （小津の現場で相手をずらして座らせたのと同じ働き）。2 人とも距離 1.83m・高さ 0.65m・注視点 0.73m にそろえ（正座の目の骨は
+# 2 人とも約 0.82m）、目が画面の同じ高さに来るようにする。カメラを線から 8cm ずらし、2 人とも目線がレンズの左上を通る
+def cam_masako(st):
+    st.hidden.add("yoshiko")
+    st.props.pop("cert", None)          # 芳子の手の証書も描かない（机の上に置いた後は画面の外）
+    cam(st, (2.05, -0.22, 0.65), (0.22, -0.30, 0.73), 75, focus="masako", fstop=5.6, near=0.3)   # 東の壁の外 0.25m
+
+
+def cam_yoshiko(st):
+    st.hidden.add("masako")
+    cam(st, (-0.95, -0.38, 0.65), (0.88, -0.30, 0.73), 75, focus="yoshiko", fstop=5.6)
+
+
+def cam_two_north(st):
+    # 2 人を北から横向きに、腰から上（引き直し）。北の壁の外 0.85m から。画面の右に政子、左に芳子
+    cam(st, (0.55, 2.20, 0.60), (0.55, -0.30, 0.68), 60, focus=MID + Vector((0, 0, 0.77)), fstop=8.0, near=0.95)
+
+
 def c705(st, t, d):
     # 政子の顔（寄り、正面やや下から）。手をついて頭を下げる
     hd = ramp(t, 0.0, 0.9)
@@ -654,9 +675,8 @@ def c705(st, t, d):
     face(st, "masako", **mixf(F_TEARFUL, F_APOLOGY, ramp(t, 0.5, 1.1)))   # 頭を下げながら目を閉じる
     look(st, "masako", None, (0, 18 * bow, 0))
     yoshiko_lap(st, t)
-    # 南東（障子の側）から、政子を斜め前から。畳に手をつき、頭を下げるのを追って下へ振る。芳子は画面の外
-    u = ramp(t, 0.4, 1.6)
-    cam(st, lerpv((0.80, -1.12, 0.64), (0.74, -1.06, 0.60), ease(t / d)), lerpv((0.20, -0.30, 0.60), (0.24, -0.30, 0.48), u), 28, focus="masako", fstop=2.0)
+    st.shoji[0] = SHOJI_OPEN
+    cam_masako(st)
 
 
 def yoshiko_lap(st, t, surprised=0.0, look_down=1.0):
@@ -679,8 +699,8 @@ def c706(st, t, d):
     masako_bow(st, 0.8, 1.0)
     face(st, "masako", **F_APOLOGY)
     look(st, "masako", None, (0, 15, 0))
-    # 政子の左肩の後ろから芳子の顔。手前に政子の髪をぼかして入れ、ゆっくり寄る
-    cam(st, lerpv((-0.05, -0.05, 0.86), (0.12, -0.10, 0.85), ease(t / d)), (0.95, -0.30, 0.80), 55, focus="yoshiko", fstop=2.0)
+    st.shoji[0] = SHOJI_OPEN
+    cam_yoshiko(st)
 
 
 def put_cert_on_desk(st):
@@ -689,7 +709,7 @@ def put_cert_on_desk(st):
 
 
 def c707(st, t, d):
-    # 2 人を横から。政子が顔を上げ、涙をこらえて話す。芳子は聞く
+    # 政子の正面（7-05 と同じ構図）。顔を上げ、涙をこらえて話す。芳子は聞く（描かない）
     up = ramp(t, 0.3, 1.6)
     masako_bow(st, 0.8 * (1 - up), 1 - up)
     face(st, "masako", **mixf(F_APOLOGY, mixf(F_TEARFUL, F_SORROW, 0.3 * math.sin(t * 1.3) ** 2), ramp(t, 0.6, 1.6)))
@@ -698,9 +718,8 @@ def c707(st, t, d):
     put_cert_on_desk(st)
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "yoshiko", **mixf(F_SURPRISED, F_GENTLE, ramp(t, 1.0, 4.0)))
-    # 2 人を北から、低い広角で。後ろの障子が光る逆光。ゆっくり横へ動く
-    u = ease(t / d)
-    cam(st, MID + lerpv((0.45, 1.30, 0.50), (-0.15, 1.15, 0.55), u), MID + Vector((0, -0.15, 0.62)), 28, focus="masako", fstop=2.8)
+    st.shoji[0] = SHOJI_OPEN
+    cam_masako(st)
 
 
 def hands_joined(st, w_m, w_y):
@@ -721,7 +740,7 @@ def hands_joined(st, w_m, w_y):
 
 
 def c708(st, t, d):
-    # 芳子（寄り）から 2 人へ引く。首を振り、政子の手を取る
+    # 2 人を北から（引き直し）。芳子が首を振り、政子の手を取る
     seated(st, "masako", M_SEAT, 90, lean=6)
     seated(st, "yoshiko", Y_SEAT, -90)
     put_cert_on_desk(st)
@@ -732,9 +751,8 @@ def c708(st, t, d):
     hands_joined(st, ramp(t, 6.0, 7.2), reach)
     look(st, "masako", lambda: head_pos("yoshiko", st), (0, 8 * (1 - ramp(t, 7, 9)), 0))
     face(st, "masako", **mixf(F_SORROW, F_JOY_TEARS, ramp(t, 9, d)))
-    # 南から（障子の側、順光）。芳子の寄り（望遠）から、引きながら広角へ変え、手を取り合う 2 人と手前の机まで見せる
-    u = ease(ramp(t, 2.0, d - 1.0))
-    cam(st, lerpv((0.30, -0.95, 0.84), (0.55, -1.25, 0.72), u), lerpv((0.95, -0.30, 0.80), MID + Vector((0, -0.05, 0.62)), u), 65 - 41 * u, focus="yoshiko", fstop=2.0 + 2.0 * u)
+    st.shoji[0] = SHOJI_OPEN
+    cam_two_north(st)
 
 
 def c709(st, t, d):
@@ -751,14 +769,14 @@ def c709(st, t, d):
     look(st, "yoshiko", lambda: head_pos("masako", st))
     face(st, "masako", **F_JOY_TEARS)
     face(st, "yoshiko", **F_JOY_TEARS)
-    # つないだ手を南の斜め上から。2 人の膝と、重なった手を画面の中心に置き、ゆっくり寄る
+    # 7-08 と同じ北の軸の上で寄る。つないだ手の高さから水平に（小津は人を見下ろさない）
     hands = MID + Vector((-0.04, -0.01, 0.40))
-    cp = lerpv((0.70, -0.98, 0.98), (0.66, -0.86, 0.90), ease(t / d))
-    cam(st, cp, hands + Vector((0, 0, 0.01)), 50, focus=hands, fstop=2.0)
+    st.shoji[0] = SHOJI_OPEN
+    cam(st, (0.51, 1.30, 0.42), (0.51, -0.31, 0.44), 60, focus=hands, fstop=8.0)
 
 
 def c710(st, t, d):
-    # 芳子（寄り）。政子の肩越し
+    # 芳子の正面（7-06 と同じ構図）。つないだ手は画面の下の外
     seated(st, "masako", M_SEAT, 90, lean=6)
     seated(st, "yoshiko", Y_SEAT, -90)
     put_cert_on_desk(st)
@@ -767,12 +785,12 @@ def c710(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **{**F_JOY_TEARS, "mth_fun": 0.5 + 0.25 * ramp(t, 1.5, 3.5)})   # 目は細めず（涙の光を見せる）、口元の笑みだけ深くなる
     face(st, "masako", **F_JOY_TEARS)
-    # 政子の右肩越しに芳子（望遠）。障子の側から光が当たる
-    cam(st, (-0.25, -0.75, 0.90), (0.95, -0.30, 0.80), 85, focus="yoshiko", fstop=1.8)
+    st.shoji[0] = SHOJI_OPEN
+    cam_yoshiko(st)
 
 
 def c711(st, t, d):
-    # 2 人（中くらい）。涙をためて微笑み合う。ゆっくり回り込む
+    # 政子の正面（7-05・7-07 と同じ構図、7-10 の 180 度反対）。涙をためて微笑む
     seated(st, "masako", M_SEAT, 90, lean=6)
     seated(st, "yoshiko", Y_SEAT, -90)
     put_cert_on_desk(st)
@@ -781,22 +799,16 @@ def c711(st, t, d):
     look(st, "masako", lambda: head_pos("yoshiko", st))
     face(st, "yoshiko", **F_JOY_TEARS)
     face(st, "masako", **mixf(F_JOY_TEARS, F_TEARS_CLOSED, ramp(t, 3.5, 4.6) * (1 - ramp(t, 7.5, 8.6))))
-    # 芳子の左肩越しに政子の顔（望遠）。7-10 の切り返しで、カメラは 2 人を結ぶ線の南（7-10 と同じ側）。
-    # 政子の顔の寄りがほかに無く、仲直りの相手の気持ちが見えなかったので、ここで政子の涙と微笑みを見せる。ゆっくり寄る
-    cp = lerpv((1.38, -0.74, 0.90), (1.33, -0.71, 0.89), ease(t / d))
-    cam(st, cp, (0.17, -0.30, 0.80), 85, focus="masako", fstop=1.8)
+    # 調べた案では 2 人の引きだったが、政子の涙と微笑み（目を閉じる所）は寄りでないと見えないので、正面の寄りにした
+    st.shoji[0] = SHOJI_OPEN
+    cam_masako(st)
 
 
 def c712(st, t, d):
-    # 庭と春の空（差し込み）。空へ上がる
-    # 縁側から庭の桃の木の花を見て、ゆっくり空へ上がる。最後に太陽が画面の上に入る（逆光、光芒）
-    u = ease(t / d) ** 1.4
-    cp = Vector((-0.7, -1.75, 0.95))
-    a = Vector((-2.9, -5.2, 1.2))
-    b = cp + Vector((-0.34, -0.87, 0.40)) * 8      # 太陽（-0.45, -0.72, 0.53）が左上に入り、ゴーストが右下へ出る向き
-    tg = a.lerp(b, u)
-    # 始めだけ手前にピントを置き、桜へ送る（ずっとぼかすと、ピントを外した絵に見えた）
-    cam(st, cp, tg, 35, focus=1.3 + 10.7 * ramp(u, 0.05, 0.3), fstop=2.0)
+    # 人のいない縁側（中間の空間）。7-02 と同じ縁側を、西の端の外から東へ（7-02 の 180 度反対）。右に柱の列と庭、上に空。
+    # 太陽は画面に入れない。桃の木を大きく写す案は、木の形の粗さが目立った
+    st.shoji[0] = SHOJI_OPEN
+    cam(st, (-5.0, -1.80, 0.62), (3.0, -1.80, 0.79), 60, focus=4.0, fstop=8.0, near=0.5)
 
 
 def otedama(st, t):
@@ -820,7 +832,7 @@ def otedama(st, t):
 
 
 def c713(st, t, d):
-    # お手玉で遊ぶ。固定、少し寄る
+    # お手玉で遊ぶ
     seated(st, "masako", M_SEAT, 90, lean=4)
     seated(st, "yoshiko", Y_SEAT, -90, lean=4)
     put_cert_on_desk(st)
@@ -830,9 +842,9 @@ def c713(st, t, d):
         look(st, key, lambda o=o, key=key: o.lerp(head_pos("masako" if key == "yoshiko" else "yoshiko", st), 0.5 + 0.5 * math.sin(t * 0.7) ** 2))
     face(st, "masako", **mixf(F_LAUGH, F_FUN, 0.5 + 0.5 * math.sin(t * 1.1)))
     face(st, "yoshiko", **mixf(F_FUN, F_JOY, 0.5 + 0.5 * math.sin(t * 0.9)))
-    # 北東から、座った 2 人の目の高さ。障子の光を背に、お手玉が宙を舞う。少し寄る
-    u = ease(t / d)
-    cam(st, lerpv((1.30, 0.62, 0.78), (1.14, 0.48, 0.76), u), MID + Vector((0, -0.08, 0.66)), 32, focus=MID + Vector((0, 0, 0.70)), fstop=2.8)
+    # 縁側から北へ、2 人を横向きに（7-08 の 180 度反対。障子は near で切る）。画面の左に政子、右に芳子。手前に文机の証書
+    st.shoji[0] = SHOJI_OPEN
+    cam(st, (0.55, -2.40, 0.52), (0.55, -0.30, 0.64), 60, focus=MID + Vector((0, 0, 0.77)), fstop=8.0, near=1.1)
 
 
 def c714(st, t, d):
@@ -850,12 +862,10 @@ def c714(st, t, d):
         other = "yoshiko" if key == "masako" else "masako"
         look(st, key, lambda key=key, other=other: Vector((-3.0, -6.0, 1.8)).lerp(head_pos(other, st), turn), (0, -6 * (1 - turn), 0))
         face(st, key, **F_JOY)
-    # 部屋の中から、障子に並んだ 2 人の影。影の寄りから、ゆっくり引いて暗い部屋ごと見せる（左右対称）
-    u = ease(ramp(t, 1.0, d - 2.0))
-    # 座った 2 人の頭の影は、障子の高さ 0.8〜0.9m。寄りの始めから画面に入れる（1.18m を見ていた時は、影の無い桟だけが続いた）
-    cp = lerpv((0.0, -0.45, 0.92), (0.0, 1.10, 0.80), u)
-    tg = Vector((0.0, -1.35, 0.95))
-    cam(st, cp, tg, 50 - 26 * u, focus=fdist(cp, tg, (0.0, -1.35, 0.9)), fstop=4.0)
+    # 部屋の中から障子を正面に、動かさずに。真ん中の縦の桟の左右に 2 人の影が 1 つずつ並ぶ（同じ形をくり返す、相似形）。
+    # 座った 2 人の頭の影は、障子の高さ 0.8〜0.9m
+    st.shoji[0] = SHOJI_OPEN
+    cam(st, (0.0, 1.20, 0.85), (0.0, -1.35, 0.85), 60, focus=(0.0, -1.35, 0.9), fstop=8.0)
 
 
 CUT_FN = {"7-01": c701, "7-02": c702, "7-03": c703, "7-04": c704, "7-05": c705, "7-06": c706, "7-07": c707,

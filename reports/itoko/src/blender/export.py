@@ -217,6 +217,7 @@ def sample_frames(f0, f1):
                 Mg = C.to_4x4() @ M @ C.to_4x4().transposed()
                 row["props"][nm] = [Mg[i][j] for j in range(4) for i in range(4)]       # 列の順
         row["shoji0"] = -st.shoji.get(0, 0.0)
+        row["hide"] = sorted(st.hidden)
         row["light"] = st.light
         rows.append(row)
     return rows, blist
@@ -226,12 +227,12 @@ def cam_row(st):
     """1 コマのカメラ（プレーヤーの軸）。ピントの距離 0 は「人の目に合わせる」（who: 1 芳子、2 政子）"""
     cf = scene7.cam_frame(st)
     return {"pos": g3(cf["pos"]), "fwd": g3(cf["fwd"]), "up": g3(cf["up"]), "fov": 2 * math.atan(12.0 / cf["lens"]),
-            "focus": cf["focus"], "who": cf["who"], "fstop": cf["fstop"]}
+            "focus": cf["focus"], "who": cf["who"], "fstop": cf["fstop"], "near": cf["near"]}
 
 
 def recam(tag_in, tag_out):
-    """焼いたコマ（frames-<tag_in>）の人の動きはそのままに、カメラと表情を今の演出で計算し直して frames-<tag_out> と track を書く。
-    カットの区切りは焼いたときのものを使う（声の長さが変わっていても、動きとずれない）"""
+    """焼いたコマ（frames-<tag_in>）の人の動きはそのままに、カメラ・表情・描かない人・障子の開き具合を今の演出で計算し直して
+    frames-<tag_out> と track を書く。カットの区切りは焼いたときのものを使う（声の長さが変わっていても、動きとずれない）"""
     t0 = time.time()
     rows = [json.loads(l) for l in open(os.path.join(WORK, f"frames-{tag_in}.jsonl"), encoding="utf-8")]
     old = json.load(open(os.path.join(OUT, "track.json"), encoding="utf-8"))
@@ -249,6 +250,8 @@ def recam(tag_in, tag_out):
             st = scene7.state(f / scene7.FPS)
             assert st.cut == r["cut"], (f, st.cut, r["cut"])
             r["cam"] = cam_row(st)
+            r["hide"] = sorted(st.hidden)
+            r["shoji0"] = -st.shoji.get(0, 0.0)
             for k, c in r["chars"].items():      # 表情も今の演出で（骨を動かさないので apply は要らない）
                 if c is not None:
                     c["face"] = st.chars[k]["face"]
@@ -404,12 +407,12 @@ def write_track(tag):
             ch[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
         keep, v = chan([x["root"] for x in filled], math.radians(0.2), quat=True)
         ch["root"] = {"f": add(np.array(keep, np.uint16)), "q": add(v.astype(np.float32))}
-        # 見える・袴の形・表情・視線は、変わる所だけ（コマの番号と値）
+        # 見える・袴の形・表情・視線は、変わる所だけ（コマの番号と値）。描かない人（hide、正面の切り返しの聞き手）は見えない扱い
         ev = []
         prev = None
         for f, r in enumerate(rows):
             x = r["chars"][key]
-            cur = None if x is None else x["hakama"]
+            cur = None if x is None or key in r.get("hide", ()) else x["hakama"]
             if cur != prev:
                 ev.append([f, cur])
                 prev = cur
@@ -428,9 +431,9 @@ def write_track(tag):
         cam[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
     keep, v = chan([[r["cam"]["fov"]] for r in rows], 0.0005)
     cam["fov"] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
-    # ピント（m、0 = 人の目）・合わせる人（0 なし、1 芳子、2 政子）・絞り。古い焼き直しのコマには無い
+    # ピント（m、0 = 人の目）・合わせる人（0 なし、1 芳子、2 政子）・絞り・手前を切る距離（m）。古い焼き直しのコマには無い
     if any("fstop" in r["cam"] for r in rows):
-        for nm, tol, dv in (("focus", 0.004, 0.0), ("who", 0.01, 0), ("fstop", 0.02, 2.8)):
+        for nm, tol, dv in (("focus", 0.004, 0.0), ("who", 0.01, 0), ("fstop", 0.02, 2.8), ("near", 0.001, 0.04)):
             keep, v = chan([[r["cam"].get(nm, dv)] for r in rows], tol)
             cam[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
     props = {}

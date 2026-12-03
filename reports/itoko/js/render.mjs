@@ -201,9 +201,13 @@ const LIGHTS = {
   },
 };
 // 材質ごとの照り（磨いた木・漆）
+// 髪の揺れものに足す重力（モデルの値は 0）。芳子の長い髪は、頭を前へ傾けると元の形のまま後ろへ跳ね上がり、風に吹かれたように
+// 見えた（7-03 で証書を読む所、2026-12-03）。重力で下へ垂らす。政子の短い髪は形を保つほうが自然なので足さない。
+// 0.5 では、深くうつむいた時（7-06 の始め）に後ろの髪が首を抜けて襟の前に筋が出た。0.3 では細い線 1 本まで減る
+const HAIR_GRAV = { yoshiko: 0.3 };
 const GLOSS = { m_wood_floor: 0.25, m_lacquer: 0.8, m_desk: 0.35, m_wood_dark: 0.18, m_wood: 0.12, m_vase: 0.6 };
-// 暗転（カットの始まりと終わり、秒）
-const FADE_IN = { '7-01': 1.2, '7-14': 0.7 }, FADE_OUT = { '7-13': 0.7, '7-14': 2.2 };
+// 暗転（カットの始まりと終わり、秒）。作品の最初と最後だけ（小津はカットの間を普通のカットでつなぎ、フェードは最初と最後にだけ使った。2026-12-03）
+const FADE_IN = { '7-01': 1.2 }, FADE_OUT = { '7-14': 2.2 };
 // カメラの近い面・遠い面（m）と、埃の点の数
 const NEAR = 0.04, FAR = 400, DUST = 900;
 // 六畳の部屋の箱（glTF の座標。Blender の sets.py の RX 1.8・RY 1.35・天井 2.4 を写した）。光の筋はこの中の空気だけ
@@ -683,11 +687,18 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const LOOK = D.lookAt?.verticalUp ? D.lookAt : { horizontalInner: { curve: LIN, xRange: 90, yRange: 8 }, horizontalOuter: { curve: LIN, xRange: 90, yRange: 12 }, verticalDown: { curve: LIN, xRange: 90, yRange: 10 }, verticalUp: { curve: LIN, xRange: 90, yRange: 10 } };
     // 揺れもの: 髪だけ（胸・スカート・フードの揺れものは使わない。衣装はそれらの骨を使っていない）
     const springs = new Map();
+    // HAIR_GRAV は、先が頭の中心より後ろへ垂れる束（後ろの髪）だけに足す。前髪と顔の横の房に足すと、うつむいた時に目を隠し、
+    // 首の前に筋が出た。休みの姿の位置は、親から順に足した平行移動（VRM 0.x は -Z が前）
+    const restW = (k) => { const p = [0, 0, 0]; for (let j = k; j >= 0; j = N[j].parent) for (let c = 0; c < 3; c++) p[c] += N[j].t[c]; return p; };
+    const tipOf = (n) => { while (kids[n].length) n = kids[n][0]; return n; };
+    const headZ = nodeOf.J_Bip_C_Head !== undefined ? restW(nodeOf.J_Bip_C_Head)[2] : 0;
     for (const g of D.springs) {
       if (/bust|skirt|hood/i.test(g.comment || '')) continue;
+      const back = g.bones.every((b) => restW(tipOf(b))[2] > headZ);
+      const grav = g.gravityPower || (back ? HAIR_GRAV[key] || 0 : 0);
       const setup = (n) => {
         const ch = kids[n], local = ch.length ? N[ch[0]].t : (() => { const t = N[n].t, l = Math.hypot(...t) || 1; return t.map((v) => v / l * 0.07); })();
-        springs.set(n, { axis: norm3(local), len: Math.hypot(...local), stiff: g.stiffness, grav: g.gravityPower, gdir: g.gravityDir.slice(), drag: g.drag, hit: g.hitRadius, cols: g.colliderGroups, cur: null, prev: null });
+        springs.set(n, { axis: norm3(local), len: Math.hypot(...local), stiff: g.stiffness, grav, gdir: g.gravityDir.slice(), drag: g.drag, hit: g.hitRadius, cols: g.colliderGroups, cur: null, prev: null });
         ch.forEach(setup);
       };
       g.bones.forEach(setup);
@@ -838,7 +849,8 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   // ---------------------------------------------------------------- 1 コマを描く
   let lastCut = -1, lastT = -1;
   const shojiBase = A.set.nodes.shoji0 || [0, 0, 0];
-  const camV = { pos: [0, 0, 0], fwd: [0, 0, -1], up: [0, 1, 0], fov: [0.6] };
+  // near: 手前を切る距離（m）。壁の外にカメラを置くカット（小津の撮り方、2026-12-03）は大きくして壁を切る
+  const camV = { pos: [0, 0, 0], fwd: [0, 0, -1], up: [0, 1, 0], fov: [0.6], near: [NEAR] };
   const propM = { cert: new Float32Array(16), otedama0: new Float32Array(16), otedama1: new Float32Array(16) };
   const stats = { draws: 0 };
 
@@ -846,6 +858,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const F0 = t * T.fps, ci = cutIndex(T.cuts, F0), cut = T.cuts[ci], F = clampToCut(cut, F0);
     for (const k of ['pos', 'fwd', 'up']) sampleVec(camT[k].f, camT[k].v, 3, F, camV[k]);
     sampleVec(camT.fov.f, camT.fov.v, 1, F, camV.fov);
+    if (camT.near) sampleVec(camT.near.f, camT.near.v, 1, F, camV.near); else camV.near[0] = NEAR;
     const props = {};
     for (const [k, c] of Object.entries(propT)) { const m = sampleProp(c.f, c.m, F, propM[k]); if (m) props[k] = m; }
     const shoji = sampleVec(shojiT.f, shojiT.v, 1, F, [0])[0];
@@ -909,7 +922,8 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const jump = cur.ci !== lastCut || Math.abs(t - lastT) > 0.5 || dt <= 0 && lastT < 0;
     // 人: カットが変わったときと飛んだときは、髪の揺れを休みの形から作り直す（同じ姿勢で 40 回動かして落ち着かせる）
     for (const c of chars) {
-      const show = eventAt(c.showEv, cur.F);
+      // show は袴の形（'stand' / 'seiza'）か null。真偽値にすると袴の部品が描かれない。test.hide: 試しの絵で画面から外す人
+      const show = test?.hide?.includes(c.key) ? null : eventAt(c.showEv, cur.F);
       const appeared = show && !c.show;
       c.show = show;
       if (!show) continue;
@@ -919,7 +933,11 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     }
     lastCut = cur.ci; lastT = t;
     testCam = test?.cam || null;
-    if (test?.cam) {   // 顔の正面（yaw・pitch 度だけ回した向き）から dist m 離れて、両目の間を見る
+    if (test?.cam?.pos) {   // 部屋の中の位置と注視点（Blender の座標、m）と焦点距離で撮る（カメラの置き場所を試す）
+      const g = (v) => [-v[0], v[2], v[1]], { pos, at, mm = 50 } = test.cam, p = g(pos), a = g(at);
+      camV.pos = p; camV.fwd = norm3([a[0] - p[0], a[1] - p[1], a[2] - p[2]]); camV.up = [0, 1, 0]; camV.fov = [2 * Math.atan(12 / mm)];
+      camV.near = [test.cam.near ?? NEAR];
+    } else if (test?.cam) {   // 顔の正面（yaw・pitch 度だけ回した向き）から dist m 離れて、両目の間を見る
       const c = chars.find((x) => x.key === test.cam.who), { dist = 0.45, mm = 50, yaw = 0, pitch = 0, drop = 0 } = test.cam;
       const f = norm3([c.faceF[0], 0, c.faceF[2]]), Y = yaw * Math.PI / 180, P2 = pitch * Math.PI / 180;
       const d = [(f[0] * Math.cos(Y) + f[2] * Math.sin(Y)) * Math.cos(P2), Math.sin(P2), (-f[0] * Math.sin(Y) + f[2] * Math.cos(Y)) * Math.cos(P2)];
@@ -929,7 +947,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
 
     // カメラ
     const asp = width / height;
-    const V = viewMat(camV.pos, camV.fwd, camV.up), Pm = perspective(camV.fov[0], asp, NEAR, FAR), VP = mul(Pm, V);
+    const V = viewMat(camV.pos, camV.fwd, camV.up), Pm = perspective(camV.fov[0], asp, camV.near[0], FAR), VP = mul(Pm, V);
     // 太陽の影の地図: カメラの 3m 先を中心に 11m 四方。1 画素の幅に合わせて中心をそろえ、動いても影の縁がちらつかないようにする
     // 夕方（7-14）は障子に映る 2 人の影が主役なので、範囲を障子と 2 人のまわりに固定して狭め、細かくする。縁は広めにぼかす（低い日の影は縁が階段に見えやすい）
     const evening = cur.cut.light === 'evening';
@@ -999,7 +1017,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     gl.useProgram(P.vol.p); common(P.vol); bindShadows();
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
     gl.uniform2f(P.vol.u.R, scene.vol.w, scene.vol.h); gl.uniform3fv(P.vol.u.camR, camR); gl.uniform3fv(P.vol.u.camU, camU); gl.uniform3fv(P.vol.u.camF, fwd);
-    gl.uniform2f(P.vol.u.tanH, tanY * asp, tanY); gl.uniform1f(P.vol.u.zn, NEAR); gl.uniform1f(P.vol.u.zf, FAR);
+    gl.uniform2f(P.vol.u.tanH, tanY * asp, tanY); gl.uniform1f(P.vol.u.zn, camV.near[0]); gl.uniform1f(P.vol.u.zf, FAR);
     gl.uniform1f(P.vol.u.volK, L.volK); gl.uniform1f(P.vol.u.volG, L.volG); gl.uniform1f(P.vol.u.maxD, 8);
     gl.uniform3fv(P.vol.u.roomA, ROOM_BOX[0]); gl.uniform3fv(P.vol.u.roomB, ROOM_BOX[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1010,7 +1028,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     gl.useProgram(P.dof.p);
     gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, scene.tex);
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, scene.dtex);
-    gl.uniform2f(P.dof.u.R, width, height); gl.uniform1f(P.dof.u.zn, NEAR); gl.uniform1f(P.dof.u.zf, FAR);
+    gl.uniform2f(P.dof.u.R, width, height); gl.uniform1f(P.dof.u.zn, camV.near[0]); gl.uniform1f(P.dof.u.zf, FAR);
     gl.uniform1f(P.dof.u.focus, lens.focus); gl.uniform1f(P.dof.u.band, lens.band); gl.uniform1f(P.dof.u.cocK, lens.cocK); gl.uniform1f(P.dof.u.maxR, lens.maxR); gl.uniform1f(P.dof.u.radStep, lens.radStep);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, scene.dof.tex); gl.generateMipmap(gl.TEXTURE_2D);
@@ -1043,7 +1061,10 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     let focus = 0, fstop = 2.8, src = 'auto';
     if (camT.focus) { focus = sampleVec(camT.focus.f, camT.focus.v, 1, F, focusV)[0]; src = 'track'; }
     if (camT.fstop) fstop = sampleVec(camT.fstop.f, camT.fstop.v, 1, F, fstopV)[0];
-    if (testCam) { fstop = testCam.fstop ?? 16; focus = testCam.dist ?? 0.45; src = 'test'; }   // 顔の確かめ: 撮る顔の目に合わせる
+    if (testCam?.pos) {   // 置き場所を試す: ピントは注視点までの距離（focus で m を指定してもよい）
+      const d = [testCam.at[0] - testCam.pos[0], testCam.at[1] - testCam.pos[1], testCam.at[2] - testCam.pos[2]];
+      fstop = testCam.fstop ?? 4; focus = testCam.focus ?? Math.hypot(...d); src = 'test';
+    } else if (testCam) { fstop = testCam.fstop ?? 16; focus = testCam.dist ?? 0.45; src = 'test'; }   // 顔の確かめ: 撮る顔の目に合わせる
     const who = camT.who ? Math.round(sampleVec(camT.who.f, camT.who.v, 1, F, whoV)[0]) : 0;
     const wc = who > 0 && chars.find((c) => c.key === ['yoshiko', 'masako'][who - 1]);
     if (!(focus > 0) && wc && wc.show && wc.eyeW) {
