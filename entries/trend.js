@@ -38957,3 +38957,1242 @@ dekiru.add({
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261204-floor-code', c: 'trend', lv: 3, date: '2026-12-04',
+  t: '間取りを文章で書くと、壁・ドア・窓・寸法線の入った平面図と立体の見取り図をその場で描き、壁芯と内法の面積、行けない部屋、窓の無い寝室を調べて直し方まで出す（ArchLang）',
+  y: 'まどりを ぶんしょうで かくと かべ どあ まど すんぽうせんの はいった へいめんずと りったいの みとりずを そのばで えがき かべしんと うちのりの めんせき いけない へや まどの ない しんしつを しらべて なおしかたまで だす あーくらんぐ',
+  tags: ['ArchLang', '間取り', 'SVG', 'CSS の 3D 変形', 'focusgroup'],
+  d: '2026-11-30、Chan Meng さんが Hacker News に「Show HN: ArchLang – floor plans as code, compiled to SVG/DXF/PDF」を投稿した。'
+    + '12-04 の朝にも上位 30 件に残っていて、162 点・コメント 53 件だった。'
+    + 'ArchLang は間取りを文章で書く言語で、.arch のファイルを渡すと、寸法の入った平面図（SVG・PDF・DXF）と、図面の問題の一覧を返す。'
+    + '一覧の各項目には W_BEDROOM_NO_WINDOW のような記号と直し方の案が付き、AI のエージェントが「書く → 図面にする → 問題を読む → 直す」をくり返せるように作ってある（MIT、実行時に使う依存なし）。'
+    + '部屋の面積は、壁の中心線で測った値（壁芯）と、壁の厚みを引いた値（内法）の 2 つを出す。HN のコメントでも、部屋を壁の中心線で測る点が話題になった。\n\n'
+    + 'この見本は、その「文章 → 図面と検査」の流れを、ブラウザの中だけで一から作った。書き方は ArchLang の文法を使わず、この見本で決めた。'
+    + '左の欄に「部屋 寝室1 0 0 3640 2730 寝室」のように部屋の四角を壁の芯の座標（mm）で書き、ドア・開口・窓を足すと、打つたびに作り直す。'
+    + '壁は書かない。部屋の辺を線ごとに集めて区間に分け、片側だけに部屋がある区間を外壁、両側にある区間を内壁にして、厚みのある四角にする。'
+    + '区間の端は、そこで交わる壁の厚みの半分だけ伸ばして角を埋める。'
+    + 'ドアは 2 つの部屋が接する区間に置いて扉の線と開く範囲の弧を描き、窓は外に面した区間にだけ置ける。'
+    + '平面図には、部屋の区切りごとの寸法と全体の寸法を壁の外に描く。\n\n'
+    + '面積は、部屋の辺・壁の四角・開口の端の座標で図面を細かい四角（セル）に分け、壁のセルを除いて足す。'
+    + '見本の 2LDK（910 mm の倍数で割り付けた平屋）は、壁芯の合計 59.62 m² に対して内法は 53.85 m²、外壁の外側まで測ると 61.97 m² になる。'
+    + '手元の Chrome では、見本の家を 1 回作り直すのに約 0.8 ms、立体の面を並べ直す所まで入れて約 3 ms かかった。'
+    + '「面積」の表には部屋ごとの壁芯・内法・畳（1 畳 = 1.62 m²）・窓の面積を出す。日本でもマンションの広告は壁芯、登記は内法で書くので、同じ部屋でも数字が違う。\n\n'
+    + '検査は 7 種類。部屋の重なり（E_OVERLAP）、接していない部屋のあいだのドア（E_NOT_TOUCH）、壁に収まらないドアや窓（E_FIT）、外に面していない辺の窓（E_INSIDE）、同じ壁で重なる開口（E_CLASH）、'
+    + '外からドアと開口をたどって行けない部屋（E_UNREACHABLE。外を出発点にして部屋のつながりを幅優先でたどる。外への出入り口が 1 つも無いときは E_NO_ENTRANCE）、居室の窓の面積が床（内法）の 1/7 に足りない（W_NO_WINDOW・W_LIGHT。建築基準法 28 条の採光の決まりを目安にした）。'
+    + '直せる物には「直す」ボタンが付き、行を書き換えるか、ドアや窓の行を最後に足す。'
+    + '「わざと間違えた家」を出して「直せる物を全部直す」を押すと、1 つ直すたびに検査し直し、ドアの幅 → 窓の向き → 収納へのドア → 寝室の窓の順に直して問題が 0 になる。'
+    + '置けなかったドアが原因で行けない部屋は、その行を先に直すように書き、別のドアを足す案は出さない。\n\n'
+    + '「立体」では、セルごとに壁がある高さ（ドアの所は 2000 mm から天井まで、ふつうの窓の所は床から 900 mm までと 2000 mm から天井まで）を決め、となりのセルと高さが違う所に面を作る。'
+    + '面は 1 枚ずつ div にして CSS の translate3d と rotateX・rotateY で立て、transform-style: preserve-3d で重なりの前後をブラウザに任せる（見本の家で約 320 枚）。ドラッグかつまみで回せる。\n\n'
+    + '再現できていない所: ArchLang の文法、壁を名前と座標で書く書き方、家具・階段・2 階、紙の大きさ・縮尺・表題欄、DXF と PDF の書き出し、3D のファイル（GLB）、要望（brief）との照合、MCP のサーバーは無い。'
+    + '部屋は長方形だけで、L 字の部屋は 2 つの部屋に分け、あいだに広い開口を置いて表す。壁は東西と南北の向きだけ。'
+    + '採光の検査は窓の面積そのもので比べる甘い目安で、法律が使う「採光に有効な部分の面積」（隣地との距離による補正）や、照明の条件で 1/10 に緩める決まりは扱っていない。',
+  p: '壁は部屋の辺から作る。線ごとに辺の端の座標で区間に切り、区間の両側に部屋がいくつあるかで外壁と内壁を決める。'
+    + '面積と立体は、座標を集めて作った細かい四角（セル）の上で数える。セルの中心が壁の四角に入るか、開口に入るかを調べるだけで、内法の面積・平面図の壁・立体の面が同じデータから出る。'
+    + '立体の面は「このセルにはあって、となりのセルには無い高さの区間」を引き算で求め、同じ形が続く所をまとめてから div にする。'
+    + 'タブは focusgroup="tablist" を使い、対応していないブラウザでは矢印キーの移動を自分で書いた。隠したパネルは hidden="until-found" にして、ページ内検索で見つかったら beforematch でそのタブに切り替える。',
+  refs: [
+    { title: 'Show HN: ArchLang – floor plans as code, compiled to SVG/DXF/PDF（Hacker News、2026-11-30）', url: 'https://news.ycombinator.com/item?id=50706368' },
+    { title: 'ArchLang（公式のページ）', url: 'https://archlang.uk/' },
+    { title: 'ArchLang Playground', url: 'https://playground.archlang.uk/' },
+  ],
+  html: `
+<div class="fp">
+  <div class="bar">
+    <button type="button" id="sample">見本の家</button>
+    <button type="button" id="broken">わざと間違えた家</button>
+    <span id="sum" class="sum"></span>
+  </div>
+  <div class="main">
+    <div class="src">
+      <label for="code">間取りの文章（打つとすぐ図面と検査が変わる）</label>
+      <textarea id="code" name="code" spellcheck="false" autocorrect="off" autocapitalize="none" autocomplete="off" aria-describedby="howto"></textarea>
+      <details class="help" id="howto">
+        <summary>書き方</summary>
+        <ul>
+          <li><code>部屋 名前 x y 幅 奥行 [用途]</code>: x は東へ、y は南へ増える。数字は壁の芯（中心線）の位置で、単位は mm。用途は 居間・寝室・個室・書斎・水回り・玄関・廊下・収納。</li>
+          <li>壁は書かない。部屋の四角の辺から作り、片側だけに部屋がある辺は外壁、両側に部屋がある辺は内壁にする。</li>
+          <li><code>ドア A B 幅 [位置] [方角]</code>: A と B が接する壁に置き、B の側へ開く。B を <code>外</code> にすると外へ開き、A を <code>外</code> にすると内へ開く。<code>開口</code> は扉の無い出入り口。</li>
+          <li><code>窓 部屋 方角 幅 [位置] [掃出]</code>: 外に面した辺に置く。<code>掃出</code> は床まで届く窓。</li>
+          <li>位置は、置く区間の西の端（南北に延びる壁なら北の端）から開口の端までの長さ。区間は、部屋どうしなら 2 つの部屋が接する所、窓と外へのドアならその部屋の辺。書かなければ真ん中に置く。</li>
+          <li><code>外壁 150</code>・<code>内壁 120</code>・<code>高さ 2400</code> で壁の厚さと天井の高さを変える。<code>#</code> から後ろはメモ。</li>
+        </ul>
+      </details>
+    </div>
+    <div class="out">
+      <div class="tabs" role="tablist" focusgroup="tablist nomemory" aria-label="図面の見せ方">
+        <button type="button" role="tab" id="tPlan" aria-selected="true" focusgroupstart>平面図</button>
+        <button type="button" role="tab" id="t3d" aria-selected="false">立体</button>
+        <button type="button" role="tab" id="tArea" aria-selected="false">面積</button>
+      </div>
+      <div class="panels">
+        <div role="tabpanel" id="pPlan" aria-labelledby="tPlan" tabindex="0">
+          <svg id="plan" role="img" aria-label="平面図" viewBox="0 0 100 60"></svg>
+        </div>
+        <div role="tabpanel" id="p3d" aria-labelledby="t3d" hidden="until-found">
+          <div class="pin">
+            <div class="v3" id="v3" role="img" aria-label="壁を立ち上げた見取り図。ドラッグで回せる"><div class="scene" id="scene"></div></div>
+            <div class="ctl">
+              <label>向き <input type="range" id="rot" min="0" max="359" step="1" value="28"></label>
+              <label>見下ろす角度 <input type="range" id="tilt" min="10" max="90" step="1" value="48"></label>
+            </div>
+          </div>
+        </div>
+        <div role="tabpanel" id="pArea" aria-labelledby="tArea" hidden="until-found" tabindex="0">
+          <div class="pin">
+            <table id="area">
+              <caption>部屋ごとの面積（m²）と窓</caption>
+              <thead><tr><th scope="col">部屋</th><th scope="col">用途</th><th scope="col">壁芯</th><th scope="col">内法</th><th scope="col">畳</th><th scope="col">窓</th><th scope="col">床の 1/7</th></tr></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+            <p class="note">壁芯は壁の中心線で囲んだ面積、内法は壁の内側の面積。日本ではマンションの広告は壁芯、登記は内法で書くので、登記の面積は広告より小さい。1 畳は 1.62 m² で数えた。窓の欄は窓の面積（窓の上端 2000 mm、ふつうの窓の下端 900 mm、掃き出し窓は 0）。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section class="chk" aria-labelledby="chkH">
+    <div class="chkh">
+      <h3 id="chkH">検査の結果</h3>
+      <button type="button" id="fixall">直せる物を全部直す</button>
+    </div>
+    <ol id="issues"></ol>
+    <p id="fixlog" role="status"></p>
+  </section>
+</div>
+`,
+  css: `
+.fp {
+  container: fp / inline-size; display: grid; gap: .6rem; padding: .7rem; font-size: 14px; line-height: 1.5;
+  --wall: light-dark(#2a2723, #e4dfd4);
+  --ink2: light-dark(#5b554b, #b8b1a3);
+  --accent: light-dark(#8a4b14, #f2b880);
+  --bad: light-dark(#b3261e, #ff8a80);
+  --warn: light-dark(#8a5a00, #f2c14e);
+  --u-liv: light-dark(#f3e4c4, #4a3e28);
+  --u-bed: light-dark(#dde7f3, #2b3a4b);
+  --u-wet: light-dark(#d6eee7, #23413a);
+  --u-ent: light-dark(#ebe4d8, #3d372e);
+  --u-hall: light-dark(#efebe3, #34302a);
+  --u-sto: light-dark(#e5e0ef, #3a344b);
+  --u-oth: light-dark(#eeeeee, #333333);
+}
+.fp :is(button, textarea, input) { font: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; }
+.sum { font-size: .88em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.main { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr); }
+@container fp (inline-size > 46rem) {
+  .main { grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); }
+}
+.src { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.src > label { font-size: .82em; color: var(--ink2); }
+#code {
+  inline-size: 100%; block-size: 22lh; min-block-size: 8lh; resize: vertical;
+  padding: .4rem .55rem; font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 6px; background: Field; color: FieldText;
+}
+#code[aria-invalid="true"] { border-color: var(--bad); }
+.help { font-size: .85em; }
+.help summary { cursor: pointer; color: var(--ink2); }
+.help ul { margin: .3rem 0 0; padding-inline-start: 1.2em; display: grid; gap: .2rem; }
+.help li { text-wrap: pretty; }
+.fp code { font: .95em/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; overflow-wrap: anywhere; }
+.out { display: grid; gap: .35rem; min-width: 0; align-content: start; }
+.tabs { display: flex; gap: .15rem; overflow-x: auto; border-block-end: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.tabs [role="tab"] { flex: none; position: relative; border: 0; background: none; padding: .3rem .85rem; color: inherit; cursor: pointer; border-radius: 6px 6px 0 0; }
+.tabs [aria-selected="true"] { color: var(--accent); }
+.tabs [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 3px solid currentColor; }
+.panels { display: grid; min-width: 0; }
+.panels > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
+/* hidden="until-found" のパネルは箱が残って上に重なるので、押しても反応しないようにする */
+.panels > [hidden] { pointer-events: none; }
+.pin { display: grid; gap: .4rem; min-width: 0; }
+#plan { display: block; inline-size: 100%; block-size: auto; max-block-size: 32rem; font-family: system-ui, sans-serif; }
+#plan .fl { stroke: none; }
+.fp .liv { fill: var(--u-liv); background: var(--u-liv); }
+.fp .bed { fill: var(--u-bed); background: var(--u-bed); }
+.fp .wet { fill: var(--u-wet); background: var(--u-wet); }
+.fp .ent { fill: var(--u-ent); background: var(--u-ent); }
+.fp .hall { fill: var(--u-hall); background: var(--u-hall); }
+.fp .sto { fill: var(--u-sto); background: var(--u-sto); }
+.fp .oth { fill: var(--u-oth); background: var(--u-oth); }
+#plan .wall { fill: var(--wall); }
+#plan .win { fill: light-dark(#ffffff, #17150f); stroke: var(--wall); stroke-width: 1px; }
+#plan .glass { stroke: light-dark(#2f6fb0, #8fc1f0); stroke-width: 1.5px; }
+#plan .door { fill: none; stroke: var(--ink2); stroke-width: 1px; }
+#plan .leaf { stroke: var(--wall); stroke-width: 1.6px; }
+#plan .lab { fill: currentColor; text-anchor: middle; }
+#plan .lab .ar { fill: var(--ink2); }
+#plan .dim { stroke: var(--ink2); stroke-width: 1px; fill: none; }
+#plan .dimt { fill: var(--ink2); text-anchor: middle; font-variant-numeric: tabular-nums; }
+#plan .mk circle { fill: var(--bad); }
+#plan .mk.w circle { fill: var(--warn); }
+#plan .mk text { fill: light-dark(#fff, #1b1712); text-anchor: middle; font-weight: 700; }
+#plan .nth { fill: var(--ink2); text-anchor: middle; }
+#plan .narw { fill: var(--ink2); }
+.v3 {
+  position: relative; inline-size: 100%; aspect-ratio: 4 / 3; max-block-size: 32rem; overflow: hidden; perspective: 2400px;
+  touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; border-radius: 8px;
+  background: light-dark(#e6ebef, #1c2228);
+}
+.v3.drag { cursor: grabbing; }
+.scene { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+.scene > div { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
+.scene .T { background: light-dark(#fbfaf6, #dcd6ca); }
+.scene .S { background: light-dark(#e2dccf, #b6ad9d); }
+.scene .E { background: light-dark(#d3ccbe, #a39a8a); }
+.scene .W { background: light-dark(#ebe6dc, #c3bbac); }
+.scene .N { background: light-dark(#c9c1b2, #958c7c); }
+.scene .G { background: rgb(105 165 225 / .38); backface-visibility: visible; }
+.scene .F { display: grid; place-items: center; overflow: hidden; color: light-dark(#4a453d, #d8d2c6); line-height: 1.1; text-align: center; }
+.scene .ground { background: light-dark(#d9dfd2, #273027); }
+.ctl { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .88em; }
+.ctl label { display: inline-flex; gap: .4rem; align-items: center; }
+.ctl input { inline-size: 9rem; accent-color: var(--accent); }
+#area { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9em; inline-size: 100%; }
+#area caption { text-align: start; font-size: .85em; color: var(--ink2); padding-block-end: .2rem; }
+#area :is(th, td) { padding: .15rem .5rem; text-align: end; border-block-end: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-weight: 400; }
+#area :is(th, td):is(:first-child, :nth-child(2)) { text-align: start; }
+#area thead th { color: var(--ink2); font-size: .9em; }
+#area tfoot td { font-weight: 600; }
+#area .short { color: var(--warn); }
+.note { margin: 0; font-size: .82em; color: var(--ink2); text-wrap: pretty; }
+.chk { display: grid; gap: .3rem; padding: .55rem .7rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; min-width: 0; }
+.chkh { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; justify-content: space-between; }
+.chk h3 { margin: 0; font-size: 1em; }
+#issues { margin: 0; padding-inline-start: 1.8em; display: grid; gap: .3rem; }
+#issues li { min-width: 0; text-wrap: pretty; }
+#issues li.ok { list-style: none; margin-inline-start: -1.8em; color: light-dark(#1b6e3a, #7fd99b); font-weight: 600; }
+#issues .tag { display: inline-block; font-size: .78em; padding: 0 .4em; border-radius: 4px; margin-inline-end: .35em; border: 1px solid currentColor; }
+#issues .tag.e { color: var(--bad); }
+#issues .tag.w { color: var(--warn); }
+#issues .cd { font-size: .8em; color: var(--ink2); margin-inline-end: .35em; }
+#issues button { padding: 0 .5rem; font-size: .85em; margin-inline-start: .3rem; }
+#fixlog { margin: 0; font-size: .85em; color: var(--ink2); }
+#fixlog:empty { display: none; }
+.thumb .fp { padding: .35rem; gap: .3rem; }
+.thumb :is(.bar, .src, .chk, .tabs, .ctl) { display: none; }
+.thumb .panels { grid-template-columns: 1fr 1fr; gap: .3rem; align-items: center; }
+.thumb .panels > [role="tabpanel"] { grid-area: auto; }
+.thumb #pArea { display: none; }
+.thumb .v3 { aspect-ratio: 1; }
+.thumb #plan { max-block-size: 236px; }
+`,
+  core() {
+    // ---- 書き方の決まり（数字は mm。x は東へ、y は南へ増える。部屋の四角は壁の芯＝中心線で書く） ----
+    const FP_DIR = { 北: 'N', 南: 'S', 東: 'E', 西: 'W' };
+    const FP_DIR_JA = { N: '北', S: '南', E: '東', W: '西' };
+    const FP_LIVING = ['居間', '寝室', '個室', '書斎'];
+    const FP_SILL = 900;        // ふつうの窓の下端（掃き出し窓は 0）
+    const FP_HEAD = 2000;       // ドアと窓の上端
+    const FP_TATAMI = 1.62e6;   // 1 畳 = 1.62 m²（mm² で持つ）
+
+    function fpNum(s) {
+      return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+    }
+
+    // 文章を読んで、部屋・ドア・窓の一覧にする。読めない行は errors に行番号つきで入れる
+    function fpParse(text) {
+      const out = { ext: 150, int: 120, height: 2400, rooms: [], doors: [], windows: [], errors: [] };
+      const err = (line, msg, hint) => out.errors.push({ line, msg, hint: hint || '' });
+      String(text).split('\n').forEach((raw, k) => {
+        const line = k + 1;
+        // 全角の数字や空白も読めるように NFKC でそろえる。# から後ろはメモ
+        const body = raw.normalize('NFKC').replace(/#.*/, '').trim();
+        if (!body) {
+          // 空の行とメモだけの行は飛ばす
+        } else {
+          const tk = body.split(/\s+/);
+          const cmd = tk[0];
+          if (cmd === '外壁' || cmd === '内壁' || cmd === '高さ') {
+            const v = fpNum(tk[1] || '');
+            const lo = cmd === '高さ' ? 2100 : 50, hi = cmd === '高さ' ? 6000 : 500;
+            if (tk.length !== 2 || !(v >= lo && v <= hi)) err(line, `${cmd}は ${lo}〜${hi} の数を 1 つ書く`, `${cmd} ${cmd === '高さ' ? 2400 : cmd === '外壁' ? 150 : 120}`);
+            else if (cmd === '外壁') out.ext = v;
+            else if (cmd === '内壁') out.int = v;
+            else out.height = v;
+          } else if (cmd === '部屋') {
+            const name = tk[1], rest = tk.slice(2);
+            const nums = rest.slice(0, 4).map(fpNum);
+            if (!name || rest.length < 4 || rest.length > 5 || nums.some(Number.isNaN)) err(line, '部屋の書き方が違う', '部屋 名前 x y 幅 奥行 [用途]');
+            else if (name === '外') err(line, '「外」は建物の外を指す名前なので、部屋の名前には使えない');
+            else if (nums[2] < 300 || nums[3] < 300 || nums[2] > 60000 || nums[3] > 60000 || Math.abs(nums[0]) > 1e5 || Math.abs(nums[1]) > 1e5) err(line, '部屋の幅と奥行は 300〜60000 mm にする');
+            else if (out.rooms.some((r) => r.name === name)) err(line, `部屋の名前「${name}」が 2 回出てくる`);
+            else out.rooms.push({ name, x: nums[0], y: nums[1], w: nums[2], h: nums[3], use: rest[4] || 'その他', line });
+          } else if (cmd === 'ドア' || cmd === '開口') {
+            const a = tk[1], b = tk[2];
+            let width = NaN, pos = null, dir = null, bad = false;
+            for (const t of tk.slice(3)) {
+              if (FP_DIR[t]) { if (dir) bad = true; dir = FP_DIR[t]; }
+              else if (!Number.isNaN(fpNum(t))) {
+                if (Number.isNaN(width)) width = fpNum(t);
+                else if (pos === null) pos = fpNum(t);
+                else bad = true;
+              } else bad = true;
+            }
+            if (!a || !b || bad || Number.isNaN(width)) err(line, `${cmd}の書き方が違う`, `${cmd} 部屋 開く先の部屋 幅 [位置] [方角]`);
+            else if (width < 300 || width > 4000) err(line, `${cmd}の幅は 300〜4000 mm にする`);
+            else if (pos !== null && pos < 0) err(line, '位置は 0 以上にする');
+            else out.doors.push({ kind: cmd === 'ドア' ? 'door' : 'open', a, b, width, pos, dir, line });
+          } else if (cmd === '窓') {
+            const room = tk[1], d = tk[2];
+            let width = NaN, pos = null, low = false, bad = false;
+            for (const t of tk.slice(3)) {
+              if (t === '掃出') low = true;
+              else if (!Number.isNaN(fpNum(t))) {
+                if (Number.isNaN(width)) width = fpNum(t);
+                else if (pos === null) pos = fpNum(t);
+                else bad = true;
+              } else bad = true;
+            }
+            if (!room || !FP_DIR[d] || bad || Number.isNaN(width)) err(line, '窓の書き方が違う', '窓 部屋 方角(北・南・東・西) 幅 [位置] [掃出]');
+            else if (width < 200 || width > 8000) err(line, '窓の幅は 200〜8000 mm にする');
+            else if (pos !== null && pos < 0) err(line, '位置は 0 以上にする');
+            else out.windows.push({ room, dir: FP_DIR[d], width, pos, low, line });
+          } else {
+            err(line, `「${cmd}」という命令は無い`, '使える命令: 外壁 内壁 高さ 部屋 ドア 開口 窓');
+          }
+        }
+      });
+      return out;
+    }
+
+    // 部屋の四角の辺を線ごとに集め、区間に分けて「外壁（片側だけに部屋）」と「内壁（両側に部屋）」に分ける
+    function fpSegs(rooms, T) {
+      const lines = { h: new Map(), v: new Map() };
+      const add = (o, c, a, b, ri, side) => {
+        if (!lines[o].has(c)) lines[o].set(c, []);
+        lines[o].get(c).push({ a, b, ri, side });
+      };
+      rooms.forEach((r, i) => {
+        add('h', r.y, r.x, r.x + r.w, i, 1);         // 部屋は線の南（+y）側
+        add('h', r.y + r.h, r.x, r.x + r.w, i, -1);  // 部屋は線の北側
+        add('v', r.x, r.y, r.y + r.h, i, 1);         // 部屋は線の東側
+        add('v', r.x + r.w, r.y, r.y + r.h, i, -1);  // 部屋は線の西側
+      });
+      const segs = [];
+      for (const o of ['h', 'v']) {
+        const cs = [...lines[o].keys()].sort((p, q) => p - q);
+        for (const c of cs) {
+          const es = lines[o].get(c);
+          const pts = [...new Set(es.flatMap((e) => [e.a, e.b]))].sort((p, q) => p - q);
+          for (let k = 0; k + 1 < pts.length; k++) {
+            const a = pts[k], b = pts[k + 1], m = (a + b) / 2;
+            const on = es.filter((e) => e.a < m && m < e.b);
+            if (on.length) {
+              const plus = on.filter((e) => e.side > 0).map((e) => e.ri);
+              const minus = on.filter((e) => e.side < 0).map((e) => e.ri);
+              const ext = !plus.length || !minus.length;
+              segs.push({ o, c, a, b, ext, t: ext ? T.ext : T.int, plus, minus });
+            }
+          }
+        }
+      }
+      return segs;
+    }
+
+    // 点 (x, y) を通る向き o の壁のうち、いちばん厚いものの厚さの半分
+    function fpHalfAt(segs, o, x, y) {
+      let h = 0;
+      for (const s of segs) {
+        if (s.o !== o) continue;
+        if (o === 'v' ? (s.c === x && s.a <= y && y <= s.b) : (s.c === y && s.a <= x && x <= s.b)) h = Math.max(h, s.t / 2);
+      }
+      return h;
+    }
+
+    // 壁の区間を、厚みのある四角にする。端は直交する壁の厚みの半分だけ伸ばして角を埋める
+    function fpWallRects(segs) {
+      return segs.map((s) => {
+        if (s.o === 'h') {
+          const ea = fpHalfAt(segs, 'v', s.a, s.c), eb = fpHalfAt(segs, 'v', s.b, s.c);
+          return { x0: s.a - ea, x1: s.b + eb, y0: s.c - s.t / 2, y1: s.c + s.t / 2, ext: s.ext };
+        }
+        const ea = fpHalfAt(segs, 'h', s.c, s.a), eb = fpHalfAt(segs, 'h', s.c, s.b);
+        return { x0: s.c - s.t / 2, x1: s.c + s.t / 2, y0: s.a - ea, y1: s.b + eb, ext: s.ext };
+      });
+    }
+
+    // 2 つの部屋が接する壁の区間。B が線のどちら側か（sideB）も返す。接していなければ null
+    function fpShared(A, B) {
+      if (A.y + A.h === B.y || B.y + B.h === A.y) {
+        const c = A.y + A.h === B.y ? B.y : A.y;
+        const a = Math.max(A.x, B.x), b = Math.min(A.x + A.w, B.x + B.w);
+        if (b > a) return { o: 'h', c, a, b, sideB: B.y === c ? 1 : -1 };
+      }
+      if (A.x + A.w === B.x || B.x + B.w === A.x) {
+        const c = A.x + A.w === B.x ? B.x : A.x;
+        const a = Math.max(A.y, B.y), b = Math.min(A.y + A.h, B.y + B.h);
+        if (b > a) return { o: 'v', c, a, b, sideB: B.x === c ? 1 : -1 };
+      }
+      return null;
+    }
+
+    // 部屋の 1 つの辺。out は外側が線のどちら側か
+    function fpSide(r, dir) {
+      if (dir === 'N') return { o: 'h', c: r.y, a: r.x, b: r.x + r.w, out: -1 };
+      if (dir === 'S') return { o: 'h', c: r.y + r.h, a: r.x, b: r.x + r.w, out: 1 };
+      if (dir === 'W') return { o: 'v', c: r.x, a: r.y, b: r.y + r.h, out: -1 };
+      return { o: 'v', c: r.x + r.w, a: r.y, b: r.y + r.h, out: 1 };
+    }
+
+    // 部屋の辺のうち、外に面している区間（つながった所はまとめる）
+    function fpExtRuns(segs, ri, r, dir) {
+      const sd = fpSide(r, dir);
+      const runs = [];
+      for (const s of segs) {
+        if (s.o !== sd.o || s.c !== sd.c || !s.ext || s.a < sd.a || s.b > sd.b) continue;
+        if (!s.plus.includes(ri) && !s.minus.includes(ri)) continue;
+        const last = runs[runs.length - 1];
+        if (last && last.b === s.a) last.b = s.b;
+        else runs.push({ a: s.a, b: s.b });
+      }
+      return runs;
+    }
+
+    // 区間のうち、開口を置ける所（両端の直交する壁の厚みの半分を除く）
+    function fpUsable(segs, o, c, run) {
+      const po = o === 'h' ? 'v' : 'h';
+      const at = (t) => (o === 'h' ? fpHalfAt(segs, po, t, c) : fpHalfAt(segs, po, c, t));
+      return { a: run.a + at(run.a), b: run.b - at(run.b) };
+    }
+
+    const fpFloor10 = (v) => Math.floor(v / 10) * 10;
+    const fpCeil10 = (v) => Math.ceil(v / 10) * 10;
+
+    function fpDoorLine(d, width, pos, dir) {
+      return `${d.kind === 'door' ? 'ドア' : '開口'} ${d.a} ${d.b} ${width}${pos !== null ? ' ' + pos : ''}${dir ? ' ' + FP_DIR_JA[dir] : ''}`;
+    }
+    function fpWinLine(w, dir, width, pos, low) {
+      return `窓 ${w.room} ${FP_DIR_JA[dir]} ${width}${pos !== null ? ' ' + pos : ''}${low ? ' 掃出' : ''}`;
+    }
+
+    // 文章から図面の形と検査の結果までを作る
+    function fpCompile(text) {
+      const p = fpParse(text);
+      const rooms = p.rooms;
+      const T = { ext: p.ext, int: p.int };
+      const issues = [];
+      const add = (sev, code, line, msg, fix, at) => issues.push({ sev, code, line, msg, fix: fix || null, at: at || null });
+      for (const e of p.errors) add('error', 'E_SYNTAX', e.line, e.msg + (e.hint ? `（書き方: ${e.hint}）` : ''));
+
+      const segs = fpSegs(rooms, T);
+      const walls = fpWallRects(segs);
+      const byName = new Map(rooms.map((r, i) => [r.name, i]));
+      // 部屋の印は、図面の部屋の名前と重ならないように上へずらす
+      const ctr = (r) => [r.x + r.w / 2, r.y + r.h / 2 - Math.min(r.h * 0.3, 900)];
+
+      // 重なっている部屋
+      for (let i = 0; i < rooms.length; i++) {
+        for (let j = 0; j < i; j++) {
+          const A = rooms[i], B = rooms[j];
+          const ox = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x), oy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+          if (ox > 0 && oy > 0) add('error', 'E_OVERLAP', A.line, `${A.name} と ${B.name} が ${ox} × ${oy} mm 重なっている。座標か大きさを直す`, null, [Math.max(A.x, B.x) + ox / 2, Math.max(A.y, B.y) + oy / 2]);
+        }
+      }
+
+      const openings = [];
+      const failed = [];          // 置けなかったドアと開口（行けない部屋の原因を示すため）
+      const winFail = new Set();  // 窓を置けなかった部屋
+      // ---- ドアと開口 ----
+      for (const d of p.doors) {
+        const lab = d.kind === 'door' ? 'ドア' : '開口';
+        const ia = d.a === '外' ? -1 : byName.get(d.a), ib = d.b === '外' ? -1 : byName.get(d.b);
+        if (ia === undefined || ib === undefined) {
+          add('error', 'E_NAME', d.line, `「${ia === undefined ? d.a : d.b}」という部屋は無い`);
+          continue;
+        }
+        if (ia === -1 && ib === -1) { add('error', 'E_SYNTAX', d.line, `${lab}は外と外の間には置けない`); continue; }
+        if (ia === ib) { add('error', 'E_SYNTAX', d.line, `${lab}は同じ部屋どうしには置けない`); continue; }
+        let o, c, run, sideB, start, dirUsed = d.dir;
+        if (ia >= 0 && ib >= 0) {
+          const sh = fpShared(rooms[ia], rooms[ib]);
+          if (!sh) { add('error', 'E_NOT_TOUCH', d.line, `${d.a} と ${d.b} は壁で接していないので、${lab}を置けない`, null, ctr(rooms[ia])); failed.push({ ra: ia, rb: ib, line: d.line }); continue; }
+          o = sh.o; c = sh.c; run = { a: sh.a, b: sh.b }; sideB = sh.sideB; start = sh.a;
+        } else {
+          const ri = ia >= 0 ? ia : ib, r = rooms[ri];
+          const dirs = d.dir ? [d.dir] : ['S', 'E', 'W', 'N'];
+          let best = null;
+          for (const dir of dirs) {
+            for (const rr of fpExtRuns(segs, ri, r, dir)) {
+              const sd = fpSide(r, dir), u = fpUsable(segs, sd.o, sd.c, rr);
+              const fits = u.b - u.a >= d.width;
+              if (!best || (fits && !best.fits) || (fits === best.fits && rr.b - rr.a > best.run.b - best.run.a)) best = { dir, run: rr, sd, fits };
+            }
+          }
+          if (!best) {
+            let fix = null;
+            if (d.dir) {
+              for (const dir of ['S', 'E', 'W', 'N']) {
+                const rs = fpExtRuns(segs, ri, r, dir);
+                if (!fix && rs.some((rr) => { const sd = fpSide(r, dir), u = fpUsable(segs, sd.o, sd.c, rr); return u.b - u.a >= d.width; })) fix = { label: `${FP_DIR_JA[dir]}側に置く`, line: d.line, text: fpDoorLine(d, d.width, null, dir) };
+              }
+            }
+            add('error', 'E_INSIDE', d.line, d.dir ? `${r.name} の${FP_DIR_JA[d.dir]}側は外に面していないので、外への${lab}を置けない` : `${r.name} は外に面していないので、外への${lab}を置けない`, fix, ctr(r));
+            failed.push({ ra: ia, rb: ib, line: d.line });
+            continue;
+          }
+          dirUsed = best.dir; o = best.sd.o; c = best.sd.c; start = best.sd.a;
+          run = best.run;
+          if (d.pos !== null) {
+            const s = best.sd.a + d.pos;
+            const hit = fpExtRuns(segs, ri, r, best.dir).find((rr) => rr.a <= s && s + d.width <= rr.b);
+            if (hit) run = hit;
+          }
+          sideB = ib === -1 ? best.sd.out : -best.sd.out;
+        }
+        const u = fpUsable(segs, o, c, run);
+        const s = d.pos === null ? (run.a + run.b - d.width) / 2 : start + d.pos;
+        const mid = (a, b) => (o === 'h' ? [(a + b) / 2, c] : [c, (a + b) / 2]);
+        if (s < u.a - 1e-6 || s + d.width > u.b + 1e-6) {
+          const avail = u.b - u.a;
+          let fix = null;
+          if (d.width <= avail) fix = { label: '真ん中に寄せる', line: d.line, text: fpDoorLine(d, d.width, null, d.dir) };
+          else if (avail >= 300) fix = { label: `幅を ${fpFloor10(avail)} にする`, line: d.line, text: fpDoorLine(d, fpFloor10(avail), null, d.dir) };
+          add('error', 'E_FIT', d.line, `${lab}（幅 ${d.width}）が壁に収まらない。置ける長さは ${Math.round(avail)} mm`, fix, mid(run.a, run.b));
+          failed.push({ ra: ia, rb: ib, line: d.line });
+          continue;
+        }
+        openings.push({ kind: d.kind, o, c, a: s, b: s + d.width, sideB, ra: ia, rb: ib, line: d.line, dir: dirUsed });
+      }
+
+      // ---- 窓 ----
+      for (const w of p.windows) {
+        const ri = byName.get(w.room);
+        if (ri === undefined) { add('error', 'E_NAME', w.line, `「${w.room}」という部屋は無い`); continue; }
+        const r = rooms[ri], sd = fpSide(r, w.dir);
+        const runs = fpExtRuns(segs, ri, r, w.dir);
+        const fitOn = (dir) => {
+          const sd2 = fpSide(r, dir);
+          let best = null;
+          for (const rr of fpExtRuns(segs, ri, r, dir)) {
+            const u = fpUsable(segs, sd2.o, sd2.c, rr);
+            if (!best || u.b - u.a > best.u.b - best.u.a) best = { run: rr, u };
+          }
+          return best;
+        };
+        if (!runs.length) {
+          let fix = null;
+          for (const dir of ['S', 'E', 'W', 'N']) {
+            const f = fitOn(dir);
+            if (!fix && f && f.u.b - f.u.a >= Math.min(w.width, 400)) fix = { label: `${FP_DIR_JA[dir]}側に移す`, line: w.line, text: fpWinLine(w, dir, Math.min(w.width, fpFloor10(f.u.b - f.u.a)), null, w.low) };
+          }
+          const other = segs.find((s) => s.o === sd.o && s.c === sd.c && s.a >= sd.a && s.b <= sd.b && !s.ext);
+          const nb = other ? rooms[[...other.plus, ...other.minus].find((k) => k !== ri)] : null;
+          add('error', 'E_INSIDE', w.line, `${r.name} の${FP_DIR_JA[w.dir]}側は${nb ? ` ${nb.name} と接していて` : ''}外に面していないので、窓を置けない`, fix, [(sd.o === 'h' ? (sd.a + sd.b) / 2 : sd.c), (sd.o === 'h' ? sd.c : (sd.a + sd.b) / 2)]);
+          winFail.add(ri);
+          continue;
+        }
+        let run = runs.reduce((p2, q) => (q.b - q.a > p2.b - p2.a ? q : p2));
+        let s;
+        if (w.pos === null) s = (run.a + run.b - w.width) / 2;
+        else {
+          s = sd.a + w.pos;
+          run = runs.find((rr) => rr.a <= s + 1e-6 && s < rr.b) || run;
+        }
+        const u = fpUsable(segs, sd.o, sd.c, run);
+        if (s < u.a - 1e-6 || s + w.width > u.b + 1e-6) {
+          const best = fitOn(w.dir), avail = best.u.b - best.u.a;
+          let fix = null;
+          if (w.width <= avail) fix = { label: '真ん中に寄せる', line: w.line, text: fpWinLine(w, w.dir, w.width, null, w.low) };
+          else if (avail >= 300) fix = { label: `幅を ${fpFloor10(avail)} にする`, line: w.line, text: fpWinLine(w, w.dir, fpFloor10(avail), null, w.low) };
+          add('error', 'E_FIT', w.line, `窓（幅 ${w.width}）が外壁に収まらない。置ける長さは ${Math.round(avail)} mm`, fix, sd.o === 'h' ? [(run.a + run.b) / 2, sd.c] : [sd.c, (run.a + run.b) / 2]);
+          winFail.add(ri);
+          continue;
+        }
+        openings.push({ kind: 'win', o: sd.o, c: sd.c, a: s, b: s + w.width, sideB: sd.out, ra: ri, rb: -1, low: w.low, line: w.line, dir: w.dir, width: w.width, pos: w.pos, src: w });
+      }
+
+      // 同じ壁で重なる開口
+      for (let i = 0; i < openings.length; i++) {
+        for (let j = 0; j < i; j++) {
+          const A = openings[i], B = openings[j];
+          if (A.o === B.o && A.c === B.c && A.a < B.b && B.a < A.b) {
+            add('error', 'E_CLASH', A.line, `${B.line} 行目の開口と同じ壁の上で重なっている。位置か幅を変える`, null, A.o === 'h' ? [(A.a + A.b) / 2, A.c] : [A.c, (A.a + A.b) / 2]);
+          }
+        }
+      }
+      // 壁の厚み（開口のある所の壁）
+      for (const op of openings) {
+        const m = (op.a + op.b) / 2;
+        const s = segs.find((q) => q.o === op.o && q.c === op.c && q.a <= m && m <= q.b);
+        op.t = s ? s.t : T.ext;
+      }
+
+      // ---- 細かい四角（セル）に分けて、壁・開口・床の面積を数える ----
+      const xsSet = new Set(), ysSet = new Set();
+      for (const r of rooms) { xsSet.add(r.x); xsSet.add(r.x + r.w); ysSet.add(r.y); ysSet.add(r.y + r.h); }
+      for (const w of walls) { xsSet.add(w.x0); xsSet.add(w.x1); ysSet.add(w.y0); ysSet.add(w.y1); }
+      for (const op of openings) { if (op.o === 'h') { xsSet.add(op.a); xsSet.add(op.b); } else { ysSet.add(op.a); ysSet.add(op.b); } }
+      const xs = [...xsSet].sort((a, b) => a - b), ys = [...ysSet].sort((a, b) => a - b);
+      const nx = Math.max(0, xs.length - 1), ny = Math.max(0, ys.length - 1);
+      const kind = new Uint16Array(nx * ny);   // 0 = 床か外、1 = 壁、2 以上 = openings[k - 2] の開口
+      const tmax = Math.max(T.ext, T.int);
+      for (let j = 0; j < ny; j++) {
+        const cy = (ys[j] + ys[j + 1]) / 2;
+        for (let i = 0; i < nx; i++) {
+          const cx = (xs[i] + xs[i + 1]) / 2;
+          if (!walls.some((w) => w.x0 < cx && cx < w.x1 && w.y0 < cy && cy < w.y1)) continue;
+          let k = 1;
+          openings.forEach((op, n) => {
+            const inside = op.o === 'h'
+              ? op.a < cx && cx < op.b && Math.abs(cy - op.c) < tmax / 2
+              : op.a < cy && cy < op.b && Math.abs(cx - op.c) < tmax / 2;
+            if (inside) k = n + 2;
+          });
+          kind[j * nx + i] = k;
+        }
+      }
+      const idx = (arr, v) => arr.indexOf(v);
+      const net = rooms.map((r) => {
+        let a = 0;
+        for (let j = idx(ys, r.y); j < idx(ys, r.y + r.h); j++) {
+          for (let i = idx(xs, r.x); i < idx(xs, r.x + r.w); i++) if (kind[j * nx + i] === 0) a += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+        }
+        return a;
+      });
+      // 建物の外形（外壁の外側まで）
+      let outer = 0;
+      for (let j = 0; j < ny; j++) {
+        const cy = (ys[j] + ys[j + 1]) / 2;
+        for (let i = 0; i < nx; i++) {
+          const cx = (xs[i] + xs[i + 1]) / 2;
+          if (kind[j * nx + i] || rooms.some((r) => r.x < cx && cx < r.x + r.w && r.y < cy && cy < r.y + r.h)) outer += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]);
+        }
+      }
+      const head = Math.min(FP_HEAD, p.height - 100);
+      const winArea = rooms.map((r, i) => openings.filter((op) => op.kind === 'win' && op.ra === i).reduce((s2, op) => s2 + (op.b - op.a) * (head - (op.low ? 0 : FP_SILL)), 0));
+
+      // ---- 行けない部屋（外から ドア・開口 をたどる） ----
+      if (rooms.length) {
+        const adj = new Map([[-1, []]]);
+        rooms.forEach((r, i) => adj.set(i, []));
+        for (const op of openings) {
+          if (op.kind === 'win') continue;
+          adj.get(op.ra).push(op.rb);
+          adj.get(op.rb).push(op.ra);
+        }
+        const reach = (edges) => {
+          const seen = new Set([-1]), queue = [-1];
+          while (queue.length) for (const n of edges.get(queue.shift())) if (!seen.has(n)) { seen.add(n); queue.push(n); }
+          return seen;
+        };
+        const seen = reach(adj);
+        // 置けなかったドアも数えた場合に行けるか（行けるなら、原因はそのドアの行）
+        const adj2 = new Map([...adj].map(([k, v]) => [k, [...v]]));
+        for (const f of failed) { adj2.get(f.ra).push(f.rb); adj2.get(f.rb).push(f.ra); }
+        const seen2 = reach(adj2);
+        // 原因の行: 行ける側と行けない側をつなぐはずだったドア
+        const cause = failed.filter((f) => seen.has(f.ra) !== seen.has(f.rb)).map((f) => f.line).sort((a, b) => a - b).join('・')
+          || failed.map((f) => f.line).sort((a, b) => a - b).join('・');
+        if (!adj.get(-1).length && adj2.get(-1).length) {
+          add('error', 'E_NO_ENTRANCE', 0, `外への出入り口が置けていない（${cause} 行目を先に直す）`);
+        } else if (!adj.get(-1).length) {
+          const ent = rooms.findIndex((r) => r.use === '玄関');
+          const order = ent >= 0 ? [ent, ...rooms.keys()] : [...rooms.keys()];
+          let fix = null;
+          for (const ri of order) {
+            for (const dir of ['S', 'W', 'E', 'N']) {
+              const r = rooms[ri], sd = fpSide(r, dir);
+              for (const rr of fpExtRuns(segs, ri, r, dir)) {
+                const u = fpUsable(segs, sd.o, sd.c, rr);
+                if (!fix && u.b - u.a >= 700) fix = { label: `${r.name} に玄関のドアを足す`, append: `ドア ${r.name} 外 ${FP_DIR_JA[dir]} ${Math.min(900, fpFloor10(u.b - u.a))}` };
+              }
+            }
+          }
+          add('error', 'E_NO_ENTRANCE', 0, '外への出入り口（ドア 部屋 外 …）が 1 つも無い', fix);
+        } else {
+          rooms.forEach((r, i) => {
+            if (seen.has(i)) return;
+            if (seen2.has(i)) {
+              add('error', 'E_UNREACHABLE', r.line, `${r.name} へは外から行けない（${cause} 行目が置けていないため。そちらを先に直す）`, null, ctr(r));
+              return;
+            }
+            let best = null;
+            rooms.forEach((nb, j) => {
+              if (j === i || !seen.has(j)) return;
+              const sh = fpShared(nb, r);
+              if (!sh) return;
+              const u = fpUsable(segs, sh.o, sh.c, sh);
+              // 水回りや収納を通って入る形はなるべく避ける
+              const score = u.b - u.a - (nb.use === '水回り' || nb.use === '収納' ? 1e6 : 0);
+              if (u.b - u.a >= 600 && (!best || score > best.score)) best = { nb, len: u.b - u.a, score };
+            });
+            const fix = best ? { label: `${best.nb.name} からドアを付ける`, append: `ドア ${best.nb.name} ${r.name} ${Math.min(780, fpFloor10(best.len))}` } : null;
+            add('error', 'E_UNREACHABLE', r.line, `${r.name} へは外からドアや開口をたどって行けない`, fix, ctr(r));
+          });
+        }
+      }
+
+      // ---- 居室の窓（建築基準法 28 条の採光の目安: 窓の面積が床の 1/7 以上） ----
+      rooms.forEach((r, i) => {
+        if (!FP_LIVING.includes(r.use) || winFail.has(i)) return;  // 置けなかった窓はその行のエラーで知らせる
+        const need = net[i] / 7;
+        if (winArea[i] >= need) return;
+        const needW = fpCeil10(need / (head - FP_SILL));
+        if (winArea[i] === 0) {
+          let best = null;
+          for (const dir of ['S', 'E', 'W', 'N']) {
+            const sd = fpSide(r, dir);
+            for (const rr of fpExtRuns(segs, i, r, dir)) {
+              const u = fpUsable(segs, sd.o, sd.c, rr);
+              if (!best || u.b - u.a > best.len) best = { dir, len: u.b - u.a };
+            }
+          }
+          const width = best ? Math.min(Math.max(needW, 1190), fpFloor10(best.len)) : 0;
+          const fix = best && width >= 300 ? { label: `${FP_DIR_JA[best.dir]}側に窓を足す`, append: `窓 ${r.name} ${FP_DIR_JA[best.dir]} ${width}` } : null;
+          add('warn', 'W_NO_WINDOW', r.line, `${r.use}の ${r.name} に窓が無い${best ? '' : '（外に面した辺も無い）'}`, fix, ctr(r));
+        } else {
+          const ws = openings.filter((op) => op.kind === 'win' && op.ra === i).sort((p2, q) => (q.b - q.a) - (p2.b - p2.a));
+          const top = ws[0], h = head - (top.low ? 0 : FP_SILL);
+          const want = fpCeil10((top.b - top.a) + (need - winArea[i]) / h);
+          const sd = fpSide(r, top.dir);
+          const rr = fpExtRuns(segs, i, r, top.dir).find((q) => q.a <= top.a && top.b <= q.b);
+          const u = fpUsable(segs, sd.o, sd.c, rr);
+          const fix = want <= u.b - u.a ? { label: `窓の幅を ${want} にする`, line: top.line, text: fpWinLine(top.src, top.dir, want, null, top.low) } : null;
+          add('warn', 'W_LIGHT', r.line, `${r.name} の窓は ${(winArea[i] / 1e6).toFixed(2)} m² で、床（内法 ${(net[i] / 1e6).toFixed(2)} m²）の 1/7 の ${(need / 1e6).toFixed(2)} m² に足りない`, fix, ctr(r));
+        }
+      });
+
+      issues.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'error' ? -1 : 1) || (a.line || 1e9) - (b.line || 1e9));
+      const bounds = rooms.length ? {
+        x0: Math.min(...rooms.map((r) => r.x)), y0: Math.min(...rooms.map((r) => r.y)),
+        x1: Math.max(...rooms.map((r) => r.x + r.w)), y1: Math.max(...rooms.map((r) => r.y + r.h)),
+      } : null;
+      return { p, rooms, segs, walls, openings, xs, ys, nx, ny, kind, net, outer, winArea, head, issues, bounds };
+    }
+
+    // 1 つの直しを文章に当てる（行を置き換えるか、最後に足す）
+    function fpApplyFix(text, fix) {
+      const lines = String(text).split('\n');
+      if (fix.append) {
+        while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+        lines.push(fix.append, '');
+      } else {
+        lines[fix.line - 1] = fix.text;
+      }
+      return lines.join('\n');
+    }
+
+    // 直せる物がなくなるまで、エラーから順に 1 つずつ直しては検査し直す
+    function fpFixAll(text, limit = 20) {
+      const log = [];
+      let t = text;
+      // 行けない部屋と出入り口は、ほかの直しの結果で変わるので後に回す
+      const late = (x) => (x.sev === 'warn' ? 2 : x.code === 'E_UNREACHABLE' || x.code === 'E_NO_ENTRANCE' ? 1 : 0);
+      for (let n = 0; n < limit; n++) {
+        const m = fpCompile(t);
+        const it = m.issues.filter((x) => x.fix).sort((a, b) => late(a) - late(b))[0];
+        if (!it) break;
+        t = fpApplyFix(t, it.fix);
+        log.push(`${it.code}: ${it.fix.label}`);
+      }
+      return { text: t, log };
+    }
+
+    // 平面図の壁: 開口でない壁のセルを、行ごとに横へまとめた四角
+    function fpPlanRuns(m) {
+      const out = [];
+      for (let j = 0; j < m.ny; j++) {
+        let i = 0;
+        while (i < m.nx) {
+          if (m.kind[j * m.nx + i] !== 1) { i++; continue; }
+          let e = i + 1;
+          while (e < m.nx && m.kind[j * m.nx + e] === 1) e++;
+          out.push({ x0: m.xs[i], x1: m.xs[e], y0: m.ys[j], y1: m.ys[j + 1] });
+          i = e;
+        }
+      }
+      return out;
+    }
+
+    // セルの縦の中身（壁がある高さの区間の一覧）
+    function fpProfile(m, k) {
+      if (k === 0) return [];
+      const H = m.p.height;
+      if (k === 1) return [[0, H]];
+      const op = m.openings[k - 2];
+      if (op.kind === 'win' && !op.low) return [[0, FP_SILL], [m.head, H]];
+      return [[m.head, H]];
+    }
+
+    // 区間の一覧 A から B を引く
+    function fpZDiff(A, B) {
+      const out = [];
+      for (const [a0, a1] of A) {
+        let parts = [[a0, a1]];
+        for (const [b0, b1] of B) {
+          parts = parts.flatMap(([p0, p1]) => {
+            const r = [];
+            if (b0 > p0) r.push([p0, Math.min(p1, b0)]);
+            if (b1 < p1) r.push([Math.max(p0, b1), p1]);
+            return r.filter(([q0, q1]) => q1 > q0);
+          });
+        }
+        out.push(...parts);
+      }
+      return out;
+    }
+
+    // 立体の面: 上の面（T）、東西南北を向いた横の面（E W S N）、窓のガラス（G）、床（F）
+    function fpFaces(m) {
+      const { xs, ys, nx, ny } = m;
+      const prof = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) prof.push(fpProfile(m, m.kind[j * nx + i]));
+      const P = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny ? [] : prof[j * nx + i]);
+      const key = (zs) => zs.map((z) => z.join(',')).join(';');
+      const faces = [];
+      for (let j = 0; j < ny; j++) {
+        let i = 0;
+        while (i < nx) {
+          const zs = P(i, j);
+          if (!zs.length) { i++; continue; }
+          const k = key(zs);
+          let e = i + 1;
+          while (e < nx && key(P(e, j)) === k) e++;
+          for (const z of zs) faces.push({ f: 'T', x0: xs[i], x1: xs[e], y0: ys[j], y1: ys[j + 1], z0: z[1], z1: z[1] });
+          i = e;
+        }
+      }
+      // 南北を向いた面は行の境目ごと、東西を向いた面は列の境目ごとに、同じ形が続く所をまとめる
+      for (const [f, dj] of [['S', 1], ['N', -1]]) {
+        for (let j = 0; j < ny; j++) {
+          let i = 0;
+          while (i < nx) {
+            const zs = fpZDiff(P(i, j), P(i, j + dj));
+            if (!zs.length) { i++; continue; }
+            const k = key(zs);
+            let e = i + 1;
+            while (e < nx && key(fpZDiff(P(e, j), P(e, j + dj))) === k) e++;
+            const y = dj > 0 ? ys[j + 1] : ys[j];
+            for (const z of zs) faces.push({ f, x0: xs[i], x1: xs[e], y0: y, y1: y, z0: z[0], z1: z[1] });
+            i = e;
+          }
+        }
+      }
+      for (const [f, di] of [['E', 1], ['W', -1]]) {
+        for (let i = 0; i < nx; i++) {
+          let j = 0;
+          while (j < ny) {
+            const zs = fpZDiff(P(i, j), P(i + di, j));
+            if (!zs.length) { j++; continue; }
+            const k = key(zs);
+            let e = j + 1;
+            while (e < ny && key(fpZDiff(P(i, e), P(i + di, e))) === k) e++;
+            const x = di > 0 ? xs[i + 1] : xs[i];
+            for (const z of zs) faces.push({ f, x0: x, x1: x, y0: ys[j], y1: ys[e], z0: z[0], z1: z[1] });
+            j = e;
+          }
+        }
+      }
+      for (const op of m.openings) {
+        if (op.kind !== 'win') continue;
+        const z0 = op.low ? 0 : FP_SILL;
+        if (op.o === 'h') faces.push({ f: 'G', x0: op.a, x1: op.b, y0: op.c, y1: op.c, z0, z1: m.head });
+        else faces.push({ f: 'G', x0: op.c, x1: op.c, y0: op.a, y1: op.b, z0, z1: m.head });
+      }
+      m.rooms.forEach((r, i) => faces.push({ f: 'F', x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h, z0: 0, z1: 0, room: i }));
+      return faces;
+    }
+
+    // ---- 見本の文章 ----
+    const FP_SAMPLE = [
+      '# 平屋の 2LDK。数字は mm で、壁の芯（中心線）の位置',
+      '# 910 mm（尺モジュール）の倍数で割り付けた',
+      '外壁 150',
+      '内壁 120',
+      '高さ 2400',
+      '',
+      '# 部屋 名前 x y 幅 奥行 用途（x は東へ、y は南へ）',
+      '部屋 寝室1 0 0 3640 2730 寝室',
+      '部屋 寝室2 3640 0 2730 2730 寝室',
+      '部屋 浴室 6370 0 1820 1820 水回り',
+      '部屋 洗面 6370 1820 1820 1820 水回り',
+      '部屋 廊下 0 2730 6370 910 廊下',
+      '部屋 玄関 0 3640 1820 1820 玄関',
+      '部屋 トイレ 0 5460 910 1820 水回り',
+      '部屋 収納 910 5460 910 1820 収納',
+      '部屋 LDK 1820 3640 6370 3640 居間',
+      '',
+      '# ドア 部屋 開く先 幅 [位置] [方角]',
+      'ドア 玄関 外 西 900',
+      '開口 玄関 廊下 1200',
+      'ドア 廊下 寝室1 780',
+      'ドア 廊下 寝室2 780',
+      'ドア 廊下 洗面 700',
+      'ドア 洗面 浴室 700',
+      'ドア 廊下 LDK 780',
+      'ドア 玄関 トイレ 650',
+      'ドア LDK 収納 780',
+      '',
+      '# 窓 部屋 方角 幅 [位置] [掃出]',
+      '窓 寝室1 北 1690',
+      '窓 寝室1 西 780',
+      '窓 寝室2 北 1690',
+      '窓 浴室 東 780',
+      '窓 洗面 東 600',
+      '窓 トイレ 南 400',
+      '窓 LDK 南 2550 掃出',
+      '窓 LDK 東 1690',
+      '',
+    ].join('\n');
+    // わざと間違えた家: ドアが広すぎる・窓が内壁の側・収納にドアが無い・寝室1 に窓が無い
+    const FP_BROKEN = FP_SAMPLE
+      .replace('ドア 廊下 洗面 700', 'ドア 廊下 洗面 1000')
+      .replace('ドア LDK 収納 780\n', '')
+      .replace('窓 寝室1 北 1690\n窓 寝室1 西 780\n', '')
+      .replace('窓 寝室2 北 1690', '窓 寝室2 南 1690');
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const code = $('code'), svg = $('plan'), scene = $('scene'), v3 = $('v3');
+    const NS = 'http://www.w3.org/2000/svg';
+    const USE_KEY = { 居間: 'liv', 寝室: 'bed', 個室: 'bed', 書斎: 'bed', 水回り: 'wet', 玄関: 'ent', 廊下: 'hall', 収納: 'sto' };
+    const uk = (u) => USE_KEY[u] || 'oth';
+    const m2 = (a) => (a / 1e6).toFixed(2);
+    let model = null, raf = 0, rot = 28, tilt = 42, fixNote = '';
+
+    function el(tag, attrs, parent) {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (parent) parent.append(e);
+      return e;
+    }
+
+    // ---- 平面図（SVG。座標は mm のまま viewBox に入れる） ----
+    function drawPlan(m) {
+      svg.replaceChildren();
+      const b = m.bounds;
+      if (!b) {
+        svg.setAttribute('viewBox', '0 0 100 30');
+        const t = el('text', { x: 50, y: 17, 'font-size': 6, class: 'nth' }, svg);
+        t.textContent = '部屋がまだ無い';
+        svg.setAttribute('aria-label', '平面図（部屋がまだ無い）');
+        return;
+      }
+      const W = b.x1 - b.x0, H = b.y1 - b.y0, S = Math.max(W, H);
+      const fs = S / 34, half = m.p.ext / 2;
+      const off1 = half + fs * 1.6, off2 = half + fs * 3.4, pad = fs * 0.9;
+      const vx = b.x0 - off2 - pad, vy = b.y0 - off2 - pad;
+      svg.setAttribute('viewBox', `${vx} ${vy} ${W + off2 + half + pad * 2 + fs * 2.4} ${H + off2 + half + pad * 2}`);
+
+      const gF = el('g', {}, svg);
+      for (const r of m.rooms) el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, class: 'fl ' + uk(r.use) }, gF);
+      let d = '';
+      for (const w of fpPlanRuns(m)) d += `M${w.x0} ${w.y0}H${w.x1}V${w.y1}H${w.x0}Z`;
+      el('path', { d, class: 'wall' }, svg);
+
+      // 窓（外壁の切れ目に、枠とガラスの線）とドア（扉の線と開く範囲の弧）
+      for (const op of m.openings) {
+        const t = op.t;
+        if (op.kind === 'win') {
+          if (op.o === 'h') {
+            el('rect', { x: op.a, y: op.c - t / 2, width: op.b - op.a, height: t, class: 'win', 'vector-effect': 'non-scaling-stroke' }, svg);
+            el('line', { x1: op.a, y1: op.c, x2: op.b, y2: op.c, class: 'glass', 'vector-effect': 'non-scaling-stroke' }, svg);
+          } else {
+            el('rect', { x: op.c - t / 2, y: op.a, width: t, height: op.b - op.a, class: 'win', 'vector-effect': 'non-scaling-stroke' }, svg);
+            el('line', { x1: op.c, y1: op.a, x2: op.c, y2: op.b, class: 'glass', 'vector-effect': 'non-scaling-stroke' }, svg);
+          }
+        } else if (op.kind === 'door') {
+          const sb = op.sideB, w = op.b - op.a, face = op.c + sb * t / 2;
+          const hinge = op.o === 'h' ? [op.a, face] : [face, op.a];
+          const leaf = op.o === 'h' ? [op.a, face + sb * w] : [face + sb * w, op.a];
+          const far = op.o === 'h' ? [op.b, face] : [face, op.b];
+          const v1 = [leaf[0] - hinge[0], leaf[1] - hinge[1]], v2 = [far[0] - hinge[0], far[1] - hinge[1]];
+          const sweep = v1[0] * v2[1] - v1[1] * v2[0] > 0 ? 1 : 0;
+          el('path', { d: `M${leaf[0]} ${leaf[1]}A${w} ${w} 0 0 ${sweep} ${far[0]} ${far[1]}`, class: 'door', 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, svg);
+          el('line', { x1: hinge[0], y1: hinge[1], x2: leaf[0], y2: leaf[1], class: 'door leaf', 'vector-effect': 'non-scaling-stroke' }, svg);
+        }
+      }
+
+      // 部屋の名前と内法の面積
+      m.rooms.forEach((r, i) => {
+        const inner = Math.min(r.w, r.h) - m.p.int;
+        const f = Math.max(fs * 0.38, Math.min(fs, (r.w - m.p.int) / Math.max(4, r.name.length * 1.1 + 0.5), inner / 2.6));
+        const g = el('text', { x: r.x + r.w / 2, y: r.y + r.h / 2, 'font-size': f.toFixed(1), class: 'lab' }, svg);
+        const t1 = el('tspan', { x: r.x + r.w / 2, dy: (-0.1 * f).toFixed(1) }, g);
+        t1.textContent = r.name;
+        const small = f * 0.72, txt = `${m2(m.net[i])}㎡ ${(m.net[i] / FP_TATAMI).toFixed(1)}畳`;
+        if (small * txt.length * 0.56 < r.w - m.p.int) {
+          const t2 = el('tspan', { x: r.x + r.w / 2, dy: (f * 1.1).toFixed(1), 'font-size': small.toFixed(1), class: 'ar' }, g);
+          t2.textContent = txt;
+        }
+      });
+
+      // 寸法線（内側は部屋の区切りごと、外側は全体）
+      const dimF = fs * 0.62, tick = fs * 0.35;
+      const xsU = [...new Set(m.rooms.flatMap((r) => [r.x, r.x + r.w]))].sort((p, q) => p - q);
+      const ysU = [...new Set(m.rooms.flatMap((r) => [r.y, r.y + r.h]))].sort((p, q) => p - q);
+      const chain = (o, pts, at) => {
+        let dd = o === 'h' ? `M${pts[0]} ${at}H${pts[pts.length - 1]}` : `M${at} ${pts[0]}V${pts[pts.length - 1]}`;
+        for (const p of pts) dd += o === 'h' ? `M${p - tick} ${at + tick}L${p + tick} ${at - tick}` : `M${at - tick} ${p + tick}L${at + tick} ${p - tick}`;
+        el('path', { d: dd, class: 'dim', 'vector-effect': 'non-scaling-stroke' }, svg);
+        for (let k = 0; k + 1 < pts.length; k++) {
+          const len = pts[k + 1] - pts[k], label = String(len);
+          if (label.length * dimF * 0.6 > len) continue;
+          const mid = (pts[k] + pts[k + 1]) / 2;
+          const t = o === 'h'
+            ? el('text', { x: mid, y: at - dimF * 0.35, 'font-size': dimF.toFixed(1), class: 'dimt' }, svg)
+            : el('text', { x: at - dimF * 0.35, y: mid, 'font-size': dimF.toFixed(1), class: 'dimt', transform: `rotate(-90 ${at - dimF * 0.35} ${mid})` }, svg);
+          t.textContent = label;
+        }
+      };
+      chain('h', xsU, b.y0 - off1);
+      chain('h', [b.x0, b.x1], b.y0 - off2);
+      chain('v', ysU, b.x0 - off1);
+      chain('v', [b.y0, b.y1], b.x0 - off2);
+
+      // 北の向き
+      const nx = b.x1 + half + fs * 1.3, ny = b.y0 - off2;
+      el('path', { d: `M${nx} ${ny - fs * 0.2}l${-fs * 0.45} ${fs * 1.1}h${fs * 0.9}z`, class: 'narw' }, svg);
+      const nt = el('text', { x: nx, y: ny + fs * 2.1, 'font-size': (fs * 0.8).toFixed(1), class: 'nth' }, svg);
+      nt.textContent = '北';
+
+      // 検査で見つかった所の印（番号は下の一覧と同じ）
+      m.issues.forEach((it, k) => {
+        if (!it.at) return;
+        const g = el('g', { class: 'mk' + (it.sev === 'warn' ? ' w' : '') }, svg);
+        el('circle', { cx: it.at[0], cy: it.at[1], r: fs * 0.62 }, g);
+        const t = el('text', { x: it.at[0], y: it.at[1] + fs * 0.27, 'font-size': (fs * 0.75).toFixed(1) }, g);
+        t.textContent = String(k + 1);
+      });
+      const tot = m.net.reduce((s, a) => s + a, 0);
+      svg.setAttribute('aria-label', `平面図。${m.rooms.length} 部屋、内法の合計 ${m2(tot)} m²、ドアと開口 ${m.openings.filter((o) => o.kind !== 'win').length} か所、窓 ${m.openings.filter((o) => o.kind === 'win').length} か所`);
+    }
+
+    // ---- 立体（CSS の 3D 変形で、壁の面を 1 枚ずつ div にして並べる） ----
+    function draw3d(m) {
+      scene.replaceChildren();
+      const b = m.bounds;
+      if (!b) return;
+      const vw = Math.max(1, v3.clientWidth), vh = Math.max(1, v3.clientHeight);
+      const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      const span = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) + m.p.ext * 2;
+      const s = Math.max(1e-4, Math.min(vw, vh * 1.3) / span * 0.95);
+      const X = (x) => (x - cx) * s, Y = (y) => (y - cy) * s, Z = (z) => z * s;
+      const ov = 0.6;   // となりの面と少し重ねて、継ぎ目の細い線を消す
+      const frag = document.createDocumentFragment();
+      const put = (cls, w, h, tf) => {
+        const d = document.createElement('div');
+        d.className = cls;
+        d.style.width = Math.max(0, w).toFixed(2) + 'px';
+        d.style.height = Math.max(0, h).toFixed(2) + 'px';
+        d.style.transform = tf;
+        frag.append(d);
+        return d;
+      };
+      const t3 = (x, y, z) => `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px)`;
+      const g = m.p.ext * 3;
+      put('ground', X(b.x1 + g) - X(b.x0 - g), Y(b.y1 + g) - Y(b.y0 - g), t3(X(b.x0 - g), Y(b.y0 - g), -1));
+      for (const f of fpFaces(m)) {
+        if (f.f === 'F') {
+          const r = m.rooms[f.room];
+          const d = put('F ' + uk(r.use), X(f.x1) - X(f.x0), Y(f.y1) - Y(f.y0), t3(X(f.x0), Y(f.y0), 0));
+          d.style.fontSize = Math.max(7, Math.min(13, (r.w - m.p.int) * s / (r.name.length + 1))).toFixed(1) + 'px';
+          d.textContent = r.name;
+        } else if (f.f === 'T') {
+          put('T', X(f.x1) - X(f.x0) + ov, Y(f.y1) - Y(f.y0) + ov, t3(X(f.x0) - ov / 2, Y(f.y0) - ov / 2, Z(f.z1)));
+        } else if (f.f === 'S' || (f.f === 'G' && f.y0 === f.y1)) {
+          put(f.f, X(f.x1) - X(f.x0) + ov, Z(f.z1) - Z(f.z0) + ov, t3(X(f.x0) - ov / 2, Y(f.y0), Z(f.z1) + ov / 2) + ' rotateX(-90deg)');
+        } else if (f.f === 'N') {
+          put('N', X(f.x1) - X(f.x0) + ov, Z(f.z1) - Z(f.z0) + ov, t3(X(f.x0) - ov / 2, Y(f.y0), Z(f.z0) - ov / 2) + ' rotateX(90deg)');
+        } else if (f.f === 'E' || f.f === 'G') {
+          put(f.f, Z(f.z1) - Z(f.z0) + ov, Y(f.y1) - Y(f.y0) + ov, t3(X(f.x0), Y(f.y0) - ov / 2, Z(f.z1) + ov / 2) + ' rotateY(90deg)');
+        } else if (f.f === 'W') {
+          put('W', Z(f.z1) - Z(f.z0) + ov, Y(f.y1) - Y(f.y0) + ov, t3(X(f.x0), Y(f.y0) - ov / 2, Z(f.z0) - ov / 2) + ' rotateY(-90deg)');
+        }
+      }
+      scene.append(frag);
+      scene.dataset.h = String(Z(m.p.height) / 2);
+      aim();
+    }
+    function aim() {
+      scene.style.transform = `rotateX(${tilt}deg) rotateZ(${rot}deg) translateZ(${-(Number(scene.dataset.h) || 0)}px)`;
+    }
+
+    // ---- 面積の表 ----
+    function drawArea(m) {
+      const tb = $('area').tBodies[0], tf = $('area').tFoot;
+      tb.replaceChildren();
+      tf.replaceChildren();
+      const row = (cells, parent, cls) => {
+        const tr = document.createElement('tr');
+        cells.forEach((c, k) => {
+          const td = document.createElement(k === 0 && parent === tb ? 'th' : 'td');
+          if (k === 0 && parent === tb) td.scope = 'row';
+          td.textContent = c;
+          if (cls && cls[k]) td.className = cls[k];
+          tr.append(td);
+        });
+        parent.append(tr);
+      };
+      m.rooms.forEach((r, i) => {
+        const living = FP_LIVING.includes(r.use);
+        const need = m.net[i] / 7;
+        row([r.name, r.use, m2(r.w * r.h), m2(m.net[i]), (m.net[i] / FP_TATAMI).toFixed(1), m.winArea[i] ? m2(m.winArea[i]) : '—', living ? m2(need) : '—'], tb,
+          living && m.winArea[i] < need ? { 5: 'short' } : null);
+      });
+      const gross = m.rooms.reduce((s, r) => s + r.w * r.h, 0), net = m.net.reduce((s, a) => s + a, 0);
+      row(['合計', '', m2(gross), m2(net), (net / FP_TATAMI).toFixed(1), m2(m.winArea.reduce((s, a) => s + a, 0)), ''], tf);
+      row(['外壁の外側まで', '', m2(m.outer), '', '', '', ''], tf);
+    }
+
+    // ---- 検査の一覧 ----
+    function drawIssues(m) {
+      const ol = $('issues');
+      ol.replaceChildren();
+      if (!m.issues.length) {
+        const li = document.createElement('li');
+        li.className = 'ok';
+        li.textContent = '問題は見つからなかった（重なり・ドアと窓の収まり・行けない部屋・居室の窓を調べた）';
+        ol.append(li);
+      }
+      m.issues.forEach((it) => {
+        const li = document.createElement('li');
+        const tag = document.createElement('span');
+        tag.className = 'tag ' + (it.sev === 'warn' ? 'w' : 'e');
+        tag.textContent = it.sev === 'warn' ? '注意' : 'エラー';
+        const cd = document.createElement('span');
+        cd.className = 'cd';
+        cd.textContent = it.code + (it.line ? ` ${it.line} 行目` : '');
+        li.append(tag, cd, it.msg);
+        if (it.line) {
+          const go = document.createElement('button');
+          go.type = 'button';
+          go.textContent = '行を選ぶ';
+          go.addEventListener('click', () => selectLine(it.line));
+          li.append(go);
+        }
+        if (it.fix) {
+          const fx = document.createElement('button');
+          fx.type = 'button';
+          fx.textContent = '直す: ' + it.fix.label;
+          fx.addEventListener('click', () => {
+            code.value = fpApplyFix(code.value, it.fix);
+            fixNote = `直した: ${it.fix.label}`;
+            update();
+          });
+          li.append(fx);
+        }
+        ol.append(li);
+      });
+      $('fixall').disabled = !m.issues.some((x) => x.fix);
+    }
+    function selectLine(n) {
+      const lines = code.value.split('\n');
+      let s = 0;
+      for (let k = 0; k < n - 1 && k < lines.length; k++) s += lines[k].length + 1;
+      code.focus();
+      code.setSelectionRange(s, s + (lines[n - 1] || '').length);
+    }
+
+    // ---- タブ（focusgroup が無いブラウザでは、矢印キーの移動を自分で行う） ----
+    const tabs = [$('tPlan'), $('t3d'), $('tArea')];
+    const panels = { tPlan: $('pPlan'), t3d: $('p3d'), tArea: $('pArea') };
+    const nativeFG = Object.hasOwn(HTMLElement.prototype, 'focusGroup');
+    let current = 'tPlan';
+    function select(id) {
+      current = id;
+      for (const t of tabs) {
+        t.setAttribute('aria-selected', String(t.id === id));
+        t.toggleAttribute('focusgroupstart', t.id === id);
+        if (!nativeFG) t.tabIndex = t.id === id ? 0 : -1;
+      }
+      for (const [tid, p] of Object.entries(panels)) {
+        if (tid === id) p.hidden = false;
+        else p.hidden = 'until-found';
+      }
+      draw();
+    }
+    for (const t of tabs) {
+      t.addEventListener('click', () => select(t.id));
+      t.addEventListener('focus', () => { if (current !== t.id) select(t.id); });
+    }
+    for (const [tid, p] of Object.entries(panels)) p.addEventListener('beforematch', () => select(tid));
+    if (!nativeFG) {
+      for (const t of tabs) t.tabIndex = t.id === current ? 0 : -1;
+      $('tPlan').parentElement.addEventListener('keydown', (ev) => {
+        const k = tabs.findIndex((t) => t.id === current);
+        const n = ev.key === 'ArrowRight' ? (k + 1) % tabs.length : ev.key === 'ArrowLeft' ? (k + tabs.length - 1) % tabs.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? tabs.length - 1 : -1;
+        if (n < 0) return;
+        ev.preventDefault();
+        tabs[n].focus();
+      });
+    }
+
+    // ---- 立体を回す（ドラッグと、つまみ） ----
+    let drag = null;
+    v3.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      drag = { x: ev.clientX, y: ev.clientY, rot, tilt };
+      v3.setPointerCapture(ev.pointerId);
+    });
+    v3.addEventListener('pointermove', (ev) => {
+      if (!drag || !v3.hasPointerCapture(ev.pointerId)) return;
+      v3.classList.add('drag');
+      rot = ((drag.rot + (ev.clientX - drag.x) * 0.45) % 360 + 360) % 360;
+      tilt = Math.max(0, Math.min(80, drag.tilt - (ev.clientY - drag.y) * 0.3));
+      $('rot').value = String(Math.round(rot));
+      $('tilt').value = String(Math.round(90 - tilt));
+      aim();
+    });
+    v3.addEventListener('lostpointercapture', () => { drag = null; v3.classList.remove('drag'); });
+    $('rot').addEventListener('input', () => { rot = Number($('rot').value); aim(); });
+    $('tilt').addEventListener('input', () => { tilt = 90 - Number($('tilt').value); aim(); });
+    new ResizeObserver(() => { if (model && !$('p3d').hidden) draw3d(model); }).observe(v3);
+
+    // ---- 文章が変わったら作り直す ----
+    function draw() {
+      if (!model) return;
+      if (!$('pPlan').hidden) drawPlan(model);
+      if (!$('p3d').hidden) draw3d(model);
+      if (!$('pArea').hidden) drawArea(model);
+    }
+    function update() {
+      model = fpCompile(code.value);
+      const errs = model.issues.filter((x) => x.sev === 'error').length, warns = model.issues.length - errs;
+      code.setAttribute('aria-invalid', String(errs > 0));
+      const net = model.net.reduce((s, a) => s + a, 0), gross = model.rooms.reduce((s, r) => s + r.w * r.h, 0);
+      $('sum').textContent = `${model.rooms.length} 部屋 · 壁芯 ${m2(gross)} m² · 内法 ${m2(net)} m² · エラー ${errs} · 注意 ${warns}`;
+      drawIssues(model);
+      $('fixlog').textContent = fixNote;
+      fixNote = '';
+      draw();
+    }
+    code.addEventListener('input', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    });
+    $('sample').addEventListener('click', () => { code.value = FP_SAMPLE; update(); });
+    $('broken').addEventListener('click', () => { code.value = FP_BROKEN; update(); });
+    $('fixall').addEventListener('click', () => {
+      const r = fpFixAll(code.value);
+      code.value = r.text;
+      fixNote = r.log.length ? `直した順: ${r.log.join(' → ')}` : '';
+      update();
+    });
+
+    code.value = FP_SAMPLE;
+    if (window.THUMB) {
+      document.body.classList.add('thumb');
+      $('pPlan').hidden = false;
+      $('p3d').hidden = false;
+      update();
+      // 小窓では立体をゆっくり回して見せる（動きを減らす設定なら止めたまま）
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let last = performance.now();
+        const spin = (now) => {
+          rot = (rot + Math.max(0, now - last) * 0.012) % 360;
+          last = now;
+          aim();
+          requestAnimationFrame(spin);
+        };
+        requestAnimationFrame(spin);
+      }
+    } else {
+      update();
+    }
+  },
+});
