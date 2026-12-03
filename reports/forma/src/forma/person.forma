@@ -1,0 +1,74 @@
+# リアルな人物: 作業着の大人（身長 1.75 m、実在の人に似せない一般的な体つき。Z が上、正面は -Y、本人の左は +X）
+# 歩きの動きはページの側で、関節ごとの部品を回して付ける（Forma に骨と時間は無い）
+# groups: hips torso head face hair arm_ul arm_ll arm_ur arm_lr leg_ul leg_ll leg_ur leg_lr
+# preview: preview
+# preview-loose: yes
+# preview-expr: preview = hips | add(torso) | add(head) | add(hair) | add(arm_ul) | add(arm_ur) | add(arm_ll) | add(arm_lr) | add(leg_ul) | add(leg_ur) | add(leg_ll) | add(leg_lr) | add(face)
+
+# 腰（ズボン）と胴（上着）
+hips = sphere(0.1, segs=36) | scale(1.6, 1.05, 1.1) | move(0,0,0.93) | subsurf(1)
+  | mat("trousers", color=(0.33,0.34,0.36), metallic=0.0, roughness=0.8)
+chest = sphere(0.1, segs=36) | scale(1.8, 1.05, 1.9) | move(0,0,1.33)
+waist = cyl(0.13, 0.24, segs=36, z0=0.97) | scale(1, 0.75, 1)
+collar = torus(0.062, 0.016, segs=36) | move(0,0,1.5)
+torso = chest | add(waist) | add(collar) | subsurf(1)
+  | mat("jacket", color=(0.16,0.22,0.34), metallic=0.0, roughness=0.75)
+
+# 首と頭（あご・鼻・耳）
+neck = cyl(0.052, 0.12, segs=32, z0=1.46)
+skull = sphere(0.1, segs=36) | scale(0.78, 0.95, 1.12) | move(0,0,1.635)
+chin = sphere(0.06, segs=28) | scale(1.0, 0.9, 0.8) | move(0,-0.035,1.565)
+nose = cone(0.004, 0.014, 0.032, segs=16, axis=y, at=(0,-0.1,1.615))
+ear_l = sphere(0.03, segs=20) | scale(0.3, 0.55, 1.0) | move(0.077,0.005,1.63)
+ear_r = sphere(0.03, segs=20) | scale(0.3, 0.55, 1.0) | move(-0.077,0.005,1.63)
+head = skull | add(chin) | add(nose) | add(ear_l) | add(ear_r) | add(neck) | subsurf(1)
+  | mat("skin", color=(0.86,0.66,0.54), metallic=0.0, roughness=0.55)
+
+# 顔の部品（頭とは結合しない別の部品）: 白目・瞳・眉・口
+sclera = sphere(0.0115, segs=20, at=[(0.033,-0.079,1.655), (-0.033,-0.079,1.655)])
+  | mat("sclera", color=(0.93,0.92,0.89), metallic=0.0, roughness=0.3)
+iris = sphere(0.0066, segs=16, at=[(0.033,-0.0885,1.655), (-0.033,-0.0885,1.655)])
+  | mat("iris", color=(0.22,0.14,0.09), metallic=0.0, roughness=0.2)
+brows = box(0.036, 0.008, 0.007, at=[(0.034,-0.08,1.684), (-0.034,-0.08,1.684)])
+  | mat("brow", color=(0.14,0.10,0.08), metallic=0.0, roughness=0.8)
+lips = box(0.042, 0.008, 0.007, at=(0,-0.087,1.576))
+  | mat("lips", color=(0.66,0.40,0.36), metallic=0.0, roughness=0.5)
+face = sclera | add(iris) | add(brows) | add(lips)
+
+# 髪: 頭より少し大きい楕円体から、下と顔の前を切り取る
+hair = sphere(0.1, segs=36) | scale(0.82, 0.99, 1.16) | move(0,0.004,1.645)
+  | cut(box(0.3, 0.3, 0.2, at=(0,0,1.52)))
+  | cut(box(0.3, 0.2, 0.2, at=(0,-0.13,1.6)))
+  | mat("hair", color=(0.12,0.09,0.07), metallic=0.0, roughness=0.7)
+
+# 腕: 肩 (±0.2, 0, 1.43)・ひじ (±0.21, 0, 1.14) で回す
+arm_ul = cone(0.042, 0.05, 0.29, segs=24, z0=1.14, at=(0.205,0,0)) | add(sphere(0.062, segs=24, at=(0.185,0,1.42))) | subsurf(1)
+  | mat("jacket", color=(0.16,0.22,0.34), metallic=0.0, roughness=0.75)
+arm_ur = cone(0.042, 0.05, 0.29, segs=24, z0=1.14, at=(-0.205,0,0)) | add(sphere(0.062, segs=24, at=(-0.185,0,1.42))) | subsurf(1)
+  | mat("jacket", color=(0.16,0.22,0.34), metallic=0.0, roughness=0.75)
+sleeve_l = cone(0.036, 0.043, 0.28, segs=24, z0=0.87, at=(0.21,0,0))
+  | mat("jacket", color=(0.16,0.22,0.34), metallic=0.0, roughness=0.75)
+sleeve_r = cone(0.036, 0.043, 0.28, segs=24, z0=0.87, at=(-0.21,0,0))
+  | mat("jacket", color=(0.16,0.22,0.34), metallic=0.0, roughness=0.75)
+hand_l = box(0.03, 0.075, 0.16, at=(0.212,-0.005,0.80)) | add(box(0.02, 0.025, 0.06, at=(0.207,-0.045,0.83)))
+  | mat("skin", color=(0.86,0.66,0.54), metallic=0.0, roughness=0.55)
+hand_r = box(0.03, 0.075, 0.16, at=(-0.212,-0.005,0.80)) | add(box(0.02, 0.025, 0.06, at=(-0.207,-0.045,0.83)))
+  | mat("skin", color=(0.86,0.66,0.54), metallic=0.0, roughness=0.55)
+arm_ll = sleeve_l | add(hand_l) | subsurf(1)
+arm_lr = sleeve_r | add(hand_r) | subsurf(1)
+
+# 脚: 股関節 (±0.095, 0, 0.90)・ひざ (±0.095, 0, 0.49) で回す
+leg_ul = cone(0.056, 0.082, 0.44, segs=28, z0=0.47, at=(0.095,0,0)) | subsurf(1)
+  | mat("trousers", color=(0.33,0.34,0.36), metallic=0.0, roughness=0.8)
+leg_ur = cone(0.056, 0.082, 0.44, segs=28, z0=0.47, at=(-0.095,0,0)) | subsurf(1)
+  | mat("trousers", color=(0.33,0.34,0.36), metallic=0.0, roughness=0.8)
+shin_l = cone(0.045, 0.058, 0.43, segs=24, z0=0.07, at=(0.095,0,0))
+  | mat("trousers", color=(0.33,0.34,0.36), metallic=0.0, roughness=0.8)
+shin_r = cone(0.045, 0.058, 0.43, segs=24, z0=0.07, at=(-0.095,0,0))
+  | mat("trousers", color=(0.33,0.34,0.36), metallic=0.0, roughness=0.8)
+shoe_l = box(0.105, 0.27, 0.085, at=(0.095,-0.045,0.0425)) | bevel(all, 0.02, segs=2)
+  | mat("shoe", color=(0.10,0.08,0.07), metallic=0.0, roughness=0.5)
+shoe_r = box(0.105, 0.27, 0.085, at=(-0.095,-0.045,0.0425)) | bevel(all, 0.02, segs=2)
+  | mat("shoe", color=(0.10,0.08,0.07), metallic=0.0, roughness=0.5)
+leg_ll = shin_l | add(shoe_l) | subsurf(1)
+leg_lr = shin_r | add(shoe_r) | subsurf(1)
