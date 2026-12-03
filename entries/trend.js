@@ -37285,3 +37285,780 @@ tbody th { font-weight: 600; }
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261203-float-uscale', c: 'trend', lv: 3, date: '2026-12-03',
+  t: '浮動小数を「読み戻すと元に戻る一番短い文字」にする計算と、文字から浮動小数への読み取りを、10 のべき乗の 128 ビットの表と 1〜2 回の掛け算で一から作り、ブラウザ組み込みの変換と突き合わせる（Zig が取り込んだ Russ Cox さんの方式）',
+  y: 'ふどうしょうすうを よみもどすと もとに もどる いちばん みじかい もじに する けいさんと もじから ふどうしょうすうへの よみとりを じゅうの べきじょうの ひゃくにじゅうはちびっとの ひょうと いちから にかいの かけざんで いちから つくり ぶらうざ くみこみの へんかんと つきあわせる じぐが とりこんだ らす こっくすさんの ほうしき',
+  tags: ['Zig', 'Russ Cox', 'fpfmt', '浮動小数', 'IEEE 754', 'BigInt', 'Canvas', 'scheduler.yield'],
+  d: '2026-12-02、プログラミング言語 Zig の標準ライブラリに、浮動小数を 10 進の文字にする処理と、文字から浮動小数を読む処理を新しい方式に入れ替える変更（Marc Tiehuis さんの PR #37793「std.fmt.float: new floating-point formatting/parsing algorithm」）が取り込まれた。'
+    + '2026-12-03 の Hacker News で上位に入った（取得時 179 点・46 件のコメント）。'
+    + '元になったのは、Russ Cox さんの記事「Floating-Point Printing and Parsing Can Be Simple And Fast」（2026-01-19）の方式で、記事には Go の実装（rsc/fpfmt）が付いている。'
+    + 'PR の測定では、Zig のこれまでの方式（文字にするのは Ryū、読むのは Eisel-Lemire）と比べて、文字にする速さが約 2 倍、読む速さが 10〜20% 上がった。\n\n'
+    + 'この見本は、その方式の中心を JavaScript の BigInt で一から書いた。'
+    + '中心の部品は uscale（unrounded scaling）で、x · 2^e · 10^p を、10^p を 128 ビットで近似した表の値との掛け算で求め、丸める前の数として返す。'
+    + '丸める前の数とは、整数の部分に「端数が ½ 以上か」と「端数が 0 でも ½ ちょうどでもないか」の 2 ビットを付けた物で、ここから切り捨て・切り上げ・半分は偶数へ・半分は上へのどれにでも丸められる。'
+    + 'この 1 つの部品から、読み戻すと元に戻る一番短い表し方（JavaScript の String(x) や toExponential() と同じ決まり）、桁数を決めた表し方（toPrecision(n)）、19 桁までの 10 進数を一番近い浮動小数へ読む処理（Number(文字)）の 3 つを作った。\n\n'
+    + '上の欄に数を入れると、隣の浮動小数との境目 2 つを 10^p 倍した区間と、その中の整数のどれを選んだかを数直線で見られる。'
+    + '0.1 では区間に 0 で終わる整数があるので、0 を落として「1」× 10^-1 になる。'
+    + '2^89 のように 2 のべき乗では下の隣との間が狭く、普通に丸めた 16 桁（…901）は読み戻すと別の数になるので、1 つ上の …902 を選ぶ（Cox さんの記事の例）。'
+    + '中身の欄では、0.1 や 123.1 が本当はどんな 10 進数なのかを全部の桁で見られる（PR で足された「全部の桁を出す」書き方と同じ値）。'
+    + '下のボタンでは、2 のべき乗すべて（2098 個）と、でたらめなビットの浮動小数 10 万個について、ブラウザ組み込みの変換と 1 つ残らず同じになるかを確かめ、uscale の答えを大きな整数で正確に計算した物とも比べる。\n\n'
+    + '再現できていない所: 19 桁を超える数字の読み取りと、f32・f16・f128 などほかの大きさは扱っていない。'
+    + '64 ビットの掛け算を BigInt で書いたので、本物（PR の測定では 1 個 14〜17 ns）よりずっと遅い。'
+    + 'JavaScript の toPrecision は、ちょうど半分のときに大きい方へ丸める決まりなので、比べるときは「半分は上へ」を使った（Cox さんの FixedWidth は「半分は偶数へ」。0.125 を 2 桁にすると違いが見える）。'
+    + 'Cox さんの記事にある、余りの確かめを掛け算に変える高速化（trimZeros）や、表を小さくする工夫は入れていない。',
+  p: '丸める前の数 ⟨x⟩ は ⌊4x⌋ に「端数が残ったか」の 1 ビットを OR した整数で、0〜3 を足して 4 で割るだけで、切り捨て・半分は下へ・半分は上へ・切り上げになり、1 と「整数の部分が奇数か」を足せば半分は偶数へになる。'
+    + '10^p は pm · 2^pe（pm は 2^127 以上 2^128 未満、切り上げ）で近似し、64 ビットに左詰めした x との積の上の 64 ビットだけを使う。'
+    + '近似の誤差は下の 64 ビットの中に収まり、真ん中の 64 ビットに 1 があれば上の 64 ビットまで繰り上がらない（Cox さんが表のすべての値で確かめた）。'
+    + 'さらに pm を hi · 2^64 − lo の形で持つと、x · hi の上の 64 ビットのうち右へ捨てる部分に 1 があれば、それだけで答えが決まる。この見本の 10 万個の確かめでも、uscale の 96% ほどは 1 回目の掛け算だけで決まった。'
+    + '一番短い表し方は、隣の浮動小数との境目 2 つを 10^p 倍し（p は境目の幅が 1 以上 10 未満になるように、整数の掛け算と右シフトで求める）、間の整数から、0 で終わる物があればそれを、1 つだけならそれを、いくつもあれば元の数に一番近い物を選ぶ。'
+    + '10 万個の確かめは 50 ms ごとに scheduler.yield()（無ければ setTimeout）で区切り、画面を止めない。',
+  refs: [
+    { title: 'std.fmt.float: new floating-point formatting/parsing algorithm（Zig の PR #37793、Marc Tiehuis、2026-12-02 取り込み）', url: 'https://codeberg.org/ziglang/zig/pulls/37793' },
+    { title: 'Hacker News: Zig gets improved float parser/formatter', url: 'https://news.ycombinator.com/item?id=50733624' },
+    { title: 'Floating-Point Printing and Parsing Can Be Simple And Fast（Russ Cox、2026-01-19）', url: 'https://research.swtch.com/fp' },
+    { title: 'rsc/fpfmt（記事の Go の実装）', url: 'https://github.com/rsc/fpfmt' },
+    { title: 'ECMAScript: Number::toString（一番短い表し方の決まり）', url: 'https://tc39.es/ecma262/#sec-numeric-types-number-tostring' },
+  ],
+  html: `
+<div class="fp">
+  <div class="ctl">
+    <label for="num">数</label>
+    <input id="num" type="text" value="0.1" spellcheck="false" autocomplete="off" inputmode="decimal" aria-describedby="numNote">
+    <div class="ex" role="group" aria-label="例">
+      <button type="button" data-v="0.1">0.1</button>
+      <button type="button" data-v="0.30000000000000004">0.1+0.2</button>
+      <button type="button" data-v="123.1">123.1</button>
+      <button type="button" data-v="0.125">0.125</button>
+      <button type="button" data-v="6.189700196426902e26">2^89</button>
+      <button type="button" data-v="5e-324">5e-324</button>
+      <button type="button" data-v="1.7976931348623157e308">最大</button>
+      <button type="button" data-v="9007199254740993">2^53+1</button>
+    </div>
+  </div>
+  <p id="numNote" class="muted"></p>
+  <div class="grid">
+    <section id="sShort" aria-labelledby="hShort">
+      <h3 id="hShort">往復できる一番短い表し方</h3>
+      <canvas id="line" role="img" aria-label="数直線"></canvas>
+      <p class="big"><output id="shortOut" for="num"></output> <span id="shortCmp" class="verdict"></span></p>
+      <dl class="kv" id="shortKv"></dl>
+      <div class="tw calls">
+        <table>
+          <caption>uscale の呼び出し（10^p の表の値と掛ける）</caption>
+          <thead><tr><th scope="col">掛けた数</th><th scope="col">x（16 進）</th><th scope="col">⟨x · 2^e · 10^p⟩</th><th scope="col" class="num">掛け算</th></tr></thead>
+          <tbody id="calls"></tbody>
+        </table>
+      </div>
+      <p class="hx muted" id="tabLine"></p>
+    </section>
+    <section id="sBits" aria-labelledby="hBits">
+      <h3 id="hBits">中身（2 進数）と正確な値</h3>
+      <dl class="kv" id="bitsKv"></dl>
+      <p class="lab">正確な値（<span id="exactN"></span>）</p>
+      <div class="exact hx" id="exact" tabindex="0" role="region" aria-label="正確な値"></div>
+    </section>
+  </div>
+  <div class="grid2">
+    <section id="sFixed" aria-labelledby="hFixed">
+      <h3 id="hFixed">桁数を決めて表す</h3>
+      <div class="row">
+        <label for="nd">桁数</label>
+        <input type="range" id="nd" min="1" max="17" value="3">
+        <output id="ndOut" for="nd">3</output>
+      </div>
+      <p class="mono" id="fixedU"></p>
+      <div class="tw">
+        <table class="rounds">
+          <caption>同じ ⟨⟩ から 4 通りに丸める</caption>
+          <thead><tr><th scope="col">丸め方</th><th scope="col">整数</th><th scope="col">表した数</th></tr></thead>
+          <tbody id="rounds"></tbody>
+        </table>
+      </div>
+      <p class="verdict" id="fixedCmp"></p>
+    </section>
+    <section id="sParse" aria-labelledby="hParse">
+      <h3 id="hParse">文字から数へ（19 桁まで）</h3>
+      <dl class="kv" id="parseKv"></dl>
+      <p class="verdict" id="parseCmp"></p>
+    </section>
+  </div>
+  <section id="sBulk" aria-labelledby="hBulk">
+    <h3 id="hBulk">ブラウザ組み込みの変換と、まとめて突き合わせる</h3>
+    <div class="row">
+      <button type="button" id="run">10 万個で確かめる</button>
+      <progress id="prog" max="1" value="0" aria-label="進み具合"></progress>
+      <span id="bulkMsg" aria-live="polite"></span>
+    </div>
+    <div class="tw">
+      <table class="bulk">
+        <caption>2 のべき乗すべて（2098 個）と、でたらめなビットの浮動小数</caption>
+        <thead><tr><th scope="col">確かめた事</th><th scope="col" class="num">件数</th><th scope="col" class="num">一致</th><th scope="col" class="num">違った</th></tr></thead>
+        <tbody id="bulk"></tbody>
+      </table>
+    </div>
+    <ul id="bad" class="muted"></ul>
+    <p id="speed" class="muted"></p>
+  </section>
+  <span class="probe" aria-hidden="true"><i id="pFg"></i><i id="pMu"></i><i id="pK"></i><i id="pX"></i><i id="pU"></i><i id="pBand"></i><i id="pLine"></i></span>
+</div>
+`,
+  css: `
+:root {
+  color-scheme: light dark;
+  --fg: light-dark(#1c2128, #e3e7ed);
+  --muted: light-dark(#5b6470, #9aa3ae);
+  --bg: light-dark(#f7f8fa, #12151a);
+  --panel: light-dark(#ffffff, #1a1e24);
+  --line: light-dark(#d5dae0, #2f3540);
+  --grid: light-dark(#e6e9ee, #252a33);
+  --k: light-dark(#1d5fbf, #79aef5);
+  --x: light-dark(#b4500a, #f0a35e);
+  --u: light-dark(#8a939e, #6b7480);
+  --band: light-dark(#dcebd9, #1f3a2a);
+  --ok: light-dark(#1e7a3c, #63d08a);
+  --ng: light-dark(#b3261e, #ff8a80);
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+.fp { container-type: inline-size; padding: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.ctl > label { font-weight: 600; font-size: 13px; }
+#num { font: 14px var(--mono); padding: 3px 6px; inline-size: min(100%, 24em); min-inline-size: 0; }
+.ex { display: flex; flex-wrap: wrap; gap: 4px; }
+button { font: inherit; font-size: 12px; padding: 2px 8px; }
+section { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 10px; min-inline-size: 0; }
+h3 { margin: 0 0 4px; font-size: 13px; }
+.grid, .grid2 { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (width >= 760px) {
+  .grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+#line { display: block; inline-size: 100%; block-size: 128px; }
+.big { margin: 4px 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+#shortOut { font: 600 17px var(--mono); overflow-wrap: anywhere; }
+.verdict { font-weight: 600; font-size: 13px; margin: 4px 0 0; }
+.verdict.ok { color: var(--ok); }
+.verdict.ng { color: var(--ng); }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; margin: 4px 0; font-size: 12px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.mono, .hx, .kv code { font-family: var(--mono); }
+.hx { font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.mono { font-size: 12px; margin: 4px 0; overflow-wrap: anywhere; }
+.muted { color: var(--muted); font-size: 12px; margin: 2px 0; }
+.lab { margin: 6px 0 2px; font-size: 12px; color: var(--muted); }
+.exact { max-block-size: 9.5em; overflow: auto; border: 1px solid var(--grid); border-radius: 4px; padding: 4px 6px; }
+.exact .t { color: var(--u); }
+.tw { overflow-x: auto; max-inline-size: 100%; }
+table { inline-size: 100%; border-collapse: collapse; font-size: 12px; }
+caption { text-align: start; font-size: 11px; color: var(--muted); padding-block-end: 2px; }
+th, td { text-align: start; padding: 2px 6px; border-block-end: 1px solid var(--grid); vertical-align: top; }
+thead th { font-size: 11px; color: var(--muted); font-weight: 600; }
+tbody th { font-weight: 400; }
+.num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calls td, .rounds td { font-family: var(--mono); font-size: 11px; }
+.calls th, .calls td { white-space: nowrap; }
+.rounds td { overflow-wrap: anywhere; }
+.rounds tr.pick td, .rounds tr.pick th { color: var(--k); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; }
+#nd { accent-color: var(--k); inline-size: min(100%, 220px); }
+#ndOut { font-variant-numeric: tabular-nums; min-inline-size: 2ch; }
+#prog { inline-size: min(100%, 200px); accent-color: var(--k); }
+.bulk td.ng { color: var(--ng); font-weight: 600; }
+.bulk td.ok { color: var(--ok); }
+#bad:empty { display: none; }
+#bad { margin: 4px 0; padding-inline-start: 1.2em; font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+.probe { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+#pFg { color: var(--fg); } #pMu { color: var(--muted); } #pK { color: var(--k); } #pX { color: var(--x); }
+#pU { color: var(--u); } #pBand { color: var(--band); } #pLine { color: var(--line); }
+.thumb .ex, .thumb #numNote, .thumb #sBits, .thumb .grid2, .thumb #sBulk, .thumb .calls, .thumb #tabLine, .thumb #shortKv { display: none; }
+.thumb .fp { padding: 6px; gap: 4px; }
+.thumb #line { block-size: 112px; }
+`,
+  core() {
+    // ---- 64 ビットの整数は BigInt で持つ（Go の uint64 の代わり）
+    const M64 = (1n << 64n) - 1n;
+    const TOP = 1n << 63n;
+    const F_MIN_EXP = -1085; // 仮数を 64 ビットに左詰めしたときの、普通の数の一番小さい指数
+
+    // x のビットの長さ（bits.Len64）。x は 0 以上 2^64 未満
+    function bitLen64(x) {
+      const h = Number(x >> 32n);
+      if (h) return 64 - Math.clz32(h);
+      return 32 - Math.clz32(Number(x & 0xffffffffn));
+    }
+    // ⌊log₁₀ 2^x⌋、⌊log₂ 10^x⌋、⌊log₁₀ (3/4 · 2^x)⌋ を整数の掛け算と右シフトで出す
+    function log10Pow2(x) { return (x * 78913) >> 18; }
+    function log2Pow10(x) { return (x * 108853) >> 15; }
+    function skewed(x) { return (x * 631305 - 261663) >> 21; }
+
+    // ---- 10^p の表: 10^p ≈ pm · 2^pe、pm は 128 ビット（2^127 ≤ pm < 2^128）で切り上げ
+    // 1 回目の掛け算を切り上げにするため、pm = hi · 2^64 − lo の形で持つ
+    const POW10_MIN = -343, POW10_MAX = 341;
+    const POW10 = []; // POW10[p - POW10_MIN] = { hi, lo }
+    function bitLenBig(x) { return x.toString(2).length; }
+    function makePow10Table() {
+      for (let p = POW10_MIN; p <= POW10_MAX; p++) {
+        let pm;
+        if (p >= 0) {
+          const t = 10n ** BigInt(p);
+          const pe = bitLenBig(t) - 128; // ⌊log₂ 10^p⌋ − 127
+          pm = pe >= 0 ? (t + (1n << BigInt(pe)) - 1n) >> BigInt(pe) : t << BigInt(-pe);
+        } else {
+          const t = 10n ** BigInt(-p);
+          const k = bitLenBig(t) + 127; // −pe
+          pm = ((1n << BigInt(k)) + t - 1n) / t;
+        }
+        if (pm < (1n << 127n) || pm >= (1n << 128n)) throw new Error('表の値が 128 ビットに収まらない: ' + p);
+        const hi = (pm + M64) >> 64n;
+        POW10.push({ hi, lo: (hi << 64n) - pm });
+      }
+    }
+    makePow10Table();
+
+    // ---- 丸める前の数 ⟨x⟩ = ⌊4x⌋ に「端数が残ったか」の 1 ビットを足した物（Russ Cox さんの unrounded）
+    // 下の 2 ビットは「½ 以上か」と「½ ちょうどでも 0 ちょうどでもないか（sticky）」
+    const unFloor = (u) => u >> 2n;
+    const unRound = (u) => (u + 1n + ((u >> 2n) & 1n)) >> 2n; // 半分は偶数へ
+    const unRoundUp = (u) => (u + 2n) >> 2n;                    // 半分は上へ
+    const unCeil = (u) => (u + 3n) >> 2n;
+    function unDiv(u, d) { return (u / d) | (u & 1n) | (u % d !== 0n ? 1n : 0n); }
+    function unRsh(u, s) { return (u >> s) | (u & 1n) | ((u & ((1n << s) - 1n)) !== 0n ? 1n : 0n); }
+    function unText(u) { return `${u >> 2n}.${(u >> 1n) & 1n ? '5' : '0'}${u & 1n ? '+' : ''}`; }
+
+    // ---- 速い uscale: ⟨x · 2^e · 10^p⟩ を、表の 128 ビットの値との掛け算 1〜2 回で出す
+    // x は最上位のビットが立つように左詰めしておく
+    const scaleStats = { fast: 0, slow: 0 };
+    function prescale(e, p, lp) {
+      if (p < POW10_MIN || p > POW10_MAX) throw new Error('表の外の p: ' + p);
+      const t = POW10[p - POW10_MIN];
+      return { hi: t.hi, lo: t.lo, s: -(e + lp + 3), p, e };
+    }
+    function uscale(x, c) {
+      const prod = x * c.hi;            // 64 × 64 = 128 ビット
+      let hi = prod >> 64n;
+      const mid = prod & M64;
+      let sticky = 1n;
+      const mask = (1n << BigInt(c.s & 63)) - 1n;
+      if ((hi & mask) === 0n) {
+        // 捨てるビットが全部 0 のときだけ、2 回目の掛け算で lo の分を引いて確かめる
+        const mid2 = (x * c.lo) >> 64n;
+        sticky = ((mid - mid2) & M64) > 1n ? 1n : 0n;
+        if (mid < mid2) hi -= 1n;
+        scaleStats.slow++;
+      } else scaleStats.fast++;
+      return (hi >> BigInt(c.s)) | sticky;
+    }
+    // 比べるための、大きな整数で正確に計算する uscale（2011 年の「簡単だが遅い」方法と同じ考え）
+    const BIG10 = new Map();
+    function pow10Big(k) {
+      let v = BIG10.get(k);
+      if (v === undefined) { v = 10n ** BigInt(k); BIG10.set(k, v); }
+      return v;
+    }
+    function uscaleExact(x, c) {
+      const e = c.e, p = c.p;
+      let num = 4n * x, den = 1n;
+      if (e >= 0) num <<= BigInt(e); else den <<= BigInt(-e);
+      if (p >= 0) num *= pow10Big(p); else den *= pow10Big(-p);
+      return (num / den) | (num % den !== 0n ? 1n : 0n);
+    }
+
+    // ---- float64 とビット
+    const dv = new DataView(new ArrayBuffer(8));
+    function bitsOf(f) { dv.setFloat64(0, f); return dv.getBigUint64(0); }
+    function fromBits(b) { dv.setBigUint64(0, b); return dv.getFloat64(0); }
+    // f = m · 2^e（m は 64 ビットに左詰め）。f は 0 より大きい有限の数
+    function unpack64(f) {
+      const b = bitsOf(f);
+      let m = TOP | ((b & ((1n << 52n) - 1n)) << 11n);
+      const be = Number((b >> 52n) & 0x7ffn);
+      if (be === 0) {
+        m &= ~TOP;
+        const s = 64 - bitLen64(m);
+        return [m << BigInt(s), F_MIN_EXP - s];
+      }
+      return [m, be - 1 + F_MIN_EXP];
+    }
+    // 53 ビットの m と e から float64 を作る
+    function pack64(m, e) {
+      if ((m & (1n << 52n)) === 0n) return fromBits(m);
+      return fromBits((m & ~(1n << 52n)) | (BigInt(1075 + e) << 52n));
+    }
+
+    // ---- 桁数を決めて表す: f ≈ d · 10^q、d はちょうど n 桁（n ≤ 18）
+    // up が真なら半分は上へ（JavaScript の toPrecision と同じ）、偽なら半分は偶数へ
+    function fixedWidth(f, n, up, scale = uscale) {
+      if (n < 1 || n > 18) throw new Error('桁数は 1〜18');
+      const rnd = up ? unRoundUp : unRound;
+      const [m, e] = unpack64(f);
+      let p = n - 1 - log10Pow2(e + 63);
+      const c = prescale(e, p, log2Pow10(p));
+      const u = scale(m, c);
+      let d = rnd(u), carry = false;
+      if (d >= pow10Big(n)) { d = rnd(unDiv(u, 10n)); p -= 1; carry = true; }
+      return { d, q: 0 - p, u, p0: carry ? p + 1 : p, carry };
+    }
+
+    // ---- 往復できる一番短い表し方: f = d · 10^q
+    function trimZeros(d, q) {
+      while (d % 10n === 0n && d !== 0n) { d /= 10n; q += 1; }
+      return [d, q];
+    }
+    function shortest(f, scale = uscale) {
+      const [m, e] = unpack64(f);
+      let z = 11, p, min, skew = false;
+      if (m === TOP && e > F_MIN_EXP) {
+        // 2 のべき乗では下の隣との間が半分になる（境目が ¼ の所）
+        skew = true;
+        p = 0 - skewed(e + z);
+        min = m - (1n << BigInt(z - 2));
+      } else {
+        if (e < F_MIN_EXP) z = 11 + (F_MIN_EXP - e); // 非正規化数
+        p = 0 - log10Pow2(e + z);
+        min = m - (1n << BigInt(z - 1));
+      }
+      const max = m + (1n << BigInt(z - 1));
+      const odd = (m >> BigInt(z)) & 1n; // 仮数が奇数なら境目そのものは使えない
+      const c = prescale(e, p, log2Pow10(p));
+      const umin = scale(min, c), umax = scale(max, c);
+      const dmin = unCeil(umin + odd), dmax = unFloor(umax - odd);
+      let d = dmax / 10n, how, um = null;
+      if (d * 10n >= dmin) {
+        how = 'zero';
+        const [d2, q2] = trimZeros(d, 1 - p);
+        return { d: d2, q: q2, how, p, e, m, z, min, max, odd, skew, umin, umax, dmin, dmax, um, c };
+      }
+      d = dmin;
+      if (d < dmax) { how = 'round'; um = scale(m, c); d = unRound(um); }
+      else how = 'one';
+      return { d, q: 0 - p, how, p, e, m, z, min, max, odd, skew, umin, umax, dmin, dmax, um, c };
+    }
+
+    // ---- 文字から数へ: d · 10^p を一番近い float64 に（d は 19 桁まで）
+    // info を渡すと、途中の値（b・e・u・はみ出したか）をそこへ書く
+    function parseDecimal(d, p, scale = uscale, info = null) {
+      if (d === 0n) return 0;
+      if (d > 10n ** 19n) throw new Error('19 桁まで');
+      if (p > 308) return Infinity;
+      if (p < POW10_MIN) return 0;
+      const b = bitLen64(d);
+      const lp = log2Pow10(p);
+      let e = Math.min(1074, 53 - b - lp);
+      const x = d << BigInt(64 - b);
+      const c = prescale(e - (64 - b), p, lp);
+      let u = scale(x, c), extra = false;
+      if (info) Object.assign(info, { b, lp, e0: e, x, c, u0: u });
+      if (unRound(u) >= (1n << 53n)) { u = unRsh(u, 1n); e -= 1; extra = true; }
+      if (info) Object.assign(info, { e, u, extra, m: unRound(u) });
+      if (0 - e > 971) return Infinity;
+      return pack64(unRound(u), 0 - e);
+    }
+    // 文字を d と p に分ける。19 桁を超える・形が違うときは null
+    function splitDecimal(str) {
+      const mt = /^\s*([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?\s*$/.exec(str);
+      if (!mt || (mt[2] === '' && (mt[3] === undefined || mt[3] === ''))) return null;
+      let digits = (mt[2] + (mt[3] || '')).replace(/^0+/, '');
+      let p = (mt[4] ? parseInt(mt[4], 10) : 0) - (mt[3] || '').length;
+      const t = /0+$/.exec(digits);
+      if (t) { digits = digits.slice(0, t.index); p += t[0].length; }
+      if (digits.length > 19) return { neg: mt[1] === '-', tooLong: true, digits };
+      if (!Number.isFinite(p) || Math.abs(p) > 1e6) return null;
+      return { neg: mt[1] === '-', d: digits === '' ? 0n : BigInt(digits), p, digits };
+    }
+
+    // ---- 表示と比べるための道具
+    // 正確な値（2 進数の float64 は必ず有限の桁の 10 進数で書ける）
+    function exactDecimal(f) {
+      const [m, e] = unpack64(f);
+      // 64 ビットの m を、下の 0 を落として小さくする
+      let mm = m, ee = e;
+      while ((mm & 1n) === 0n) { mm >>= 1n; ee += 1; }
+      if (ee >= 0) return (mm << BigInt(ee)).toString();
+      const k = -ee;
+      const s = (mm * 5n ** BigInt(k)).toString().padStart(k + 1, '0');
+      return (s.slice(0, s.length - k) + '.' + s.slice(s.length - k)).replace(/0+$/, '').replace(/\.$/, '');
+    }
+    // JavaScript の数の文字（"1.25e-7" や "0.00012"）を、先頭の数字と 10 の指数に直す
+    function sciOf(s) {
+      let [mant, ex] = s.replace(/^-/, '').split('e');
+      let exp = ex ? parseInt(ex, 10) : 0;
+      const [ip, fp = ''] = mant.split('.');
+      const all = ip + fp;
+      exp += ip.length - 1;
+      let k = 0;
+      while (k < all.length - 1 && all[k] === '0') k++;
+      return { dig: all.slice(k), exp: exp - k };
+    }
+    function sciOfDQ(d, q) { const s = d.toString(); return { dig: s, exp: q + s.length - 1 }; }
+    // 先頭の数字と指数を、JavaScript の Number の文字と同じ書き方にする
+    function jsText(dig, exp) {
+      const k = dig.length, n = exp + 1;
+      if (k <= n && n <= 21) return dig + '0'.repeat(n - k);
+      if (0 < n && n <= 21) return dig.slice(0, n) + '.' + dig.slice(n);
+      if (-6 < n && n <= 0) return '0.' + '0'.repeat(-n) + dig;
+      const ee = (n - 1 < 0 ? '-' : '+') + Math.abs(n - 1);
+      return k === 1 ? dig + 'e' + ee : dig[0] + '.' + dig.slice(1) + 'e' + ee;
+    }
+    function hex64(x) { return x.toString(16).padStart(16, '0'); }
+
+    // 決まった種から 32 ビットの乱数を出す（xorshift32）
+    function rng32(seed) {
+      let s = (seed >>> 0) || 1;
+      return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s; };
+    }
+    // でたらめなビットの、0 より大きい有限の float64（指数はどれも同じくらい出る）
+    function randomDouble(r) {
+      for (;;) {
+        const hi = r() & 0x7fffffff, lo = r();
+        const f = fromBits((BigInt(hi) << 32n) | BigInt(lo));
+        if (Number.isFinite(f) && f > 0) return f;
+      }
+    }
+    // 隣の float64 との真ん中のすぐそばにある 19 桁の 10 進数の文字（読み取りの難しい所）
+    function nearMidText(f, r) {
+      const b = bitsOf(f);
+      if (b + 1n >= 0x7ff0000000000000n) return null;
+      const g = fromBits(b + 1n);
+      // 真ん中 (f + g) / 2 = sum · 2^(e0 − 1) を正確な分数 num / den で持つ
+      const [m1, e1] = unpack64(f), [m2, e2] = unpack64(g);
+      const e0 = Math.min(e1, e2);
+      const sum = (m1 << BigInt(e1 - e0)) + (m2 << BigInt(e2 - e0));
+      const ee = e0 - 1;
+      let num = sum, den = 1n;
+      if (ee >= 0) num <<= BigInt(ee); else den <<= BigInt(-ee);
+      // 10^k · num / den が [10^18, 10^19) に入る k を探し、19 桁で切って −1・0・+1 ずらす
+      let k = 18 - Math.floor(Math.log10(f));
+      const scaled = () => (k >= 0 ? num * pow10Big(k) / den : num / (den * pow10Big(-k)));
+      let v = scaled();
+      while (v >= 10n ** 19n) { k--; v = scaled(); }
+      while (v < 10n ** 18n) { k++; v = scaled(); }
+      const delta = BigInt((r() % 3) - 1); // −1・0・+1
+      v += delta;
+      if (v >= 10n ** 19n || v < 10n ** 18n) return null;
+      return v.toString() + 'e' + (-k);
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const numIn = $('num'), cv = $('line'), g = cv.getContext('2d');
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+
+    function el(tag, attrs, ...kids) {
+      const n = document.createElement(tag);
+      if (attrs) for (const [k, v] of Object.entries(attrs)) {
+        if (k === 'class') n.className = v; else n.setAttribute(k, v);
+      }
+      for (const k of kids) if (k !== null && k !== undefined) n.append(k instanceof Node ? k : String(k));
+      return n;
+    }
+    function kv(dl, rows) {
+      dl.replaceChildren();
+      for (const [k, v] of rows) dl.append(el('dt', null, k), el('dd', null, v));
+    }
+    function code(t) { return el('code', null, t); }
+    function verdict(node, ok, text) {
+      node.textContent = (ok ? '✓ ' : '✗ ') + text;
+      node.className = 'verdict ' + (ok ? 'ok' : 'ng');
+    }
+    // d · 10^q を「1.231 × 10^2」と JavaScript の書き方の 2 通りで
+    function dqText(d, q) { const s = sciOfDQ(d, q); return jsText(s.dig, s.exp); }
+
+    // ---- 今の数
+    let cur = 0.1, curNeg = false, curSplit = null;
+    function readInput() {
+      const str = numIn.value;
+      const sp = splitDecimal(str);
+      curSplit = sp;
+      let f, note = '';
+      if (sp && !sp.tooLong) {
+        f = parseDecimal(sp.d, sp.p);
+        if (sp.neg) f = -f;
+      } else {
+        f = Number(str.trim());
+        if (sp && sp.tooLong) note = '数字が 19 桁を超えるので、この見本の読み取りは使わず、Number() で読んだ値を使っている。';
+      }
+      if (Number.isNaN(f) || str.trim() === '') { $('numNote').textContent = '数として読めない。例のボタンを押すか、1.5e-7 のように入れる。'; return null; }
+      if (!Number.isFinite(f)) { $('numNote').textContent = '無限大になった（float64 の最大は 1.7976931348623157e308）。'; return null; }
+      if (f === 0) { $('numNote').textContent = '0 は特別な書き方（指数も仮数も 0）なので、計算の前に別に扱う。0 でない数を入れる。'; return null; }
+      $('numNote').textContent = note;
+      return f;
+    }
+
+    // ---- 色（light-dark() を解いた色を、隠した要素から読む）
+    function col(id) { return getComputedStyle($(id)).color; }
+
+    // ---- 数直線: 隣の数との境目を 10^p 倍した区間と、その中の整数
+    let lastShort = null;
+    function sizeCanvas() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      return dpr;
+    }
+    function drawLine(s) {
+      const dpr = sizeCanvas();
+      const W = cv.width / dpr, H = cv.height / dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      if (!s || W < 20) return;
+      const C = { fg: col('pFg'), mu: col('pMu'), k: col('pK'), x: col('pX'), u: col('pU'), band: col('pBand'), line: col('pLine') };
+      // t · 2^e · 10^p を、基準の整数 B からの距離（小数）で出す
+      const e = s.e, p = s.p, B = s.dmin;
+      let mulN = 1n, den = 1n;
+      if (e >= 0) mulN <<= BigInt(e); else den <<= BigInt(-e);
+      if (p >= 0) mulN *= pow10Big(p); else den *= pow10Big(-p);
+      const rel = (t) => Number(((t * mulN - B * den) * 1000000n) / den) / 1e6;
+      const lowN = 2n * s.min - s.m, highN = 2n * s.max - s.m;
+      const a = rel(s.min), b = rel(s.max), fx = rel(s.m), ln = rel(lowN), hn = rel(highN);
+      const span = hn - ln, L = ln - span * 0.08, R = hn + span * 0.08;
+      const X = (v) => 8 + (v - L) / (R - L) * (W - 16);
+      const yA = Math.round(H * 0.52);
+      g.font = '11px system-ui, sans-serif';
+      g.textBaseline = 'alphabetic';
+      // 使える区間
+      g.fillStyle = C.band;
+      g.fillRect(X(a), yA - 18, X(b) - X(a), 36);
+      g.strokeStyle = C.k; g.lineWidth = 1; g.setLineDash([4, 3]);
+      for (const v of [a, b]) { g.beginPath(); g.moveTo(X(v) + 0.5, yA - 26); g.lineTo(X(v) + 0.5, yA + 26); g.stroke(); }
+      g.setLineDash([]);
+      // 軸
+      g.strokeStyle = C.mu; g.beginPath(); g.moveTo(4, yA + 0.5); g.lineTo(W - 4, yA + 0.5); g.stroke();
+      // 整数の目盛り
+      const i0 = Math.ceil(L), i1 = Math.floor(R);
+      const step = Math.max(1, Math.ceil(22 / Math.max(1e-9, X(1) - X(0))));
+      for (let i = i0; i <= i1; i++) {
+        const v = B + BigInt(i), x = Math.round(X(i)) + 0.5;
+        const ten = v % 10n === 0n;
+        const inside = v >= s.dmin && v <= s.dmax;
+        g.strokeStyle = inside ? C.fg : C.u;
+        g.beginPath(); g.moveTo(x, yA - (ten ? 9 : 5)); g.lineTo(x, yA + (ten ? 9 : 5)); g.stroke();
+        if (inside) { g.fillStyle = C.fg; g.beginPath(); g.arc(x, yA, 2.4, 0, Math.PI * 2); g.fill(); }
+        if ((i - i0) % step === 0 || ten) {
+          const lab = '…' + (v % 100n).toString().padStart(2, '0');
+          g.fillStyle = inside ? C.fg : C.mu; g.textAlign = 'center';
+          g.fillText(lab, x, yA + 22);
+        }
+      }
+      // 選んだ整数
+      const pick = s.how === 'zero' ? (s.dmax / 10n) * 10n : (s.how === 'round' ? unRound(s.um) : s.dmin);
+      const xp = X(Number(pick - B));
+      g.strokeStyle = C.k; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(xp, yA, 6, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1;
+      // 元の数と隣の数
+      const tri = (x, up, color) => { g.fillStyle = color; g.beginPath(); if (up) { g.moveTo(x, yA - 4); g.lineTo(x - 5, yA - 13); g.lineTo(x + 5, yA - 13); } else { g.moveTo(x, yA - 4); g.lineTo(x - 4, yA - 11); g.lineTo(x + 4, yA - 11); } g.fill(); };
+      tri(X(fx), true, C.x);
+      tri(X(ln), false, C.u); tri(X(hn), false, C.u);
+      g.textAlign = 'center';
+      g.fillStyle = C.x; g.fillText('元の数', X(fx), yA - 30);
+      g.fillStyle = C.mu;
+      const lnx = Math.max(X(ln), 22), hnx = Math.min(X(hn), W - 22);
+      g.fillText('下の隣', lnx, yA - 16); g.fillText('上の隣', hnx, yA - 16);
+      // 見出し
+      const lab1 = `× 10^${p} した目盛り（整数の下 2 桁）`, lab2 = '点線の間 = 読み戻すと元の数になる';
+      g.textAlign = 'start'; g.fillStyle = C.mu;
+      g.fillText(lab1, 6, 12);
+      // 幅が足りないときは、2 つ目の説明を下の段へ回す
+      const fits = g.measureText(lab1).width + g.measureText(lab2).width + 24 <= W;
+      g.textAlign = 'end'; g.fillStyle = C.k;
+      g.fillText(lab2, W - 6, fits ? 12 : H - 4);
+      g.textAlign = 'start';
+      g.fillText('○ 選んだ整数', 6, H - 4);
+      cv.setAttribute('aria-label', `数直線。元の数を 10^${p} 倍した位置と、隣の浮動小数との境目 2 つ。境目の間の整数は ${s.dmin} から ${s.dmax} で、${pick} を選んだ。`);
+    }
+
+    // ---- 画面を作り直す
+    function render() {
+      const f = readInput();
+      for (const id of ['sShort', 'sBits', 'sFixed', 'sParse']) $(id).hidden = f === null;
+      if (f === null) { lastShort = null; drawLine(null); return; }
+      cur = Math.abs(f); curNeg = f < 0;
+      const sign = curNeg ? '-' : '';
+      // 最短
+      const rec = [];
+      const scale = (x, c) => { const f0 = scaleStats.fast; const u = uscale(x, c); rec.push({ x, u, one: scaleStats.fast > f0 }); return u; };
+      const s = shortest(cur, scale);
+      lastShort = s;
+      const mine = sciOfDQ(s.d, s.q), js = sciOf(cur.toExponential());
+      $('shortOut').textContent = sign + jsText(mine.dig, mine.exp);
+      verdict($('shortCmp'), mine.dig === js.dig && mine.exp === js.exp, `String(x) は ${String(f)}`);
+      const howText = {
+        zero: '0 で終わる整数がある → その 0 を落とす（1 桁短くなる）',
+        one: '使える整数が 1 つだけ → それを使う',
+        round: '使える整数がいくつもある → 元の数に一番近い物（⟨m · 2^e · 10^p⟩ を丸める）',
+      }[s.how];
+      const rows = [
+        ['p', `${s.p}（境目の幅 × 10^p が 1 以上 10 未満になる数）`],
+        ['下の境目 × 10^p', code(unText(s.umin))],
+        ['上の境目 × 10^p', code(unText(s.umax))],
+        ['使える整数', `${s.dmin} 〜 ${s.dmax}（${s.dmax - s.dmin + 1n} 個）`],
+        ['選び方', howText],
+      ];
+      if (s.skew) rows.push(['2 のべき乗', '下の隣との間が上の半分なので、下の境目が近い（丸めた値が使えないことがある）']);
+      if (s.odd) rows.push(['仮数が奇数', '境目ちょうどの数を読むと隣の数（仮数が偶数の方）になるので、境目は使えない']);
+      kv($('shortKv'), rows);
+      const names = ['下の境目', '上の境目', '元の数'];
+      $('calls').replaceChildren(...rec.map((r, i) => el('tr', null,
+        el('th', { scope: 'row' }, names[i] || ''), el('td', null, hex64(r.x)), el('td', null, unText(r.u)),
+        el('td', { class: 'num' }, r.one ? '1 回' : '2 回'))));
+      const c = s.c;
+      $('tabLine').textContent = `10^${s.p} ≈ (hi · 2^64 − lo) · 2^${log2Pow10(s.p) - 127}　hi = ${hex64(c.hi)}　lo = ${hex64(c.lo)}　右へ ${c.s} ビット`;
+      drawLine(s);
+      if (THUMB) return;
+      // 中身
+      const bits = bitsOf(f);
+      const be = Number((bits >> 52n) & 0x7ffn), frac = bits & ((1n << 52n) - 1n);
+      const m53 = be === 0 ? frac : frac | (1n << 52n), e53 = be === 0 ? -1074 : be - 1075;
+      kv($('bitsKv'), [
+        ['64 ビット', code('0x' + hex64(bits))],
+        ['符号', curNeg ? '1（負）' : '0（正）'],
+        ['指数のビット', `${be}${be === 0 ? '（0 = 非正規化数。2^-1074 の刻みで 0 まで続く）' : ''}`],
+        ['仮数 m', code(`${m53}（0x${m53.toString(16)}）`)],
+        ['値', code(`m × 2^${e53}`)],
+      ]);
+      const ex = exactDecimal(cur);
+      const exDigits = ex.replace('.', '').replace(/^0+/, '').length;
+      $('exactN').textContent = `有効数字 ${exDigits} 桁`;
+      const box = $('exact');
+      box.replaceChildren(sign + ex);
+      // 固定の桁数
+      renderFixed();
+      // 文字から数へ
+      const sp = curSplit;
+      if (sp && !sp.tooLong) {
+        const info = {};
+        const got0 = parseDecimal(sp.d, sp.p, uscale, info);
+        const got = sp.neg ? -got0 : got0;
+        const want = Number(numIn.value.trim());
+        const rowsP = [
+          ['数字と指数', code(`d = ${sp.d}、10^${sp.p}`)],
+        ];
+        if (info.c) {
+          rowsP.push(
+            ['2 の指数を決める', code(`d のビット ${info.b}、⌊log₂ 10^${sp.p}⌋ = ${info.lp} → e = ${info.e0}`)],
+            ['⟨d · 10^p · 2^e⟩', code(unText(info.u0))],
+          );
+          if (info.extra) rowsP.push(['1 ビット多い', code(`2^53 以上になったので右へ 1 ずらす → ${unText(info.u)}`)]);
+          rowsP.push(['半分は偶数へ丸めた仮数', code(`${info.m}（53 ビット）`)], ['できた数', code(`${sp.neg ? '−' : ''}${info.m} × 2^${0 - info.e} = ${String(got)}`)]);
+        } else rowsP.push(['できた数', code(String(got))]);
+        kv($('parseKv'), rowsP);
+        verdict($('parseCmp'), Object.is(got, want), `Number("${numIn.value.trim()}") と${Object.is(got, want) ? '同じ' : '違う'}（${String(want)}）`);
+      } else {
+        kv($('parseKv'), [['数字', sp && sp.tooLong ? `${sp.digits.length} 桁（19 桁を超えるので、この見本では扱わない）` : '—']]);
+        $('parseCmp').textContent = ''; $('parseCmp').className = 'verdict';
+      }
+    }
+
+    function renderFixed() {
+      const n = +$('nd').value;
+      $('ndOut').textContent = String(n);
+      $('nd').setAttribute('aria-valuetext', `${n} 桁`);
+      const up = fixedWidth(cur, n, true), ev = fixedWidth(cur, n, false);
+      const sign = curNeg ? '-' : '';
+      const u = up.carry ? unDiv(up.u, 10n) : up.u;
+      const pp = up.carry ? up.p0 - 1 : up.p0;
+      $('fixedU').textContent = `⟨x · 10^${pp}⟩ = ${unText(u)}` + (up.carry ? `（10^${up.p0} では ${n + 1} 桁になったので 10 で割った）` : '');
+      const modes = [
+        ['切り捨て', unFloor(u), ''],
+        ['半分は偶数へ（Cox さんの FixedWidth）', ev.d, 'ev'],
+        ['半分は上へ（toPrecision と同じ）', up.d, 'up'],
+        ['切り上げ', unCeil(u), ''],
+      ];
+      $('rounds').replaceChildren(...modes.map(([name, d, k]) => {
+        const val = d >= pow10Big(n) ? '（桁あふれ）' : sign + dqText(d, 0 - pp);
+        return el('tr', { class: k === 'up' ? 'pick' : '' }, el('th', { scope: 'row' }, name), el('td', null, String(d)), el('td', null, val));
+      }));
+      const a = sciOfDQ(up.d, up.q), b = sciOf((curNeg ? -cur : cur).toPrecision(n));
+      verdict($('fixedCmp'), a.dig === b.dig && a.exp === b.exp, `toPrecision(${n}) は ${(curNeg ? -cur : cur).toPrecision(n)}`);
+    }
+
+    numIn.addEventListener('input', render);
+    $('nd').addEventListener('input', () => { if (lastShort) renderFixed(); });
+    for (const b of document.querySelectorAll('.ex button')) b.addEventListener('click', () => { numIn.value = b.dataset.v; render(); });
+    new ResizeObserver(() => drawLine(lastShort)).observe(cv);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawLine(lastShort));
+
+    // ---- まとめて確かめる
+    const pause = () => ('scheduler' in window && 'yield' in window.scheduler) ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0));
+    let running = false;
+    async function bulk() {
+      if (running) return;
+      running = true;
+      const btn = $('run'); btn.disabled = true;
+      const N = 100000;
+      const r = rng32((Math.random() * 4294967296) >>> 0);
+      const xs = [];
+      for (let k = -1074; k <= 1023; k++) xs.push(2 ** k);
+      for (let i = 0; i < N; i++) xs.push(randomDouble(r));
+      const T = {
+        short: ['最短の表し方 と toExponential()', 0, 0],
+        back: ['最短の文字を読み戻すと元の数', 0, 0],
+        fixed: ['桁数（1〜17 をでたらめに）と toPrecision(n)', 0, 0],
+        mid: ['隣との真ん中のすぐそばの 19 桁の文字 と Number()', 0, 0],
+        exact: ['uscale を正確な大きな整数の計算に替えた版と同じ答え（50 個に 1 個）', 0, 0],
+      };
+      const bad = [];
+      const miss = (k, msg) => { T[k][2]++; if (bad.length < 5) bad.push(msg); };
+      const show = () => $('bulk').replaceChildren(...Object.values(T).map(([name, n, ng]) => el('tr', null,
+        el('th', { scope: 'row' }, name), el('td', { class: 'num' }, n.toLocaleString('ja-JP')),
+        el('td', { class: 'num ok' }, (n - ng).toLocaleString('ja-JP')), el('td', { class: 'num' + (ng ? ' ng' : '') }, ng.toLocaleString('ja-JP')))));
+      scaleStats.fast = 0; scaleStats.slow = 0;
+      const t0 = performance.now();
+      let deadline = performance.now() + 50;
+      for (let i = 0; i < xs.length; i++) {
+        const x = xs[i];
+        const s = shortest(x);
+        const a = sciOfDQ(s.d, s.q), b = sciOf(x.toExponential());
+        T.short[1]++; if (a.dig !== b.dig || a.exp !== b.exp) miss('short', `${x}: ${a.dig}e${a.exp}`);
+        T.back[1]++; const back = parseDecimal(s.d, s.q); if (back !== x) miss('back', `${x} → ${back}`);
+        const n = 1 + (r() % 17);
+        const fw = fixedWidth(x, n, true), c = sciOfDQ(fw.d, fw.q), d = sciOf(x.toPrecision(n));
+        T.fixed[1]++; if (c.dig !== d.dig || c.exp !== d.exp) miss('fixed', `${x} ${n} 桁: ${c.dig}e${c.exp}`);
+        const txt = nearMidText(x, r);
+        if (txt) { const sp = splitDecimal(txt); T.mid[1]++; const got = parseDecimal(sp.d, sp.p); if (got !== Number(txt)) miss('mid', `${txt} → ${got}`); }
+        if (i % 50 === 0) {
+          const s2 = shortest(x, uscaleExact);
+          T.exact[1]++; if (s2.d !== s.d || s2.q !== s.q) miss('exact', `${x}`);
+        }
+        if (performance.now() >= deadline) {
+          $('prog').value = (i + 1) / xs.length;
+          $('bulkMsg').textContent = `${(i + 1).toLocaleString('ja-JP')} / ${xs.length.toLocaleString('ja-JP')}`;
+          show();
+          await pause();
+          deadline = performance.now() + 50;
+        }
+      }
+      const total = performance.now() - t0;
+      const oneRate = scaleStats.fast / Math.max(1, scaleStats.fast + scaleStats.slow);
+      $('prog').value = 1;
+      show();
+      const ng = Object.values(T).reduce((s, t) => s + t[2], 0);
+      $('bulkMsg').textContent = ng ? `違いが ${ng} 件あった` : `全部一致（${(total / 1000).toFixed(1)} 秒）`;
+      $('bad').replaceChildren(...bad.map((t) => el('li', null, t)));
+      // 速さ: 同じ 2 万個の最短の表し方を、速い uscale と正確な uscale で
+      await pause();
+      const sub = xs.slice(2098, 2098 + 20000);
+      let tf = performance.now(); for (const x of sub) shortest(x); tf = performance.now() - tf;
+      await pause();
+      let te = performance.now(); for (const x of sub) shortest(x, uscaleExact); te = performance.now() - te;
+      $('speed').textContent = `uscale のうち ${(oneRate * 100).toFixed(1)}% は 1 回目の掛け算だけで決まった。`
+        + `最短の表し方 1 個あたり: 表を使う uscale ${(tf / sub.length * 1000).toFixed(2)} µs、大きな整数で正確に計算する uscale ${(te / sub.length * 1000).toFixed(2)} µs`
+        + `（この見本は 64 ビットの掛け算を BigInt で書いたので、PR の測定の 1 個 14〜17 ns よりずっと遅い）。`;
+      btn.disabled = false;
+      running = false;
+    }
+    $('run').addEventListener('click', bulk);
+
+    render();
+    if (THUMB) {
+      const demo = ['0.1', '6.189700196426902e26', '5e-324', '123.1', '0.30000000000000004'];
+      let k = 0;
+      setInterval(() => { k = (k + 1) % demo.length; numIn.value = demo[k]; render(); }, 2400);
+    }
+  },
+});
