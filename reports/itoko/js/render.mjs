@@ -185,19 +185,24 @@ const hash1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; retur
 // ---------------------------------------------------------------- 光（カットの光: 昼と夕方）
 //   空と雲: skyTop・skyHor は sRGB、cloudLit・cloudShade は直線の値。paperT: 障子の紙を透ける光の割合。rimK: 逆光の縁の光
 //   volK・volG: 光の筋の空気の濃さと、前へ散る強さ。dustK: 埃の明るさ。bloomK・flareK: にじみとゴースト
-//   sat・lift・gain: 色の調子（彩度、暗い所に足す色、明るい所に掛ける色）
+//   sat・lift・gain: 色の調子（彩度、暗い所に足す色、明るい所に掛ける色）。streakK: 明るい所から横に伸びる光の線。vigK: 周辺の暗さ
+//   sunGlowK: 太陽の方のまぶしさ（太陽が画面の外や障子の向こうにあっても、その方の明るい所ほど暖かく光る）
+//   2026-12-03 作者「レンズ効果、太陽の効果、光の効果にもっとこだわってもいい」: 逆光の縁・光の筋・埃・にじみ・ゴーストを 3〜6 割強め、
+//   横の光の線と周辺の暗さの強さを足した
 const LIGHTS = {
   day: {
     sun: [1.0, 0.95, 0.86], sunK: 2.6, ambSky: [0.5, 0.6, 0.78], ambGround: [0.36, 0.3, 0.24], indoorMin: 0.42,
     skyTop: [0.16, 0.4, 0.84], skyHor: [0.76, 0.87, 0.97], skyGain: 1.2, cloudLit: [1.25, 1.22, 1.16], cloudShade: [0.46, 0.53, 0.68],
-    char: [1.0, 0.98, 0.95], haze: 0.006, back: 0.42, expo: 1.0, paperT: 0.3, rimK: 0.7,
-    volK: 0.1, volG: 0.55, dustK: 1.2, bloomK: 0.12, flareK: 0.5, sat: 1.14, lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.96],
+    char: [1.0, 0.98, 0.95], haze: 0.006, back: 0.42, expo: 1.0, paperT: 0.3, rimK: 0.95,
+    volK: 0.15, volG: 0.6, dustK: 1.6, bloomK: 0.28, flareK: 0.75, sat: 1.14, lift: [0.0, 0.006, 0.016], gain: [1.02, 1.0, 0.96],
+    streakK: 0.3, vigK: 0.46, sunGlowK: 0.35,
   },
   evening: {
     sun: [1.0, 0.62, 0.32], sunK: 3.6, ambSky: [0.34, 0.3, 0.4], ambGround: [0.24, 0.17, 0.13], indoorMin: 0.28,
     skyTop: [0.24, 0.26, 0.52], skyHor: [1.1, 0.62, 0.38], skyGain: 0.95, cloudLit: [1.4, 0.74, 0.44], cloudShade: [0.34, 0.27, 0.4],
-    char: [0.86, 0.72, 0.62], haze: 0.008, back: 0.62, expo: 1.05, paperT: 0.34, rimK: 0.9,
-    volK: 0.12, volG: 0.6, dustK: 1.4, bloomK: 0.14, flareK: 0.6, sat: 1.15, lift: [0.016, 0.006, 0.02], gain: [1.04, 0.97, 0.9],
+    char: [0.86, 0.72, 0.62], haze: 0.008, back: 0.62, expo: 1.05, paperT: 0.34, rimK: 1.15,
+    volK: 0.18, volG: 0.65, dustK: 1.9, bloomK: 0.32, flareK: 0.9, sat: 1.15, lift: [0.016, 0.006, 0.02], gain: [1.04, 0.97, 0.9],
+    streakK: 0.45, vigK: 0.5, sunGlowK: 0.7,
   },
 };
 // 材質ごとの照り（磨いた木・漆）
@@ -213,7 +218,7 @@ const NEAR = 0.04, FAR = 400, DUST = 900;
 // 六畳の部屋の箱（glTF の座標。Blender の sets.py の RX 1.8・RY 1.35・天井 2.4 を写した）。光の筋はこの中の空気だけ
 const ROOM_BOX = [[-1.82, 0.0, -1.37], [1.82, 2.42, 1.37]];
 const MOUTH_OPEN = 0.6;
-const GARDEN = /^m_(bark|blossom|pine|leaf|stone|moss)$/;   // 庭の木と石の材質   // 話す口の開き（あいうえお の形の重み）。1 だと叫ぶほど開く。涙ぐんで静かに話す場面なので小さく
+const GARDEN = /^m_(bark|blossom|pine|leaf|stone|moss|shrub|hedge|maple|tree_far|gravel|water)$/;   // 庭の木と石の材質（夕方は影を落とさない）   // 話す口の開き（あいうえお の形の重み）。1 だと叫ぶほど開く。涙ぐんで静かに話す場面なので小さく
 
 // ---------------------------------------------------------------- シェーダー
 const LIGHT = `
@@ -458,8 +463,8 @@ void main() {
 const FS_POST = `#version 300 es
 precision highp float; precision highp sampler2D;
 ${HASH}
-uniform sampler2D C, V; uniform highp sampler2D D; uniform vec2 R, sunUV; uniform float fade, expo, T, distK, caK, bloomK, flareK, sunOn, sat;
-uniform vec3 lift, gain;
+uniform sampler2D C, V; uniform highp sampler2D D; uniform vec2 R, sunUV; uniform float fade, expo, T, distK, caK, bloomK, flareK, sunOn, sat, streakK, vigK;
+uniform vec3 lift, gain; uniform vec2 sunRaw; uniform float sunGlowK;
 out vec4 O;
 vec2 bend(vec2 uv, float k) { vec2 c = (uv - .5) * vec2(R.x / R.y, 1.); float r2 = dot(c, c), m = .25 * (R.x * R.x / (R.y * R.y) + 1.); return .5 + (uv - .5) * (1. + k * r2) / (1. + k * m); }
 vec3 bright(vec2 uv, float lod, float thr) { return max(textureLod(C, uv, lod).rgb * expo - thr, 0.); }
@@ -482,6 +487,18 @@ void main() {
   vec2 hv = normalize(gv + 1e-5) * .36; float hw = pow(max(1. - length(d + hv - .5) / .7, 0.), 5.);
   fl += bright(d + hv, 4., 1.6) * hw * vec3(1., .85, .9) * .5;
   col += fl * flareK * .35;
+  // 横に伸びる光の線（シネマのレンズで、とても明るい所から横に出る筋）: 横に 12 か所、粗い mip の明るい所を、離れるほど弱く足す
+  vec3 st = vec3(0.);
+  for (int i = 1; i <= 12; i++) {
+    float o = float(i) * .018, w = exp(-float(i) * .3);
+    st += (bright(d + vec2(o, 0.), 3., .95) + bright(d - vec2(o, 0.), 3., .95)) * w;
+  }
+  col += st * vec3(.75, .85, 1.) * streakK * .12;
+  // 太陽の方のまぶしさ: 太陽が前にある時（画面の外や、障子の紙の向こうでも）、その方の明るい所ほど暖かい光を足す。影は暗いまま
+  if (sunGlowK > 0.) {
+    float lg = length((uv - sunRaw) * vec2(R.x / R.y, 1.)), lumC = dot(col, vec3(.2126, .7152, .0722));
+    col += vec3(1., .8, .55) * sunGlowK * exp(-lg * 1.8) * smoothstep(.3, 1.1, lumC) * .45;
+  }
   // 太陽の光芒: 太陽が画面にあり、何にも隠れていない分だけ
   if (sunOn > 0.) {
     float vis = 0.;
@@ -505,7 +522,7 @@ void main() {
   float lum = dot(col, vec3(.2126, .7152, .0722));
   col = max(mix(vec3(lum), col, sat), 0.);
   col = col * gain + lift * (1. - col);
-  col *= .6 + .4 * pow(16. * uv.x * uv.y * (1. - uv.x) * (1. - uv.y), .22);
+  col *= 1. - vigK + vigK * pow(16. * uv.x * uv.y * (1. - uv.x) * (1. - uv.y), .22);
   col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)) + (hash(gl_FragCoord.xy + fract(T * 7.) * 517.) - .5) * .014;
   O = vec4(col * fade, 1.);
 }`;
@@ -624,7 +641,8 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     for (let i = 0; i < S; i++) for (let j = 0; j < S * 2; j++) { const a = i * (S * 2 + 1) + j, b = a + S * 2 + 1; I2.push(a, a + 1, b, a + 1, b + 1, b); }
     return staticMesh(Float32Array.from(P2), Float32Array.from(N2), false, Float32Array.from(U2), Uint16Array.from(I2));
   })();
-  const ballMats = [{ name: 'otedama0', kind: 3, base: [0.75, 0.15, 0.2], tex: white }, { name: 'otedama1', kind: 3, base: [0.2, 0.35, 0.65], tex: white }];
+  // お手玉は 1 人 2 個（政子 0・2、芳子 1・3）。色は scene7.py の OTEDAMA_COLORS と同じ（赤・藍・山吹・萌黄）
+  const ballMats = [[0.75, 0.15, 0.2], [0.2, 0.35, 0.65], [0.86, 0.62, 0.22], [0.30, 0.55, 0.36]].map((base, i) => ({ name: 'otedama' + i, kind: 3, base, tex: white }));
 
   // ---- 動きのデータ ----
   const tview = (r) => new TYPES[r.t](A.tbin, r.o, r.n);
@@ -851,7 +869,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
   const shojiBase = A.set.nodes.shoji0 || [0, 0, 0];
   // near: 手前を切る距離（m）。壁の外にカメラを置くカット（小津の撮り方、2026-12-03）は大きくして壁を切る
   const camV = { pos: [0, 0, 0], fwd: [0, 0, -1], up: [0, 1, 0], fov: [0.6], near: [NEAR] };
-  const propM = { cert: new Float32Array(16), otedama0: new Float32Array(16), otedama1: new Float32Array(16) };
+  const propM = { cert: new Float32Array(16), otedama0: new Float32Array(16), otedama1: new Float32Array(16), otedama2: new Float32Array(16), otedama3: new Float32Array(16) };
   const stats = { draws: 0 };
 
   function state(t) {
@@ -882,7 +900,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const shojiM = trs([shojiBase[0] + cur.shoji, shojiBase[1], shojiBase[2]], [0, 0, 0, 1]);
     for (const p of setParts) { if (p.mat.kind === 2 && !withSky) continue; fn(p, p.mat, p.node ? shojiM : IDENT); }
     if (cur.props.cert) fn(cert, certMat, cur.props.cert);
-    ['otedama0', 'otedama1'].forEach((k, i) => { if (cur.props[k]) fn(ball, ballMats[i], cur.props[k]); });
+    ballMats.forEach((m) => { if (cur.props[m.name]) fn(ball, m, cur.props[m.name]); });
   }
   function bindCharMat(prog, c, m, outlinePass) {
     const bind = (unit, t2) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t2 || white); };
@@ -1046,8 +1064,9 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const edge = Math.min(sx, 1 - sx, sy, 1 - sy), sunOn = sw > 0 && edge > 0.02 ? Math.min(1, (edge - 0.02) / 0.08) : 0;
     const u = P.post.u;
     gl.uniform2f(u.R, width, height); gl.uniform1f(u.fade, fade); gl.uniform1f(u.expo, L.expo); gl.uniform1f(u.T, t);
-    gl.uniform1f(u.distK, lens.distK); gl.uniform1f(u.caK, lens.caK); gl.uniform1f(u.bloomK, L.bloomK); gl.uniform1f(u.flareK, L.flareK);
+    gl.uniform1f(u.distK, lens.distK); gl.uniform1f(u.caK, lens.caK); gl.uniform1f(u.bloomK, L.bloomK); gl.uniform1f(u.flareK, L.flareK); gl.uniform1f(u.streakK, L.streakK ?? 0); gl.uniform1f(u.vigK, L.vigK ?? 0.4);
     gl.uniform2f(u.sunUV, sx, sy); gl.uniform1f(u.sunOn, sunOn);
+    gl.uniform2f(u.sunRaw, sx, sy); gl.uniform1f(u.sunGlowK, sw > 0 ? (L.sunGlowK ?? 0) : 0);
     gl.uniform1f(u.sat, L.sat); gl.uniform3fv(u.lift, L.lift); gl.uniform3fv(u.gain, L.gain);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return { cut: cur.cut.id, frame: Math.round(cur.F0), fade, speaking: chars.filter((c) => c.speaking).map((c) => c.key), draws: stats.draws, lens: { mm: +lens.mm.toFixed(1), fstop: lens.fstop, focus: +lens.focus.toFixed(2), maxR: +lens.maxR.toFixed(1), src: lens.src } };
@@ -1086,7 +1105,7 @@ export function createRenderer(canvas, A, { log = () => {}, capture = false } = 
     const cocK = f * f / (fstop * (S - f)) / 0.024 * height;
     const band = Math.max(0.06, S * 0.12), cap = 0.013 * height, maxR = Math.min(cap, Math.max(cocK, cocK * Math.max(S - band - 0.2, 0) / 0.2));
     return { mm, fstop, focus, src, cocK, maxR, band: Math.max(0.06, S * 0.12), radStep: Math.max(0.5, maxR * maxR / 128),
-      distK: Math.min(0.1, Math.max(0, 1.4 / mm - 0.02)), caK: 0.001 + Math.min(0.0015, Math.max(0, 0.04 / mm - 0.0005)) };
+      distK: Math.min(0.1, Math.max(0, 1.4 / mm - 0.02)), caK: 0.0028 + Math.min(0.0015, Math.max(0, 0.04 / mm - 0.0005)) };
   }
 
   const ready = Promise.all(jobs).then(() => {

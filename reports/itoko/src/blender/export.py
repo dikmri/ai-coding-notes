@@ -113,7 +113,7 @@ def export_set():
         return r
 
     mats = {}
-    groups = {}          # (材質, 動く物) → [位置, 法線, UV, 面]
+    groups = {}          # (材質, 動く物) → [位置, 法線, UV, 面, 同じ頂点の索引]
     for cn in SET_COLLS:
         coll = bpy.data.collections.get(cn)
         if coll is None:
@@ -144,19 +144,27 @@ def export_set():
                 mn = m.name if m else "none"
                 if mn not in mats:
                     mats[mn] = mat_info(m)
-                g = groups.setdefault((mn, node), [[], [], [], []])
-                base = len(g[0])
+                g = groups.setdefault((mn, node), [[], [], [], [], {}])
+                ids = []
                 for k, li in enumerate(tri.loops):
                     v = me.vertices[me.loops[li].vertex_index]
-                    pw = M @ v.co
-                    nw = (N3 @ (me.loops[li].normal if tri.use_smooth else tri.normal)).normalized()
-                    g[0].append(g3(pw))
-                    g[1].append(g3(nw))
-                    g[2].append(tuple(uvl[li].uv) if uvl else (0.0, 0.0))
-                g[3].append((base, base + 1, base + 2))
+                    pw = g3(M @ v.co)
+                    nw = g3((N3 @ (me.loops[li].normal if tri.use_smooth else tri.normal)).normalized())
+                    uv = tuple(uvl[li].uv) if uvl else (0.0, 0.0)
+                    # 位置・法線（書き出す 8 ビットの細かさ）・UV が同じ頂点は 1 つにまとめる（2026-12-03: 庭の葉の塊で 2 倍に増えたため）
+                    key = (round(pw[0], 5), round(pw[1], 5), round(pw[2], 5), round(nw[0] * 127), round(nw[1] * 127), round(nw[2] * 127),
+                           round(uv[0], 5), round(uv[1], 5))
+                    i = g[4].get(key)
+                    if i is None:
+                        i = g[4][key] = len(g[0])
+                        g[0].append(pw)
+                        g[1].append(nw)
+                        g[2].append(uv)
+                    ids.append(i)
+                g[3].append(tuple(ids))
             e.to_mesh_clear()
     parts = []
-    for (mn, node), (P, N, U, F) in groups.items():
+    for (mn, node), (P, N, U, F, _) in groups.items():
         P = np.array(P, np.float32)
         N = np.clip(np.round(np.array(N) * 127), -127, 127).astype(np.int8)
         U = np.array(U, np.float32)
@@ -211,7 +219,7 @@ def sample_frames(f0, f1):
             row["chars"][k] = {"rot": rot, "hips": hips, "pos": g3(arm.location), "root": rq,
                                "hakama": ch["hakama"], "face": ch["face"], "look": g3(ch["look"]) if ch["look"] is not None else None}
         row["cam"] = cam_row(st)
-        for nm in ("cert", "otedama0", "otedama1"):
+        for nm in scene7.PROPS:
             M, vis = st.props.get(nm, (Matrix.Identity(4), False))
             if vis:
                 Mg = C.to_4x4() @ M @ C.to_4x4().transposed()
@@ -437,7 +445,7 @@ def write_track(tag):
             keep, v = chan([[r["cam"].get(nm, dv)] for r in rows], tol)
             cam[nm] = {"f": add(np.array(keep, np.uint16)), "v": add(v.astype(np.float32))}
     props = {}
-    for nm in ("cert", "otedama0", "otedama1"):
+    for nm in scene7.PROPS:
         fr = [f for f, r in enumerate(rows) if nm in r["props"]]
         if fr:
             props[nm] = {"f": add(np.array(fr, np.uint16)), "m": add(np.array([rows[f]["props"][nm] for f in fr], np.float32))}

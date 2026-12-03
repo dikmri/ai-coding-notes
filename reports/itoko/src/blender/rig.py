@@ -139,6 +139,24 @@ def relaxed_hand(curl=1.0, side="L"):
     return out
 
 
+def grip_hand(side, curl=(8, 10, 6), thumb=(25, 20, 15)):
+    """紙の縁を持つ手: 4 本の指をそろえて少し曲げ（指の腹で紙の裏を支える）、親指を内へ曲げて紙の表を押さえる。
+    曲げは y、指の開き（手のひらの面の中）は z。左手の値で、右は符号を反対にする（2026-12-03 作者の指摘
+    「手を開いたまま紙を固定しているように見える」）"""
+    s = 1 if side == "L" else -1
+    spread = {"Index": 8, "Middle": 2, "Ring": -3, "Little": -8}
+    out = {}
+    for f in ("Index", "Middle", "Ring", "Little"):
+        for k in (1, 2, 3):
+            rots = [("y", curl[k - 1] * s)]
+            if k == 1:
+                rots.append(("z", spread[f] * s))
+            out[f"J_Bip_{side}_{f}{k}"] = rots
+    for k in (1, 2, 3):
+        out[f"J_Bip_{side}_Thumb{k}"] = [("z", -thumb[k - 1] * s)]
+    return out
+
+
 # ---- 姿勢の辞書（左だけ書き、右は鏡） ----
 def seiza(hips_z=0.29, thigh=-60, knee=150, foot=48, lean=4):
     b = {

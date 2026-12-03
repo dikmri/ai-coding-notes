@@ -7,7 +7,7 @@ import { loadAll, fmtTime, fmtTimeJa, NAMES } from './data.mjs';
 import { createRenderer } from './render.mjs';
 import { voiceAt } from './track.mjs';
 import { duckCurve, gainAt } from './mix.mjs';
-import { wrapSub, SUB_PHRASES } from './subs.mjs';
+import { wrapSub, SUB_PHRASES, subPlain, subParts } from './subs.mjs';
 
 // 曲: 0 秒から鳴らす。ふだんは声より約 7 dB 下、声の間は約 15 dB 下（曲と声はどちらも約 -16 LUFS）
 const MUSIC = { file: 'bgm-s7.m4a', base: 0.45, duck: 0.17, attack: 0.5, release: 1.2 };
@@ -64,7 +64,16 @@ function backing() {
 }
 let subOn = true, lastSub = '', lastSubW = 0;
 // 字幕を行に分けて入れる。いったん文を入れて実際の字の大きさと幅を読み、1 行の字数を出してから、
-// subs.mjs の文節の区切りで折る（区切りが無い台詞は、ブラウザの折り返しに任せる）
+// subs.mjs の文節の区切りで折る（区切りが無い台詞は、ブラウザの折り返しに任せる）。
+// 振り仮名の印 {漢字|かな} は <ruby> にする
+const subLine = (l) => subParts(l).map((p) => {
+  if (p.text !== undefined) return p.text;
+  const r = document.createElement('ruby');
+  const rt = document.createElement('rt');
+  rt.textContent = p.rt;
+  r.append(p.base, rt);
+  return r;
+});
 function setSub(v, text) {
   subEl.dataset.who = v ? v.voice.who : '';
   if (!text) { subEl.replaceChildren(); return; }
@@ -73,8 +82,9 @@ function setSub(v, text) {
   const fs = parseFloat(cs.fontSize), ls = parseFloat(cs.letterSpacing) || 0;
   const maxChars = Math.floor((subEl.clientWidth + ls) / (fs + ls));
   const phr = SUB_PHRASES[v.voice.name];
-  const lines = phr && phr.replaceAll('/', '') === text ? wrapSub(phr, maxChars) : [text];
-  subEl.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
+  const lines = phr && subPlain(phr) === text ? wrapSub(phr, maxChars) : [text];
+  subEl.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), ...subLine(l)] : subLine(l))));
+  log('sub', { name: v.voice.name, maxChars, lines: lines.length, ruby: lines.reduce((n, l) => n + subParts(l).filter((p) => p.rt).length, 0) });
 }
 function frameAt(t, dt, still = false, test = null) {
   const size = backing();

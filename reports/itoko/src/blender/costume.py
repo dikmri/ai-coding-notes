@@ -827,6 +827,48 @@ def sleeve(key, coll, side, ns=26, nphi=36, hang=0.27, mat=None):
 
 
 # ---------------------------------------------------------------- 袴
+HAKAMA_LEG = 0.55           # 裾の前の端が腿に付く割合
+HAKAMA_BACK = 0.12          # 後ろの端の割合（前の端に対して）
+
+
+def hakama_weights(pts, hips_rest, top, c):
+    """立ち姿の袴の骨の重み。下ほど腿に付け、腰より上は腰と背骨。
+    腿に付けるのは前の半分が主で、後ろは腰に残す（2026-12-03）。前は前後とも 55% を腿に付けていて、座る時に腿が前へ
+    回ると後ろの裾まで前へ振れ、体の下の足袋が後ろから見えた。歩く時も、前へ出た脚と一緒に裾全体が前へ傾いた"""
+    W = []
+    for x, y, z in pts:
+        f = HAKAMA_LEG * min(1, max(0, (0.86 * hips_rest.z - z) / (0.45 * hips_rest.z)))
+        r = math.hypot(x - c[0], y - c[1]) or 1.0
+        front = min(1.0, max(0.0, ((c[1] - y) / r + 1) / 2))      # 前 1、横 0.5、後ろ 0（-Y が前）
+        f *= HAKAMA_BACK + (1 - HAKAMA_BACK) * front ** 1.5
+        sd = min(1, max(-1, x / 0.07))
+        wl, wr_ = (1 + sd) / 2, (1 - sd) / 2
+        top_k = min(1, max(0, (z - (top - 0.06)) / 0.06))
+        d = {"J_Bip_C_Hips": (1 - f) * (1 - 0.4 * top_k), "J_Bip_C_Spine": (1 - f) * 0.4 * top_k}
+        if f > 0:
+            d["J_Bip_L_UpperLeg"] = f * wl
+            d["J_Bip_R_UpperLeg"] = f * wr_
+        W.append(d)
+    return W
+
+
+def reweight_hakama(key):
+    """いまの .blend の立ち姿の袴に、hakama_weights の重みを付け直す（形は作り直さない）"""
+    arm = arm_of(key)
+    o = bpy.data.objects[f"{key}_hakama_stand"]
+    B = arm.data.bones
+    hips_rest = B["J_Bip_C_Hips"].head_local
+    top = B["J_Bip_C_Chest"].head_local.z - 0.01
+    c = (0.0, float(hips_rest.y) + 0.02)
+    pts = [tuple(v.co) for v in o.data.vertices]
+    for b in ("J_Bip_C_Hips", "J_Bip_C_Spine", "J_Bip_L_UpperLeg", "J_Bip_R_UpperLeg"):
+        g = o.vertex_groups.get(b)
+        if g:
+            o.vertex_groups.remove(g)
+    set_weights(o, hakama_weights(pts, hips_rest, top, c))
+    return len(pts)
+
+
 def hakama(key, coll, seated=False, nu=96, nv=44, mat=None, tie_mat=None):
     arm = arm_of(key)
     B = arm.data.bones
@@ -896,22 +938,10 @@ def hakama(key, coll, seated=False, nu=96, nv=44, mat=None, tie_mat=None):
         P = flat.reshape(P.shape)
     me = grid_mesh(name, P, True, UV)
     o = link_obj(name, me, arm, coll)
-    W = []
-    for p in P.reshape(-1, 3):
-        if seated:
-            W.append({"J_Bip_C_Hips": 1.0})
-            continue
-        x, y, z = p
-        f = 0.55 * min(1, max(0, (0.86 * hips_rest.z - z) / (0.45 * hips_rest.z)))
-        sd = min(1, max(-1, x / 0.07))
-        wl, wr_ = (1 + sd) / 2, (1 - sd) / 2
-        top_k = min(1, max(0, (z - (top - 0.06)) / 0.06))
-        d = {"J_Bip_C_Hips": (1 - f) * (1 - 0.4 * top_k), "J_Bip_C_Spine": (1 - f) * 0.4 * top_k}
-        if f > 0:
-            d["J_Bip_L_UpperLeg"] = f * wl
-            d["J_Bip_R_UpperLeg"] = f * wr_
-        W.append(d)
-    set_weights(o, W)
+    if seated:
+        set_weights(o, [{"J_Bip_C_Hips": 1.0}] * len(P.reshape(-1, 3)))
+    else:
+        set_weights(o, hakama_weights(P.reshape(-1, 3), hips_rest, top, c))
     if mat:
         o.data.materials.append(mat)
     # 紐（上の帯）: いちばん上の 3 段を少し外へ出して、紐の色に

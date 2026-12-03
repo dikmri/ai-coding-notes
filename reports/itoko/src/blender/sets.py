@@ -150,6 +150,26 @@ def tex_leaves(name, base, size=256, seed=41):
     return save_img(name, c)
 
 
+def tex_foliage(name, base, size=512, seed=61):
+    """刈り込んだ木の葉の面（2026-12-03 作り込み）: 細かい葉の明るい点、葉のすき間の暗い所、ひと固まりずつの明暗"""
+    fine = noise2(size, 64, 2, seed)
+    clump = noise2(size, 10, 3, seed + 1)
+    leaf = np.clip((fine - 0.38) * 2.4, 0, 1)
+    gap = np.clip((0.40 - fine) * 5.0, 0, 1)
+    c = np.array(base)[None, None] * (0.55 + 0.75 * leaf[..., None] + 0.35 * (clump[..., None] - 0.5))
+    c = c * (1 - 0.6 * gap[..., None])
+    return save_img(name, c)
+
+
+def tex_gravel(name, base, size=512, seed=71):
+    """雨落ちの小石: 2 つの細かさの斑で、石の明るさと影を作る"""
+    a = noise2(size, 40, 2, seed)
+    b = noise2(size, 90, 1, seed + 1)
+    stone = np.clip((a - 0.35) * 3.0, 0, 1)
+    c = np.array(base)[None, None] * (0.55 + 0.45 * stone[..., None] + 0.25 * (b[..., None] - 0.5))
+    return save_img(name, c)
+
+
 def tex_solid(name, rgb):
     return save_img(name, np.broadcast_to(np.array(rgb), (8, 8, 3)).copy())
 
@@ -298,6 +318,15 @@ def materials():
     M["bark"] = mat_img("m_bark", tex_wood("tex_bark", (0.30, 0.24, 0.20), grain=20, seed=49, dark=0.4, warp=2.5), 0.9)
     M["vase"] = mat_img("m_vase", tex_solid("tex_vase", (0.20, 0.30, 0.40)), 0.25)
     M["desk"] = mat_img("m_desk", tex_wood("tex_desk", (0.42, 0.26, 0.15), grain=30, seed=51, dark=0.3), 0.35)
+    # 庭の作り込み（2026-12-03 作者「背景のモデリングをもう少し作り込んで」）
+    M["shrub"] = mat_img("m_shrub", tex_foliage("tex_shrub", (0.17, 0.31, 0.12), seed=61), 0.8)        # つつじの刈り込み
+    M["hedge"] = mat_img("m_hedge", tex_foliage("tex_hedge", (0.12, 0.25, 0.11), seed=63), 0.8)        # 生垣（かなめ・まき）
+    M["maple"] = mat_img("m_maple", tex_foliage("tex_maple", (0.45, 0.60, 0.20), seed=65), 0.8)        # もみじの若葉
+    M["tree_far"] = mat_img("m_tree_far", tex_foliage("tex_tree_far", (0.20, 0.34, 0.15), seed=67), 0.85)   # 隣の欅
+    M["gravel"] = mat_img("m_gravel", tex_gravel("tex_gravel", (0.60, 0.58, 0.54)), 0.9)
+    M["water"] = mat_img("m_water", tex_solid("tex_water", (0.07, 0.10, 0.11)), 0.1)
+    M["kiri"] = mat_img("m_kiri", tex_wood("tex_kiri", (0.66, 0.52, 0.36), grain=24, seed=53, dark=0.15), 0.6)    # 桐の箪笥
+    M["indigo"] = mat_img("m_indigo", tex_plaster("tex_indigo", (0.16, 0.20, 0.32), seed=57), 0.8)              # 和本の表紙
     M["sky"] = None
     return M
 
@@ -354,8 +383,10 @@ def shoji_panel(c, M, x0, x1, y, z0, z1, name):
     frame = join(parts, name + "_frame")
     frame.parent = root
     frame.location = (0, 0, 0)
-    # 紙（外側の面に貼る。細かく分けて、焼き込みの光が乗るように）
-    paper = quad(c, name + "_paper", [(lx0 + fw, -0.0105, 0.26), (lx1 - fw, -0.0105, 0.26), (lx1 - fw, -0.0105, hgt - fw), (lx0 + fw, -0.0105, hgt - fw)],
+    # 紙（外側に寄せて貼る。細かく分けて、焼き込みの光が乗るように）。紙は格子の厚みの中ほど（-0.004）に置き、縁側からも桟が見えるようにする。
+    # 2026-12-03: 一度 -0.0105（格子の外）に変えていたが、Blender の部屋を作り直していなかったので、書き出した絵はずっと -0.004 だった。
+    # 部屋を作り直した時に縁側（7-02・7-12）の障子が桟の無い白い板に見えたので、作者が見てきた -0.004 に戻した
+    paper = quad(c, name + "_paper", [(lx0 + fw, -0.004, 0.26), (lx1 - fw, -0.004, 0.26), (lx1 - fw, -0.004, hgt - fw), (lx0 + fw, -0.004, hgt - fw)],
                  M["paper"], subdiv=6)
     paper.parent = root
     return root
@@ -420,7 +451,53 @@ def room(M):
         y = -RY + (0.018 if i % 2 == 0 else -0.018)
         panels.append(shoji_panel(c, M, x0 - (0.01 if i else 0), x0 + 0.9 + (0.01 if i < 3 else 0), y, 0.0, KAMOI, f"shoji{i}"))
     desk(c, M, Vector((0.95, -0.78, 0.0)))
+    # 家具（2026-12-03 作り込み）: 寄りのカットで芳子の後ろ（東の壁）と政子の後ろ（西の壁）に写る
+    tansu(c, M, RX - 0.02, 0.12, 0.98)
+    bookcase(c, M, -RX + 0.02, -0.02, 0.40)          # 床柱の脇。7-04 で政子が入って立つ所（-1.50, -1.05）を空ける
     return c
+
+
+def tansu(c, M, xw, y0, y1, h=0.95, d=0.42):
+    """桐の箪笥（東の壁に付ける）: 2 段の引き出しを 4 段、黒い金具の取っ手と角金具"""
+    objs = [box(c, "tansu", xw - d, xw, y0, y1, 0.0, h, M["kiri"], 0.5),
+            box(c, "tansu_top", xw - d - 0.01, xw, y0 - 0.01, y1 + 0.01, h, h + 0.02, M["kiri"], 0.5)]
+    rows = 4
+    for r in range(rows):
+        z0 = 0.06 + r * (h - 0.08) / rows
+        z1 = z0 + (h - 0.08) / rows - 0.012
+        halves = [(y0 + 0.02, y1 - 0.02)] if r < 2 else [(y0 + 0.02, (y0 + y1) / 2 - 0.006), ((y0 + y1) / 2 + 0.006, y1 - 0.02)]
+        for (ya, yb) in halves:
+            objs.append(box(c, "tansu_drawer", xw - d - 0.008, xw - d, ya, yb, z0, z1, M["kiri"], 0.4, True))
+            for yy in ((ya + yb) / 2 - (yb - ya) * 0.25, (ya + yb) / 2 + (yb - ya) * 0.25) if yb - ya > 0.5 else ((ya + yb) / 2,):
+                objs.append(box(c, "tansu_kan", xw - d - 0.018, xw - d - 0.008, yy - 0.035, yy + 0.035, (z0 + z1) / 2 - 0.012, (z0 + z1) / 2 + 0.012, M["lacquer"]))
+    for yy in (y0 - 0.005, y1 - 0.035):
+        for zz in (0.0, h - 0.035):
+            objs.append(box(c, "tansu_kanagu", xw - d - 0.012, xw - d + 0.03, yy, yy + 0.04, zz, zz + 0.04, M["lacquer"]))
+    return join(objs, "tansu")
+
+
+def bookcase(c, M, xw, y0, y1, h=0.78, d=0.30):
+    """本箱（西の壁に付ける）: 3 段の棚に、和本を平たく積む（藍の表紙）"""
+    objs = [box(c, "hon_back", xw, xw + 0.015, y0, y1, 0.0, h, M["wood_dark"], 0.5)]
+    for yy in (y0, y1 - 0.02):
+        objs.append(box(c, "hon_side", xw, xw + d, yy, yy + 0.02, 0.0, h, M["wood_dark"], 0.5, True))
+    shelves = [0.0, 0.26, 0.52, h - 0.02]
+    for z in shelves:
+        objs.append(box(c, "hon_shelf", xw, xw + d, y0, y1, z, z + 0.02, M["wood_dark"], 0.5))
+    rr = random.Random(5)
+    for z0, z1 in zip(shelves[:-1], shelves[1:]):
+        yy = y0 + 0.04
+        while yy < y1 - 0.22:
+            w = rr.uniform(0.15, 0.19)
+            n = rr.randint(4, 9)
+            for k in range(n):
+                zb = z0 + 0.02 + k * 0.016
+                if zb + 0.016 > z1 - 0.03:
+                    break
+                dx = rr.uniform(-0.01, 0.01)
+                objs.append(box(c, "wahon", xw + 0.03 + dx, xw + 0.27 + dx, yy, yy + w, zb, zb + 0.014, M["indigo"] if k % 3 else M["paper"], 0.2))
+            yy += w + rr.uniform(0.02, 0.05)
+    return join(objs, "bookcase")
 
 
 def vase(c, M, p):
@@ -541,8 +618,12 @@ def engawa(M):
         shoji_panel(c, M, xx, xx + 0.9, -RY + (0.018 if i % 2 else -0.018), 0.0, KAMOI, f"shoji_w{i}")
     for i, xx in enumerate(np.arange(RX, x1 - 0.01, 0.9)):
         shoji_panel(c, M, xx, xx + 0.9, -RY + (0.018 if i % 2 else -0.018), 0.0, KAMOI, f"shoji_e{i}")
-    # 戸袋（雨戸をしまう箱、西の端）
+    # 戸袋（雨戸をしまう箱）。西の端と、東の端（2026-12-03: 7-12 で縁側の先に何も無く、遠くが見えていた）
     box(c, "tobukuro", x0 - 0.15, x0, ENG_Y - 0.05, -RY, 0.0, 2.5, M["wood_dark"], 1.0)
+    box(c, "tobukuro_e", x1, x1 + 0.15, ENG_Y - 0.05, -RY, 0.0, 2.5, M["wood_dark"], 1.0)
+    for yy in np.arange(ENG_Y + 0.07, -RY - 0.05, 0.11):     # 縁側から見える面（西）の縦板。南の端の暗いすき間は雨戸の入る口
+        box(c, "tobukuro_e_board", x1 - 0.01, x1, yy, yy + 0.1, 0.02, 2.48, M["wood"], 1.0, True)
+    box(c, "tobukuro_e_slot", x1 - 0.005, x1 + 0.005, ENG_Y - 0.04, ENG_Y + 0.06, 0.02, 2.40, M["lacquer"], 1.0)
     return c
 
 
@@ -571,12 +652,204 @@ def garden(M):
     tree(c, M, Vector((-3.0, -5.2, GROUND)), "peach")
     tree(c, M, Vector((3.2, -6.4, GROUND)), "pine")
     tree(c, M, Vector((-6.5, -7.6, GROUND)), "pine")
-    for k, (x, y) in enumerate([(1.6, -3.4), (2.4, -3.8), (-2.0, -3.2), (4.5, -4.2), (-4.6, -3.6)]):
-        blob(c, M["leaf"], Vector((x, y, GROUND + 0.28)), 0.42, 2, 0.7, 20 + k)
-    # 石灯籠
-    lantern(c, M, Vector((2.4, -5.0, GROUND)))
+    # つつじの刈り込み（丸く刈った株を 1〜3 個寄せる）
+    for k, (x, y, r) in enumerate([(1.6, -3.5, 0.45), (2.5, -3.9, 0.38), (-2.0, -3.3, 0.42), (4.4, -4.3, 0.5), (-4.6, -3.7, 0.45),
+                                   (5.6, -2.7, 0.36), (3.4, -4.9, 0.42)]):
+        shrub(c, M, Vector((x, y, GROUND)), r, 20 + k)
+    # 春日灯籠（もみじの手前）、つくばい（縁側の東の端の前）。7-12 の画面で柱の間に見える所に置く
+    # （カメラ (-5.0, -1.80) から見た横の向き (y + 1.8) / (x + 5) が、柱の陰の -0.13〜-0.17 を外れるように）
+    kasuga_lantern(c, M, Vector((4.7, -3.65, GROUND)))
+    tsukubai(c, M, Vector((3.2, -2.75, GROUND)))
+    maple(c, M, Vector((6.2, -4.6, GROUND)))
+    garden_east(c, M)
     sky(c)
     return c
+
+
+# ---------------------------------------------------------------- 庭の作り込み（2026-12-03）
+# 7-12 は縁側の西の端から東を向いて撮る（60mm）。画面の右に、庭の東の側（x 3.6〜14、y -2.3〜-6）が写る。
+# 前は庭の地面が x = 12 で終わり、その先に 7-01 の外観のセット（x = 40）が見えていた。
+# 東に板塀と生垣を立て、塀の向こうに隣の土蔵と欅を置いて、遠くを隠す
+def foliage(c, mat, p, r, squash=0.75, sub=3, seed=0, lump=0.18, name="foliage"):
+    """なめらかな葉の塊。球に、ところどころ盛り上がる凹凸を付け、下の面は平らにする（地面や枝に座る）"""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+    rr = random.Random(seed)
+    bumps = [(Vector((rr.uniform(-1, 1), rr.uniform(-1, 1), rr.uniform(-0.3, 1))).normalized(), rr.uniform(0.6, 1.0)) for _ in range(7)]
+    for v in bm.verts:
+        d = v.co.normalized()
+        k = 1 + lump * sum(a * max(0.0, d.dot(b)) ** 3 for b, a in bumps) - lump * 0.4
+        k *= 1 + rr.uniform(-0.025, 0.025)
+        co = d * r * k
+        co.z = max(co.z * squash, -r * squash * 0.55)
+        v.co = co + p
+    box_uv(bm, max(0.25, r))
+    for f in bm.faces:
+        f.smooth = True
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    c.objects.link(o)
+    me.materials.append(mat)
+    return o
+
+
+def shrub(c, M, p, r, seed):
+    """丸く刈り込んだ株（大きい塊 1 つに、小さい塊を 0〜2 個）"""
+    rr = random.Random(seed)
+    objs = [foliage(c, M["shrub"], p + Vector((0, 0, r * 0.75 * 0.55)), r, 0.75, seed=seed)]
+    for k in range(rr.randint(0, 2)):
+        a = rr.uniform(0, 2 * math.pi)
+        r2 = r * rr.uniform(0.5, 0.7)
+        objs.append(foliage(c, M["shrub"], p + Vector((math.cos(a) * r * 0.85, math.sin(a) * r * 0.85, r2 * 0.75 * 0.55)), r2, 0.75, seed=seed * 7 + k))
+    return join(objs, "shrub")
+
+
+def prism(c, name, p, r0, r1, z0, z1, mat, n=6, rot=0.0, tile=0.5):
+    """n 角の柱や台（下の半径 r0、上の半径 r1）。p は中心の足もと"""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=n, radius1=r0, radius2=r1, depth=z1 - z0)
+    R = Matrix.Rotation(rot, 3, 'Z')
+    for v in bm.verts:
+        v.co = R @ v.co + Vector((p.x, p.y, p.z + (z0 + z1) / 2))
+    bm.normal_update()
+    box_uv(bm, tile)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    c.objects.link(o)
+    me.materials.append(mat)
+    return o
+
+
+def kasuga_lantern(c, M, p):
+    """春日灯籠（高さ 1.6m）: 基礎・竿・中台・火袋（窓は暗く）・笠・宝珠。六角"""
+    st = M["stone"]
+    rot = math.radians(15)
+    objs = [prism(c, "l_base", p, 0.34, 0.30, 0.0, 0.10, st, rot=rot),
+            prism(c, "l_base2", p, 0.24, 0.16, 0.10, 0.16, st, 12),
+            prism(c, "l_pole", p, 0.09, 0.08, 0.16, 0.80, st, 12),
+            prism(c, "l_band", p, 0.105, 0.105, 0.46, 0.50, st, 12),
+            prism(c, "l_mid", p, 0.20, 0.29, 0.80, 0.92, st, rot=rot),
+            prism(c, "l_box", p, 0.19, 0.19, 0.92, 1.22, st, rot=rot),
+            prism(c, "l_hole", p, 0.195, 0.195, 0.98, 1.16, M["lacquer"], 3, rot=rot + math.radians(30)),    # 火袋の窓（3 方向）
+            prism(c, "l_kasa", p, 0.42, 0.40, 1.22, 1.27, st, rot=rot),
+            prism(c, "l_kasa2", p, 0.40, 0.09, 1.27, 1.45, st, rot=rot),
+            prism(c, "l_ukebana", p, 0.08, 0.06, 1.45, 1.50, st, 8)]
+    objs.append(foliage(c, st, p + Vector((0, 0, 1.55)), 0.065, 1.2, sub=2, seed=5, lump=0.05))
+    return join(objs, "lantern")
+
+
+def tsukubai(c, M, p):
+    """つくばい: 丸い手水鉢（水を張る）と、前石・湯桶石"""
+    objs = [prism(c, "chozu", p, 0.30, 0.27, 0.0, 0.42, M["stone"], 16),
+            prism(c, "chozu_water", p, 0.17, 0.17, 0.38, 0.425, M["water"], 16)]
+    objs.append(foliage(c, M["stone"], p + Vector((-0.55, -0.05, 0.02)), 0.24, 0.3, seed=81, lump=0.1))     # 前石
+    objs.append(foliage(c, M["stone"], p + Vector((0.05, -0.45, 0.05)), 0.18, 0.55, seed=83, lump=0.12))    # 湯桶石
+    return join(objs, "tsukubai")
+
+
+def maple(c, M, p):
+    """もみじ（若葉、高さ 3m ほど）: 曲がった幹から 4 本の枝を出し、葉の塊を薄く重ねる。
+    7-12 の画面の上に空が残るよう、葉の上は地面から 2.9m までにする"""
+    rr = random.Random(91)
+    objs = []
+    a = p
+    b = p + Vector((-0.2, 0.1, 1.1))
+    objs.append(twig(c, M, a, b, 0.09))
+    tops = []
+    for k in range(4):
+        ang = 2 * math.pi * k / 4 + 0.4
+        e = b + Vector((math.cos(ang) * 0.8, math.sin(ang) * 0.65, rr.uniform(0.6, 1.0)))
+        objs.append(twig(c, M, b, e, 0.05))
+        tops.append(e)
+    for k, e in enumerate(tops):
+        objs.append(foliage(c, M["maple"], e + Vector((0, 0, 0.1)), rr.uniform(0.5, 0.65), 0.45, seed=100 + k, lump=0.35))
+        for j in range(2):
+            q = e + Vector((rr.uniform(-0.45, 0.45), rr.uniform(-0.45, 0.45), rr.uniform(-0.35, -0.1)))
+            objs.append(foliage(c, M["maple"], q, rr.uniform(0.3, 0.42), 0.45, seed=120 + k * 3 + j, lump=0.35))
+    objs.append(foliage(c, M["maple"], b + Vector((0, 0, 1.45)), 0.55, 0.5, seed=140, lump=0.35))
+    return join(objs, "tree_maple")
+
+
+def kura(c, M, x0, x1, y0, y1, zt, zr):
+    """隣の土蔵: 白い漆喰の壁、腰は黒い板、妻（西と東）が三角、瓦の切妻屋根（棟は東西）"""
+    objs = [box(c, "kura_wall", x0, x1, y0, y1, GROUND, zt, M["plaster_white"], 1.0),
+            box(c, "kura_koshi", x0 - 0.04, x1 + 0.04, y0 - 0.04, y1 + 0.04, GROUND, GROUND + 0.9, M["wood_dark"], 1.0, True)]
+    ym = (y0 + y1) / 2
+    for x in (x0, x1):
+        tri = bpy.data.meshes.new("kura_tsuma")
+        tri.from_pydata([(x, y0, zt), (x, y1, zt), (x, ym, zr - 0.1)], [], [(0, 1, 2)])
+        lay = tri.uv_layers.new(name="UVMap")
+        for li, uv in zip(tri.polygons[0].loop_indices, [(0, 0), (3, 0), (1.5, 1.5)]):
+            lay.data[li].uv = uv
+        o = bpy.data.objects.new("kura_tsuma", tri)
+        c.objects.link(o)
+        tri.materials.append(M["plaster_white"])
+        objs.append(o)
+    ov = 0.45
+    for (ya, yb) in ((y0 - ov, ym), (y1 + ov, ym)):
+        za = zt - ov * (zr - zt) / (ym - y0)
+        q = quad(c, "kura_roof", [(x0 - ov, ya, za), (x1 + ov, ya, za), (x1 + ov, yb, zr), (x0 - ov, yb, zr)], M["roof"])
+        q.data.uv_layers.active.data.foreach_set("uv", [0, 0, 6, 0, 6, 2, 0, 2])
+        objs.append(q)
+        # 屋根の厚み（軒の小口）
+        objs.append(box(c, "kura_noki", x0 - ov, x1 + ov, min(ya, ya + (0.08 if ya < ym else -0.08)), max(ya, ya + (0.08 if ya < ym else -0.08)), za - 0.12, za, M["wood_dark"], 1.0))
+    objs.append(box(c, "kura_mune", x0 - ov, x1 + ov, ym - 0.12, ym + 0.12, zr - 0.05, zr + 0.18, M["roof"], 1.0))
+    # 窓（小さい観音開きの扉の形）
+    objs.append(box(c, "kura_mado", x0 - 0.06, x0, ym - 0.35, ym + 0.35, zt - 1.2, zt - 0.5, M["wood_dark"], 1.0))
+    return join(objs, "kura")
+
+
+def side_fence(c, M, FX, inner, name):
+    """庭の横（東か西）の板塀（高さ 1.8）と、上の小さい瓦の笠、手前の生垣（高さ 1.3）。inner は庭の内の向き（東の塀は -1）"""
+    objs = []
+    for y in np.arange(-9.1, -1.4, 0.18):
+        objs.append(box(c, name + "_board", FX - 0.025, FX + 0.025, y, y + 0.17, GROUND, GROUND + 1.8, M["wood_dark"], 1.0, True))
+    px = FX + inner * 0.055
+    for y in np.arange(-9.0, -1.4, 1.8):
+        objs.append(box(c, name + "_post", px - 0.03, px + 0.03, y - 0.05, y + 0.05, GROUND, GROUND + 1.86, M["wood"], 0.6, True))
+    objs.append(box(c, name + "_rail", px - 0.02, px + 0.02, -9.1, -1.4, GROUND + 1.2, GROUND + 1.26, M["wood"], 0.6))
+    for sx in (-1, 1):
+        a, b = (FX, -9.15, GROUND + 1.98), (FX, -1.35, GROUND + 1.98)
+        cc, d = (FX + sx * 0.22, -1.35, GROUND + 1.86), (FX + sx * 0.22, -9.15, GROUND + 1.86)
+        pts, uvs = ([a, b, cc, d], [0, 0, 16, 0, 16, 0.5, 0, 0.5]) if sx < 0 else ([b, a, d, cc], [16, 0, 0, 0, 0, 0.5, 16, 0.5])   # 面の向きを上へ
+        q = quad(c, name + "_kasa", pts, M["roof"])
+        q.data.uv_layers.active.data.foreach_set("uv", uvs)
+        objs.append(q)
+    join(objs, name)
+    hedge = []
+    for k, y in enumerate(np.arange(-8.7, -1.9, 0.5)):
+        hedge.append(foliage(c, M["hedge"], Vector((FX + inner * 0.45, y, GROUND + 0.62)), 0.48, 1.35, seed=200 + k + (0 if inner < 0 else 50), lump=0.15))
+    join(hedge, name + "_hedge")
+
+
+def far_trees(c, M, spots, seed):
+    """塀の向こうの欅（幹 1 本に、葉の大きな塊 3 つ）"""
+    for k, (x, y, h, r) in enumerate(spots):
+        t = [twig(c, M, Vector((x, y, GROUND)), Vector((x + 0.2, y, GROUND + h)), 0.16)]
+        for j in range(3):
+            q = Vector((x + (j - 1) * r * 0.6, y + (j % 2 - 0.5) * r * 0.5, GROUND + h + (0.4 if j == 1 else 0.0)))
+            t.append(foliage(c, M["tree_far"], q, r * (0.8 if j != 1 else 1.0), 0.7, seed=seed + k * 5 + j, lump=0.3))
+        join(t, "tree_far")
+
+
+def garden_east(c, M):
+    """庭の横の側: 東と西の板塀と生垣、雨落ちの小石、塀の向こうの土蔵（東）と欅。
+    7-12（東を向く）と 7-02（西を向く）で、縁側の先に地平まで平らな地面が見えないようにする"""
+    side_fence(c, M, 7.2, -1, "fence_east")
+    side_fence(c, M, -8.4, 1, "fence_west")
+    # 雨落ち: 軒の下の小石の帯と、縁の石
+    g = quad(c, "amaochi", [(-5.4, -3.30, GROUND + 0.006), (3.6, -3.30, GROUND + 0.006), (3.6, -2.92, GROUND + 0.006), (-5.4, -2.92, GROUND + 0.006)],
+             M["gravel"], [(0, 0), (18, 0), (18, 0.76), (0, 0.76)])
+    ed = [box(c, "amaochi_edge", -5.4, 3.6, yy, yy + 0.05, GROUND - 0.02, GROUND + 0.04, M["stone"], 0.3) for yy in (-3.35, -2.92)]
+    join([g] + ed, "amaochi")
+    # 塀の向こう: 隣の土蔵と欅（遠くの外観のセットを隠す）
+    kura(c, M, 9.6, 12.6, -6.4, -3.4, 3.1, 4.3)
+    far_trees(c, M, [(10.0, -2.0, 4.2, 1.7), (13.5, -7.8, 4.6, 2.2), (12.8, -0.6, 4.8, 2.0), (15.5, -4.6, 5.4, 2.4)], 300)
+    far_trees(c, M, [(-10.4, -2.6, 4.4, 1.9), (-12.5, -6.8, 5.0, 2.3), (-11.2, -0.2, 4.0, 1.8), (-14.5, -3.8, 5.6, 2.5)], 400)
 
 
 def tree(c, M, p, kind):
@@ -591,7 +864,7 @@ def tree(c, M, p, kind):
             b1 = b0 + Vector((math.cos(a) * 1.0, math.sin(a) * 0.8, r.uniform(0.3, 0.8)))
             objs.append(twig(c, M, b0, b1, 0.04))
             for t in np.linspace(0.4, 1.0, 4):
-                objs.append(blob(c, M["blossom"], b0.lerp(b1, t) + Vector((0, 0, 0.1)), r.uniform(0.25, 0.4), 2, 0.8, k * 10 + int(t * 10)))
+                objs.append(foliage(c, M["blossom"], b0.lerp(b1, t) + Vector((0, 0, 0.1)), r.uniform(0.25, 0.4), 0.8, sub=2, seed=k * 10 + int(t * 10), lump=0.25))
     else:
         h = 3.6
         objs.append(twig(c, M, p, p + Vector((0.3, 0.1, h)), 0.14))
@@ -599,7 +872,7 @@ def tree(c, M, p, kind):
             z = h * (0.45 + 0.1 * k)
             a = r.uniform(0, 2 * math.pi)
             cpos = p + Vector((0.3 * z / h + math.cos(a) * 0.9, math.sin(a) * 0.6, z))
-            objs.append(blob(c, M["pine"], cpos, 0.75 - 0.07 * k, 2, 0.45, 60 + k))
+            objs.append(foliage(c, M["pine"], cpos, 0.75 - 0.07 * k, 0.45, seed=60 + k, lump=0.3))
     join(objs, "tree_" + kind)
 
 

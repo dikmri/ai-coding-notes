@@ -36,7 +36,7 @@
   margin: 0;
   text-align: center;
   color: #fff;
-  font: 600 clamp(13px, 3cqi, 40px)/1.45 "IBM Plex Sans JP", "Yu Gothic", system-ui, sans-serif;
+  font: 600 clamp(13px, 3cqi, 40px)/1.75 "IBM Plex Sans JP", "Yu Gothic", system-ui, sans-serif;
   letter-spacing: .04em;
   text-wrap: balance;
   text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 6px #000c;
@@ -44,6 +44,10 @@
 }
 .wp .it-sub[data-who="narr"] { color: #efe6cf; font-weight: 500; }
 .wp .it-sub:empty { display: none; }
+/* 振り仮名（subs.mjs の {漢字|かな}）。行の高さ 1.75 は、振り仮名が上の行に重ならない高さ */
+/* ruby-align: center は、振り仮名が漢字より長い時に漢字の間を空けず、語のまとまりを保つため（対応しないブラウザは字の間を空ける） */
+.wp .it-sub ruby { ruby-align: center; }
+.wp .it-sub rt { font-size: .5em; font-weight: 500; letter-spacing: 0; line-height: 1; ruby-align: center; }
 
 .wp .wp-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
