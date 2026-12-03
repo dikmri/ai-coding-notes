@@ -56,7 +56,7 @@
 <main id="main" class="report">
   <p class="kicker">実験レポート ・ 2026 年 12 月 3 日</p>
   <h1>辺境の冒険者と小さな置屋 — Rust + raylib で作るミニエロゲと AI 分業</h1>
-  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。今回は売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具まで足しています。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業も試しました。</p>
+  <p class="lede">kargui 版のアクション/経済縦切りを、Rust + raylib に移植しました。今回は売店・セーブ・回避・ポーション・武器強化に加えて、スキル、装備ドロップ、インベントリ、3 層ごとのボス、敵の飛び道具まで足しています。成人向けの CG は A〜D の場面ごとに別画像を用意し、胸と乳首を露出した版に差し替えました。成人向けの文章と CG はデータ側に閉じ込め、実装部隊には物語を隠した仕様だけを渡す分業も試しました。</p>
   <p>
     <span class="tag">Rust</span><span class="tag">raylib 6.0</span><span class="tag">ピクセルアート</span><span class="tag">アクション</span><span class="tag">経済</span><span class="tag">AI 分業</span><span class="tag">18+</span>
   </p>
@@ -132,16 +132,16 @@ say so.</code></pre>
       <figcaption>装備と持ち物。3 スロット、12 枠の袋、レアリティ、装備/外す/捨てる。装備はセーブに含まれる。</figcaption>
     </figure>
     <figure>
-      <img src="img/brothel.webp" alt="月の宿の CG。リタが白いシュミーズで、下部に名前と台詞のパネル。">
-      <figcaption>月の宿。CG の上に名前・本文・選択肢。タイプライター表示は 45 文字/秒。</figcaption>
+      <img src="img/brothel.webp" alt="月の宿の初回 CG。リタが胸と乳首を露出し、下部に名前と台詞のパネル。">
+      <figcaption>A 初回。CG-1。胸と乳首を露出した専用 CG。タイプライター表示は 45 文字/秒。</figcaption>
     </figure>
     <figure>
-      <img src="img/choice.webp" alt="月の宿の最後の場面。本文と「村へ戻る」ボタン。">
-      <figcaption>物語の区切り。選択肢はデータ（<code>assets/brothel.story</code>）にだけ書く。</figcaption>
+      <img src="img/choice.webp" alt="月の宿の最初の区切り。本文と「村へ戻る」ボタン。">
+      <figcaption>A の区切り。選択肢はデータ（<code>assets/brothel.story</code>）にだけ書く。</figcaption>
     </figure>
     <figure>
-      <img src="img/repeat.webp" alt="二度目の月の宿。置屋 Lv.2、賑わい 2。本文と「ゆっくりする」「村へ戻る」の選択肢。">
-      <figcaption>再訪。賑わいが増えるとリタの部屋の描写も変わり、選択肢が増える。</figcaption>
+      <img src="img/repeat.webp" alt="二度目の月の宿。置屋 Lv.2、賑わい 2。胸を露出した別 CG と選択肢。">
+      <figcaption>B 再訪。CG-2。初回とは別の構図で、胸と乳首を露出。賑わいで部屋の描写も変わる。</figcaption>
     </figure>
     <figure>
       <img src="img/pause.webp" alt="ポーズ画面。再開、装備、セーブ、タイトルへ、ゲームを終了の5項目。">
@@ -152,8 +152,8 @@ say so.</code></pre>
       <figcaption>ゲームオーバー。所持金の半分を失い、村で目を覚ます。レベルと装備は残る。</figcaption>
     </figure>
     <figure>
-      <img src="img/ending.webp" alt="月の宿の締めの場面。本文と村へ戻るボタン。">
-      <figcaption>締め。ここから村へ戻り、賑わいと置屋レベルを反映した村を見る。</figcaption>
+      <img src="img/ending.webp" alt="月の宿の初回の締め。横たわるリタの胸が露出し、本文と村へ戻るボタン。">
+      <figcaption>C 初回の結び。CG-3。D（再訪の結び）は CG-4 で、<a href="../frontier-cg-review/">CG確認ボード</a>に掲載。</figcaption>
     </figure>
   </div>
 
@@ -163,6 +163,7 @@ say so.</code></pre>
     <tbody>
       <tr><td>描画</td><td>kargui の <code>Surface</code> に 320×180 を整数倍</td><td>320×180 の <code>Canvas</code> を 1 枚の <code>Texture2D</code> に毎フレーム更新し、最近傍で 5 倍</td></tr>
       <tr><td>UI</td><td>kargui のカード・ボタン</td><td>即時モードの自前 UI（パネル、ボタン、折り返し、バー）</td></tr>
+      <tr><td>CG</td><td>1 枚を共有</td><td>A〜D の場面ごとに別 CG。胸と乳首を露出した 4 枚 + 未使用のエルフ 1 枚</td></tr>
       <tr><td>戦闘</td><td>向き先への単発攻撃</td><td>3 段コンボ、会心、回避、ポーション、スキル 3 種、マナ、敵の飛び道具、ボス</td></tr>
       <tr><td>装備</td><td>なし</td><td>武器・防具・装飾の 3 スロット。レアリティ、ランダムドロップ、売店購入、装備/外す/捨てる</td></tr>
       <tr><td>ダンジョン</td><td>1 部屋</td><td>3 層ごとのボス部屋。階層が上がるほど敵の種類が増える</td></tr>
@@ -180,7 +181,7 @@ say so.</code></pre>
       <tr><td>戦闘</td><td>向いている方向への矩形攻撃、3 段コンボ（3 段目 1.5 倍）、会心 5% 基本。回避（K / X）とポーション（Q / Y）。スキルは旋風斬り / 突進斬り / 治癒。敵はゴブリン、スライム、蝙蝠、骸骨、ボス。</td></tr>
       <tr><td>装備</td><td>武器・防具・装飾。レアリティは一般 / 希少 / 英雄。売店で 30G のランダム装備。袋は 12 枠。装備/外す/捨てる。</td></tr>
       <tr><td>経済</td><td>金、素材、賑わい、置屋レベル、訪問回数。売店で売却・購入・強化。死ぬと所持金半分。</td></tr>
-      <tr><td>置屋</td><td>リタ編。初回と再訪で別シーン。タイプライター、選択肢、CG、賑わい/レベル更新。</td></tr>
+      <tr><td>置屋</td><td>リタ編。A 初回 / B 再訪 / C 初回の結び / D 再訪の結び。4 場面それぞれに専用 CG（CG-1〜CG-4）。タイプライター、選択肢、賑わい/レベル更新。</td></tr>
       <tr><td>セーブ</td><td>JSON 1 スロット。装備、袋、階層も保存。ポーズから手動、村に戻る/置屋を出るときに自動。タイトルの「つづきから」。</td></tr>
       <tr><td>音</td><td>BGM「Noa Village」、ヒット、コイン、レベルアップ、扉、ポーション、被弾、決定の効果音。</td></tr>
       <tr><td>入力</td><td>キーボード、マウス、ゲームパッド（Generic X-Box pad を検出）。</td></tr>
@@ -192,13 +193,14 @@ say so.</code></pre>
   <table>
     <thead><tr><th>項目</th><th class="num">値</th><th>備考</th></tr></thead>
     <tbody>
-      <tr><td>Rust の行数</td><td class="num">5,298</td><td><code>src/</code> 5,263 行 + <code>assets/brothel.story</code> 35 行</td></tr>
+      <tr><td>Rust の行数</td><td class="num">5,318</td><td><code>src/</code> 5,283 行 + <code>assets/brothel.story</code> 35 行</td></tr>
       <tr><td>テスト</td><td class="num">33</td><td>economy 8、reveal 6、story 2、items 4、world 13。全部通る</td></tr>
       <tr><td>リリースビルド</td><td class="num">1.8 MiB</td><td><code>strip</code> + LTO</td></tr>
       <tr><td>初回ビルド</td><td class="num">約 72 秒</td><td>raylib 本体の C ビルドを含む</td></tr>
-      <tr><td>変更後のビルド</td><td class="num">約 14 秒</td><td>LTO 込みのリリース</td></tr>
+      <tr><td>変更後のビルド</td><td class="num">約 11 秒</td><td>LTO 込みのリリース</td></tr>
       <tr><td>フォント atlas</td><td class="num">498</td><td>UI ソースと物語から走査したグリフ数</td></tr>
-      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=4、CG 1280×720</td></tr>
+      <tr><td>CG</td><td class="num">5</td><td>A〜D の専用 CG 4 枚 + 未使用のエルフ 1 枚。すべて 1280×720</td></tr>
+      <tr><td>セルフテスト</td><td class="num">ok</td><td>story scenes=4、cgs=5（1280×720）</td></tr>
       <tr><td>ゲームパッド</td><td class="num">1</td><td>raylib が Generic X-Box pad を検出</td></tr>
       <tr><td>スクリーンショット</td><td class="num">12</td><td><code>--shots</code>。タイトルからボスまで</td></tr>
       <tr><td>Claude の指摘</td><td class="num">3</td><td>すべて修正し、回帰テストを追加</td></tr>
@@ -215,7 +217,7 @@ say so.</code></pre>
       <tr><td>戦闘</td><td>コンボ、会心、スキル 3 種、装備 3 スロット</td><td>敵ごとの攻撃パターン、盾/篭手/靴、状態異常、ボスの第 2 形態。</td></tr>
       <tr><td>街</td><td>売店 + 置屋 + 装飾 3 段階</td><td>宿（回復）、鍛冶（装備）、教会（祝福）、露店、住民、依頼。投資で見た目が変わる。</td></tr>
       <tr><td>経済</td><td>売却、ポーション、剣強化、装備購入</td><td>品揃え、価格変動、素材の種類、置屋への投資、村の税収。</td></tr>
-      <tr><td>置屋</td><td>1 CG、本文、選択肢</td><td>ヒロインごとの CG 差分、衣装、表情、イベント、CG ギャラリー。</td></tr>
+      <tr><td>置屋</td><td>A〜D の 4 場面、各専用 CG（CG-1〜CG-4）</td><td>ヒロインごとの CG 差分、衣装、表情、イベント、CG ギャラリー。エルフ CG（CG-5）の scene 追加。</td></tr>
       <tr><td>セーブ</td><td>1 スロット、装備/袋/階層も保存</td><td>3 スロット、CG/実績、周回引き継ぎ、設定の保存。</td></tr>
       <tr><td>UI</td><td>キーボード/マウス/パッド、1600×900 固定</td><td>フルスクリーン、解像度スケーリング、設定画面、CG ギャラリー、文字速度。</td></tr>
       <tr><td>音</td><td>BGM 1 曲 + SFX 7 種</td><td>洞窟/置屋/结局の BGM、環境音、ボイス。</td></tr>
@@ -266,11 +268,12 @@ cargo run --release -- --gamepad</code></pre>
   <h2>検証したこと</h2>
   <ul>
     <li><code>cargo test</code> — 33 本すべて成功。</li>
-    <li><code>--selftest</code> — <code>selftest: ok; story scenes=4 start=rita gold=25 prosperity=1 brothel_level=1 cg=1280x720</code>。</li>
+    <li><code>--selftest</code> — <code>selftest: ok; story scenes=4 start=rita gold=25 prosperity=1 brothel_level=1 cgs=5 (1280x720)</code>。</li>
     <li><code>--shots</code> — 12 枚を生成。タイトル、村、洞窟 B1、ボス、売店、装備、置屋、選択肢、ポーズ、ゲームオーバー、结局、再訪。</li>
     <li>実機入力 — タイトルから開始、村の移動、装備画面の開閉（Tab）、ポーズ → 装備 → ポーズ → フィールドの往復、スキル 1 の発動（MP 74/100、CD 4.6 秒）をキーボードで確認。</li>
     <li>セーブ — <code>~/.local/share/frontier-raylib/save.json</code> に書き出し、タイトルの「つづきから」で復帰。装備と袋も round-trip するテストあり。</li>
     <li><code>--gamepad</code> — <code>Generic X-Box pad</code> を 1 台検出。</li>
+    <li>CG — A〜D が <code>assets/cg/rita_first.png</code>、<code>rita_again.png</code>、<code>rita_end.png</code>、<code>rita_again_end.png</code> をそれぞれ表示することをスクリーンショットで確認。エルフは <code>assets/cg/elf.png</code> に更新し、未使用のまま CG ボードに掲載。</li>
     <li>Claude Code のレビュー — 中立プロンプトで 3 件の実バグを検出。修正し、<code>cargo test</code> で回帰を確認。</li>
     <li>フォント — UI ソースと物語から 498 グリフを収集。以前の「?」表示（会心、速、装備、洞窟の主、スキル名）を解消。</li>
   </ul>
@@ -280,7 +283,8 @@ cargo run --release -- --gamepad</code></pre>
     <li>ゲームパッドは検出まで。全ボタンの実機確認はしていない。</li>
     <li>画面は 1600×900 固定。フルスクリーンと解像度スケーリングは未対応。</li>
     <li>ダンジョンは 3 層ごとのボスまで。バイオーム、罠、隠し部屋はまだない。</li>
-    <li>ヒロインはリタ 1 人、BGM は 1 曲。フルゲームにはまだ遠い。</li>
+    <li>ヒロインはリタ 1 人、BGM は 1 曲。エルフ CG（CG-5）は更新済みだが、まだ物語から参照されていない。</li>
+    <li>A〜D の CG は Qwen Edit Uncensored で生成した。同じキャラ・部屋を保っているが、顔の描き方は完全には一致しない。気になる場面は CG ボードの ID で個別に直す。</li>
     <li>Noto Sans CJK の TTC は raylib 6.0 で豆腐になったため、単体 OTF を <code>assets/</code> に置いている（16 MiB）。</li>
     <li>装備画面のマウス操作は行の選択まで。装備/外すは Enter / A。ドラッグ＆ドロップは未対応。</li>
     <li><code>--shots</code> は同じ状態を 2 回描いてから撮るが、Xvfb / GL のタイミングで稀に 1 枚前の状態が混ざる。最終版は再実行して全 12 枚を確認した。</li>
@@ -297,8 +301,10 @@ cargo run --release -- --gamepad</code></pre>
       <tr><td><code>src/items.rs</code></td><td>装備、レアリティ、ドロップ生成、袋</td></tr>
       <tr><td><code>src/economy.rs</code> / <code>story.rs</code> / <code>reveal.rs</code></td><td>中立な経済、データ駆動シナリオ、タイプライター</td></tr>
       <tr><td><code>src/assets.rs</code></td><td>画像、フォント atlas、BGM、効果音の読み込み</td></tr>
-      <tr><td><code>assets/brothel.story</code></td><td>成人向けの文章と選択肢（データ）</td></tr>
-      <tr><td><code>assets/*.png</code></td><td>村、洞窟、アトラス、スライム、CG</td></tr>
+      <tr><td><code>assets/brothel.story</code></td><td>成人向けの文章と選択肢（データ）。各場面の <code>@cg</code> キー</td></tr>
+      <tr><td><code>assets/cg/*.png</code></td><td>A〜D の専用 CG とエルフ CG（1280×720）</td></tr>
+      <tr><td><code>assets/*.png</code></td><td>村、洞窟、アトラス、スライム、旧 CG / 原画</td></tr>
+      <tr><td><code>tools/cg_review.py</code></td><td>CG・セリフ確認ボードの生成</td></tr>
       <tr><td><code>tools/claude-review-prompt.txt</code> / <code>claude-review.md</code></td><td>中立プロンプトとレビュー結果</td></tr>
       <tr><td><code>shots/</code></td><td><code>--shots</code> の出力（12 枚）</td></tr>
     </tbody>

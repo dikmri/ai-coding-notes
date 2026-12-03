@@ -67,14 +67,14 @@ th { color:var(--muted); font-size:.8rem; }
 <div class="wrap">
 <p class="kicker">18+ / ゲーム素材レビュー ・ 2026-12-03</p>
 <h1>エロCG・セリフ確認ボード</h1>
-<p>『辺境の冒険者と小さな置屋』の成人向け CG と、その CG が出る場面のセリフを 1 ページにまとめました。修正指示は <strong>A〜D</strong>（場面）または <strong>CG-1 / CG-2</strong>（画像）で指定できます。</p>
+<p>『辺境の冒険者と小さな置屋』の成人向け CG と、その CG が出る場面のセリフを 1 ページにまとめました。修正指示は <strong>A〜D</strong>（場面）または <strong>CG-1〜CG-5</strong>（画像）で指定できます。</p>
 <div class="note">
 <p><strong>指示の例</strong></p>
 <ul>
-<li><code>A の CG を修正</code> → A が使う CG-1（<code>assets/brothel_cg.png</code>）を差し替え。</li>
+<li><code>A の CG を修正</code> → A が使う CG-1（<code>assets/cg/rita_first.png</code>）を差し替え。</li>
 <li><code>B のくだりを除去</code> → B（<code>rita_again</code>）を丸ごと削除。</li>
 <li><code>B / L3 を削除</code> → B の 3 行目だけ削除。</li>
-<li><code>CG-2 を C の前に追加</code> → 未使用のエルフ CG を新しい場面として追加。</li>
+<li><code>CG-5 を C の前に追加</code> → 未使用のエルフ CG を新しい場面として追加。</li>
 </ul>
 <p class="muted">画像はゲーム内の 1280×720 版。原画は <code>*_raw.png</code> にあります。</p>
 </div>
@@ -82,33 +82,51 @@ th { color:var(--muted); font-size:.8rem; }
 <table>
 <thead><tr><th>画像</th><th>ID</th><th>キャラ</th><th>ファイル</th><th>使う場面</th></tr></thead>
 <tbody><tr>
-<td><img class="thumb" src="img/rita.webp" alt="リタ CG のサムネイル"></td>
-<td><strong>CG-1</strong><br><code>rita</code></td>
-<td>リタ</td>
-<td><code>assets/brothel_cg.png</code><br><small>raw: <code>assets/brothel_cg_raw.png</code></small></td>
-<td>A / B / C / D</td>
+<td><img class="thumb" src="img/rita_first.webp" alt="リタ（初回） CG のサムネイル"></td>
+<td><strong>CG-1</strong><br><code>rita_first</code></td>
+<td>リタ（初回）</td>
+<td><code>assets/cg/rita_first.png</code><br><small>raw: <code>assets/rita_first_new.png</code></small></td>
+<td>A</td>
+</tr><tr>
+<td><img class="thumb" src="img/rita_again.webp" alt="リタ（再訪） CG のサムネイル"></td>
+<td><strong>CG-2</strong><br><code>rita_again</code></td>
+<td>リタ（再訪）</td>
+<td><code>assets/cg/rita_again.png</code><br><small>raw: <code>assets/rita_again_new.png</code></small></td>
+<td>B</td>
+</tr><tr>
+<td><img class="thumb" src="img/rita_end.webp" alt="リタ（初回の結び） CG のサムネイル"></td>
+<td><strong>CG-3</strong><br><code>rita_end</code></td>
+<td>リタ（初回の結び）</td>
+<td><code>assets/cg/rita_end.png</code><br><small>raw: <code>assets/rita_end_new.png</code></small></td>
+<td>C</td>
+</tr><tr>
+<td><img class="thumb" src="img/rita_again_end.webp" alt="リタ（再訪の結び） CG のサムネイル"></td>
+<td><strong>CG-4</strong><br><code>rita_again_end</code></td>
+<td>リタ（再訪の結び）</td>
+<td><code>assets/cg/rita_again_end.png</code><br><small>raw: <code>assets/rita_again_end_new.png</code></small></td>
+<td>D</td>
 </tr><tr>
 <td><img class="thumb" src="img/elf.webp" alt="エルフ CG のサムネイル"></td>
-<td><strong>CG-2</strong><br><code>elf</code></td>
+<td><strong>CG-5</strong><br><code>elf</code></td>
 <td>エルフ</td>
-<td><code>assets/elf_cg.png</code><br><small>raw: <code>assets/elf_cg_raw.png</code></small></td>
+<td><code>assets/cg/elf.png</code><br><small>raw: <code>assets/elf_new.png</code></small></td>
 <td><span class="muted">未使用（読み込みだけされている）</span></td>
 </tr></tbody>
 </table>
 <h2>場面一覧</h2>
-<p class="muted">A/B が本文（初回・再訪）、C/D がそれぞれの結び。各行の <code>L</code> は場面内の行番号です。ゲームは現在 <code>@cg</code> を描画に使わず、月の宿では常に CG-1 を表示します。</p>
+<p class="muted">A/B が本文（初回・再訪）、C/D がそれぞれの結び。各行の <code>L</code> は場面内の行番号です。A〜D はそれぞれ別 CG を持ち、<code>@cg</code> の指定どおりに描画します。</p>
 <section class="scene" id="scene-rita">
 <header class="scene-head">
   <span class="scene-label">A</span>
   <div>
     <h2>rita</h2>
-    <p class="scene-meta"><code>SCENE rita</code> ・ 初回 ・ CG-1 ・ 11 行 ・ @cg rita </p>
+    <p class="scene-meta"><code>SCENE rita</code> ・ 初回 ・ CG-1 ・ 11 行 ・ @cg rita_first </p>
   </div>
 </header>
 <div class="scene-grid">
   <figure class="cg">
-    <img src="img/rita.webp" alt="リタ CG。A の場面。">
-    <figcaption>リタ / <code>assets/brothel_cg.png</code></figcaption>
+    <img src="img/rita_first.webp" alt="リタ（初回） CG。A の場面。">
+    <figcaption>リタ（初回） / <code>assets/cg/rita_first.png</code></figcaption>
   </figure>
   <div class="dialogue">
     <h3>セリフ全文</h3>
@@ -167,13 +185,13 @@ th { color:var(--muted); font-size:.8rem; }
   <span class="scene-label">B</span>
   <div>
     <h2>rita_again</h2>
-    <p class="scene-meta"><code>SCENE rita_again</code> ・ 再訪 ・ CG-1 ・ 5 行 ・ @cg rita </p>
+    <p class="scene-meta"><code>SCENE rita_again</code> ・ 再訪 ・ CG-2 ・ 5 行 ・ @cg rita_again </p>
   </div>
 </header>
 <div class="scene-grid">
   <figure class="cg">
-    <img src="img/rita.webp" alt="リタ CG。B の場面。">
-    <figcaption>リタ / <code>assets/brothel_cg.png</code></figcaption>
+    <img src="img/rita_again.webp" alt="リタ（再訪） CG。B の場面。">
+    <figcaption>リタ（再訪） / <code>assets/cg/rita_again.png</code></figcaption>
   </figure>
   <div class="dialogue">
     <h3>セリフ全文</h3>
@@ -210,13 +228,13 @@ th { color:var(--muted); font-size:.8rem; }
   <span class="scene-label">C</span>
   <div>
     <h2>rita_end</h2>
-    <p class="scene-meta"><code>SCENE rita_end</code> ・ 初回の結び ・ CG-1 ・ 1 行 ・ この場面に @cg はないが、ゲームは前の CG を描き続ける <span class="badge end">END</span></p>
+    <p class="scene-meta"><code>SCENE rita_end</code> ・ 初回の結び ・ CG-3 ・ 1 行 ・ @cg rita_end <span class="badge end">END</span></p>
   </div>
 </header>
 <div class="scene-grid">
   <figure class="cg">
-    <img src="img/rita.webp" alt="リタ CG。C の場面。">
-    <figcaption>リタ / <code>assets/brothel_cg.png</code></figcaption>
+    <img src="img/rita_end.webp" alt="リタ（初回の結び） CG。C の場面。">
+    <figcaption>リタ（初回の結び） / <code>assets/cg/rita_end.png</code></figcaption>
   </figure>
   <div class="dialogue">
     <h3>セリフ全文</h3>
@@ -233,13 +251,13 @@ th { color:var(--muted); font-size:.8rem; }
   <span class="scene-label">D</span>
   <div>
     <h2>rita_again_end</h2>
-    <p class="scene-meta"><code>SCENE rita_again_end</code> ・ 再訪の結び ・ CG-1 ・ 1 行 ・ この場面に @cg はないが、ゲームは前の CG を描き続ける <span class="badge end">END</span></p>
+    <p class="scene-meta"><code>SCENE rita_again_end</code> ・ 再訪の結び ・ CG-4 ・ 1 行 ・ @cg rita_again_end <span class="badge end">END</span></p>
   </div>
 </header>
 <div class="scene-grid">
   <figure class="cg">
-    <img src="img/rita.webp" alt="リタ CG。D の場面。">
-    <figcaption>リタ / <code>assets/brothel_cg.png</code></figcaption>
+    <img src="img/rita_again_end.webp" alt="リタ（再訪の結び） CG。D の場面。">
+    <figcaption>リタ（再訪の結び） / <code>assets/cg/rita_again_end.png</code></figcaption>
   </figure>
   <div class="dialogue">
     <h3>セリフ全文</h3>
@@ -253,14 +271,14 @@ th { color:var(--muted); font-size:.8rem; }
 </div>
 </section>
 <section class="unused">
-<h2>CG-2 / <code>elf</code> — エルフ</h2>
+<h2>CG-5 / <code>elf</code> — エルフ</h2>
 <p class="muted">物語からまだ参照されていない CG。ゲーム起動時に読み込まれるが、描画には使われていない。</p>
-<figure class="cg"><img src="img/elf.webp" alt="エルフ CG"><figcaption><code>assets/elf_cg.png</code> / raw: <code>assets/elf_cg_raw.png</code></figcaption></figure>
+<figure class="cg"><img src="img/elf.webp" alt="エルフ CG"><figcaption><code>assets/cg/elf.png</code> / raw: <code>assets/elf_new.png</code></figcaption></figure>
 </section>
 <h2>実装メモ</h2>
 <ul>
-<li><code>@cg</code> はパースされるが、<code>draw_brothel</code> は <code>assets.cg</code>（CG-1）だけを描画する。CG-2 は読み込まれるが未使用。A/B/C/D は同じ CG-1 を共有する。</li>
-<li><code>rita_end</code> / <code>rita_again_end</code> は <code>@cg</code> を持たないが、ゲームは前の CG をそのまま表示する。</li>
+<li><code>@cg</code> のキーを <code>assets/cg/&lt;key&gt;.png</code> として読み込み、<code>draw_brothel</code> が場面ごとに描画する。A〜D は別 CG。CG-5（エルフ）は読み込まれるが、まだ物語から参照されていない。</li>
+<li>A〜D はすべて <code>@cg</code> を明示している。以前の「前の CG を引き継ぐ」挙動はなくなった。</li>
 <li>B（<code>rita_again</code>）は <code>open_brothel</code> が訪問 2 回目以降の開始先に選ぶ。B を丸ごと消す場合は開始先の変更も必要。C/D を消す場合は選択肢の遷移先を付け替える。</li>
 <li>このページは <code>assets/brothel.story</code> から生成。セリフを変えたら <code>python3 tools/cg_review.py</code> で再生成する。</li>
 </ul>
