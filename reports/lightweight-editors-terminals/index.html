@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>軽量なメモ帳と端末を Debian 実機で比較する ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 56rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.25 var(--serif); }
+.report h2 { margin-block: 2rem .6rem; }
+.report li + li { margin-block-start: .5rem; }
+.table-scroll { overflow-x: auto; }
+.report table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.report th, .report td { padding: .45rem .65rem; border-bottom: 1px solid var(--rule); text-align: start; }
+.report td.number { text-align: end; white-space: nowrap; }
+.previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.report figure { margin: 0; padding: .75rem; border: 1px solid var(--rule); background: var(--card); }
+.report figure img { display: block; width: 100%; height: auto; }
+.report figcaption { margin-top: .5rem; color: var(--ink-2); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 5 日 / 調査</p>
+<h1>軽量なメモ帳と端末を Debian 実機で比較する</h1>
+<p><strong>この PC の普段使いなら、メモ帳は L3afpad、端末は Foot。</strong> 両方ともそれぞれの比較で表示までが最短、メモリーも最低だった。ウィンドウ内タブをよく使うなら、メモ帳は Mousepad、端末は Sakura を代わりに選ぶ理由がある。</p>
+<h2>GUI メモ帳：3 本</h2>
+<div class="table-scroll"><table>
+<thead><tr><th scope="col">アプリ（Debian 版）</th><th scope="col">表示まで</th><th scope="col">PSS</th><th scope="col">操作上の違い</th></tr></thead>
+<tbody>
+<tr><th scope="row">L3afpad 0.8.18.1.11-4+b1</th><td class="number">152.2 ms</td><td class="number">12.7 MiB</td><td>検索・折り返し・行番号。1 ウィンドウ 1 文書、タブなし。</td></tr>
+<tr><th scope="row">Mousepad 0.6.3-1</th><td class="number">330.8 ms</td><td class="number">23.9 MiB</td><td>タブと下部の検索バー。GTK のダーク外観に追従。</td></tr>
+<tr><th scope="row">FeatherPad 1.6.1-1</th><td class="number">197.7 ms</td><td class="number">26.7 MiB</td><td>タブと一致箇所の強調、文字コードの表示。隔離した Qt の既定外観は明るかった。</td></tr>
+</tbody></table></div>
+<p>全候補で日本語 UTF-8 文書を開いて文字列検索を行い、日本語の追記を貼り付け、保存結果をバイト単位で照合して再度開いた。L3afpad は Debian パッケージに日本語翻訳を同梱する。<code>apt-get -s install --no-install-recommends l3afpad</code> では追加 1・削除 0、パッケージの <code>Installed-Size</code> は 493 KiB。</p>
+<h2>端末：4 本</h2>
+<div class="table-scroll"><table>
+<thead><tr><th scope="col">アプリ（Debian 版）</th><th scope="col">表示まで</th><th scope="col">PSS</th><th scope="col">2,000 行後の PSS</th><th scope="col">操作上の違い</th></tr></thead>
+<tbody>
+<tr><th scope="row">Foot 1.21.0-2</th><td class="number">37.8 ms</td><td class="number">6.5 MiB</td><td class="number">6.9 MiB</td><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> で履歴検索。タブなし。</td></tr>
+<tr><th scope="row">Sakura 3.8.9-1</th><td class="number">149.0 ms</td><td class="number">15.4 MiB</td><td class="number">15.8 MiB</td><td>タブと検索ダイアログ。タブが必要なら軽い選択。</td></tr>
+<tr><th scope="row">Alacritty 0.15.1-3</th><td class="number">131.7 ms</td><td class="number">67.9 MiB</td><td class="number">72.3 MiB</td><td>画面内の履歴検索。タブなし。</td></tr>
+<tr><th scope="row">Kitty 0.41.1-2+deb13u2</th><td class="number">874.4 ms</td><td class="number">98.5 MiB</td><td class="number">99.1 MiB</td><td>タブがあり、履歴はページャーで検索。現行設定で使用中。</td></tr>
+</tbody></table></div>
+<p>4 本とも <code>stty size</code> は 24 行 × 80 列。日本語を貼り付けてシェルで実行し、出力バイトを照合した。画面外の行の検索も確認した。履歴保持行数は各アプリの既定のままなので、メモリー値は「同じ出力を与えた後」であり「全行を同量保存した状態」ではない。</p>
+<h2>隔離した画面での操作</h2>
+<div class="previews">
+<figure><img src="img/l3afpad.png" alt="L3afpad で保存して開き直した日本語メモと検索の一致箇所"><figcaption>L3afpad：検索と保存後の日本語</figcaption></figure>
+<figure><img src="img/mousepad-tabs.png" alt="Mousepad でメモと新規文書をタブに並べた状態"><figcaption>Mousepad：複数のメモをタブで開く</figcaption></figure>
+<figure><img src="img/foot-history.png" alt="Foot が日本語のログにある 1700 行目を履歴検索で選んでいる状態"><figcaption>Foot：スクロールで過ぎた行を検索</figcaption></figure>
+<figure><img src="img/sakura-tabs.png" alt="Sakura で 2 つの端末タブを表示した状態"><figcaption>Sakura：タブを使う場合の候補</figcaption></figure>
+</div>
+<h2>測り方と限界</h2>
+<ul>
+<li>Debian 13・i5-6300U。Xvfb 上に labwc 0.8.3 をネストし、独立した設定・ユーザーバスから全候補をネイティブ Wayland で起動。必要な候補・依存は Debian の <code>apt-get download</code> と <code>dpkg-deb -x</code> で一時展開し、実環境にはインストールしていない。</li>
+<li>エディタは共通の日本語プレーンテキスト 86,000 バイト、端末は JetBrains Mono 11・日本語フォールバック・80×24・同じ <code>/bin/sh</code>。ウォームアップ後に条件内で順番をシャッフルし、新規プロセスを通常 5 回、2,000 行の条件は 3 回測った。アプリ専用の常駐サーバーは使用しない。</li>
+<li>表示時間はプロセスを起動する直前から、Wayland の <code>ext_foreign_toplevel_list_v1</code> で最初のウィンドウの表示通知を受けるまで。表示から 480 ms 後に対象と子プロセスの <code>/proc/&lt;pid&gt;/smaps_rollup</code> の PSS（共有ページを按分したメモリー）を合計した。表は中央値。<a href="data/samples.json">採用した 47 サンプル</a>に個別値を収録した。</li>
+<li>最初の端末試験では隔離バスに無い systemd ユーザーサービスの起動を Kitty が試みた。再計測では 4 本とも隔離バス側でその起動を抑えた。描画はソフトウェアなので、特に GPU 対応端末の値を実セッションにそのまま当てはめない。冷起動、消費電力、実セッションでの Mozc の変換は未計測。</li>
+</ul>
+<h2>切り替える場合</h2>
+<p>Foot と Kitty はもともと導入済み。今回は調査だけなので、パッケージのインストール・削除・既定の変更はしていない。次に L3afpad を導入し、Hyprland の <kbd>Super</kbd> + <kbd>Enter</kbd> と fuzzel の端末指定を Foot に変更する。実セッションで日本語変換と好みのスクロール操作を確認してから、Kitty の削除を判断する。</p>
+</main>
+</body>
+</html>
