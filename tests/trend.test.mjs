@@ -5698,3 +5698,177 @@ test('間取り: 区間の引き算と、立体の面の面積', () => {
   assert.equal(w.filter((x) => x.f === 'G').length, 1);
   assert.ok(w.some((x) => x.f === 'T' && x.z1 === 900));
 });
+
+const CLOCKPRINT = 'tr-20261204-clock-print';
+const CF_NAMES = ['cfRng', 'cfGauss', 'cfPlayer', 'cfGame', 'cfHistory', 'cfShuffle', 'cfFeat', 'cfChol', 'cfLowerInv', 'cfJacobi', 'cfLda', 'cfProject', 'cfScore', 'cfAlign', 'cfExperiment', 'cfSteps'];
+
+test('時計の指紋: 乱数は種で決まり、0 以上 1 未満', () => {
+  const { cfRng, cfGauss } = trendCore(CLOCKPRINT, CF_NAMES);
+  const a = cfRng(7), b = cfRng(7);
+  for (let i = 0; i < 100; i++) {
+    const x = a();
+    assert.equal(x, b());
+    assert.ok(x >= 0 && x < 1);
+  }
+  const r = cfRng(3);
+  let s = 0, s2 = 0;
+  const n = 20000;
+  for (let i = 0; i < n; i++) { const g = cfGauss(r); s += g; s2 += g * g; }
+  assert.ok(Math.abs(s / n) < 0.03);
+  assert.ok(Math.abs(s2 / n - 1) < 0.05);
+});
+
+test('時計の指紋: 1 局の時間は 3 分の中に収まり、時間切れは負け', () => {
+  const { cfRng, cfPlayer, cfHistory } = trendCore(CLOCKPRINT, CF_NAMES);
+  const rng = cfRng(11);
+  let flags = 0, games = 0;
+  for (let k = 0; k < 30; k++) {
+    for (const g of cfHistory(cfPlayer(rng), 40, rng)) {
+      games++;
+      const n = g.t.length;
+      assert.ok(n > 0);
+      assert.equal(g.o.length, n);
+      assert.equal(g.c.length, n);
+      assert.equal(g.c[0], 180);
+      const used = g.t.reduce((s, x) => s + x, 0);
+      assert.ok(used <= 180 + 1e-9);
+      for (let i = 1; i < n; i++) assert.ok(Math.abs(g.c[i] - (g.c[i - 1] - g.t[i - 1])) < 1e-9);
+      for (let i = 0; i < n - 1; i++) assert.ok(g.t[i] >= 0.1);
+      if (Math.abs(used - 180) < 1e-9) { flags++; assert.equal(g.res, -1); }
+      assert.ok([1, 0, -1].includes(g.res));
+    }
+  }
+  // 3 分切れ負けなので、時間切れはあるが多すぎない
+  assert.ok(flags > 0 && flags / games < 0.3, `時間切れ ${flags} / ${games}`);
+});
+
+test('時計の指紋: 同じ夜の局は前の局の結果を覚えていて、夜の 1 局目は null', () => {
+  const { cfRng, cfPlayer, cfHistory } = trendCore(CLOCKPRINT, CF_NAMES);
+  const rng = cfRng(5);
+  const gs = cfHistory(cfPlayer(rng), 40, rng);
+  assert.equal(gs[0].after, null);
+  for (let i = 1; i < gs.length; i++) {
+    if (gs[i].session === gs[i - 1].session) assert.equal(gs[i].after, gs[i - 1].res);
+    else assert.equal(gs[i].after, null);
+  }
+  assert.ok(gs[gs.length - 1].session >= 5);
+});
+
+test('時計の指紋: 1 局の 21 個の数（分布・10 手ごとの平均・残り時間）', () => {
+  const { cfFeat, cfShuffle, cfRng } = trendCore(CLOCKPRINT, CF_NAMES);
+  // 0.1 秒を 10 手、2 秒を 10 手、8 秒を 5 手
+  const t = [...Array(10).fill(0.1), ...Array(10).fill(2), ...Array(5).fill(8)];
+  const c = [];
+  let clock = 180;
+  for (const x of t) { c.push(clock); clock -= x; }
+  const g = { t, o: Array(25).fill(1), c, res: 1 };
+  const f = cfFeat(g);
+  assert.equal(f.length, 21);
+  assert.ok(Math.abs(f.slice(0, 8).reduce((s, x) => s + x, 0) - 1) < 1e-12);
+  assert.ok(Math.abs(f[0] - 10 / 25) < 1e-12); // 0.15 秒未満
+  assert.ok(Math.abs(f[4] - 10 / 25) < 1e-12); // 1.5〜3 秒
+  assert.ok(Math.abs(f[6] - 5 / 25) < 1e-12);  // 6〜12 秒
+  assert.ok(Math.abs(f[8] - Math.log(0.1)) < 1e-12);
+  assert.ok(Math.abs(f[9] - Math.log(2)) < 1e-12);
+  assert.ok(Math.abs(f[10] - Math.log(8)) < 1e-12);
+  assert.ok(Math.abs(f[11] - f[8] * 0.4 - f[9] * 0.4 - f[10] * 0.2) < 1e-12); // 31 手目が無いので全体の平均
+  assert.ok(Math.abs(f[18] - (180 - 1 - 20) / 180) < 1e-12);                // 21 手目の前の残り
+  assert.ok(Math.abs(f[19] - 20 / 25) < 1e-12);                             // いちばん考えた手は 21 手目
+  assert.equal(f[15], 0); // 相手の時間が一定なら似かたは 0
+  // 順番を混ぜても時間の分布は同じで、残り時間は付け直される
+  const s = cfShuffle(g, cfRng(1));
+  assert.deepEqual([...s.t].sort((a, b) => a - b), [...t].sort((a, b) => a - b));
+  assert.equal(s.c[0], 180);
+  for (let i = 1; i < s.t.length; i++) assert.ok(Math.abs(s.c[i] - (s.c[i - 1] - s.t[i - 1])) < 1e-9);
+  const fs = cfFeat(s);
+  for (let i = 0; i < 8; i++) assert.ok(Math.abs(fs[i] - f[i]) < 1e-12);
+});
+
+test('時計の指紋: コレスキー分解・下三角の逆行列・ヤコビ法', () => {
+  const { cfChol, cfLowerInv, cfJacobi, cfRng } = trendCore(CLOCKPRINT, CF_NAMES);
+  const r = cfRng(9), n = 7;
+  const M = Array.from({ length: n }, () => Array.from({ length: n }, () => r() - 0.5));
+  // A = M Mᵀ + I は正定値
+  const A = M.map((ri, i) => M.map((rj, j) => ri.reduce((s, v, k) => s + v * rj[k], 0) + (i === j ? 1 : 0)));
+  const L = cfChol(A), Li = cfLowerInv(L);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const llt = L[i].reduce((s, v, k) => s + v * L[j][k], 0);
+      assert.ok(Math.abs(llt - A[i][j]) < 1e-10);
+      const eye = L[i].reduce((s, v, k) => s + v * Li[k][j], 0);
+      assert.ok(Math.abs(eye - (i === j ? 1 : 0)) < 1e-10);
+    }
+  }
+  const { vals, vecs } = cfJacobi(A);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      let s = 0;
+      for (let k = 0; k < n; k++) s += vecs[i][k] * vals[k] * vecs[j][k];
+      assert.ok(Math.abs(s - A[i][j]) < 1e-9);
+    }
+  }
+  assert.throws(() => cfChol([[1, 2], [2, 1]]));
+});
+
+test('時計の指紋: LDA は人を分ける向きを選び、同じ人の散らばりを 1 にそろえる', () => {
+  const { cfLda, cfProject, cfRng, cfGauss } = trendCore(CLOCKPRINT, CF_NAMES);
+  const r = cfRng(4), X = [], y = [];
+  // 3 人。x は人ごとに中心が違い、y は人と関係なく大きく散らばる
+  for (let p = 0; p < 3; p++) {
+    for (let i = 0; i < 300; i++) {
+      X.push([p * 2 + 0.5 * cfGauss(r), 5 * cfGauss(r)]);
+      y.push(p);
+    }
+  }
+  const m = cfLda(X, y, 1, 1e-12);
+  assert.equal(m.W.length, 2);
+  assert.equal(m.W[0].length, 1);
+  const wx = Math.abs(m.W[0][0]) / m.sc.sd[0], wy = Math.abs(m.W[1][0]) / m.sc.sd[1];
+  assert.ok(wx > 20 * wy, `${wx} ${wy}`);
+  // 射影した値の同じ人の中の散らばりは 1 に近い
+  let ss = 0;
+  for (let p = 0; p < 3; p++) {
+    const z = X.filter((_, i) => y[i] === p).map((x) => cfProject(m, x)[0]);
+    const mu = z.reduce((s, v) => s + v, 0) / z.length;
+    ss += z.reduce((s, v) => s + (v - mu) ** 2, 0);
+  }
+  assert.ok(Math.abs(ss / X.length - 1) < 0.01);
+});
+
+test('時計の指紋: 照合の順位と、回転と裏返しで向きをそろえる', () => {
+  const { cfScore, cfAlign } = trendCore(CLOCKPRINT, CF_NAMES);
+  // 3 人、2 局ずつ。照合の局が別の人の指紋に近い人が 1 人いる
+  const pts = [
+    [[0, 0], [0.2, 0]],
+    [[5, 0], [0.4, 0]],
+    [[10, 0], [10.1, 0]],
+  ];
+  const sp = pts.map(() => [[0], [1]]);
+  const s = cfScore(pts, sp);
+  assert.equal(Math.round(s.top1 * 3), 2);
+  assert.equal(s.top5, 1);
+  assert.deepEqual([...s.guess], [0, 0, 2]);
+  const A = [[1, 0], [0, 2], [-1, -1], [3, 1]];
+  const th = 0.7;
+  const B = A.map(([x, y]) => [x * Math.cos(th) - y * Math.sin(th), -(x * Math.sin(th) + y * Math.cos(th))]);
+  const C = cfAlign(A, B);
+  C.forEach((p, i) => { assert.ok(Math.abs(p[0] - A[i][0]) < 1e-9); assert.ok(Math.abs(p[1] - A[i][1]) < 1e-9); });
+});
+
+test('時計の指紋: 小さな実験でも、順番どおり > 順番を混ぜた、ずるい分け方は高く出る', () => {
+  const { cfExperiment, cfSteps } = trendCore(CLOCKPRINT, CF_NAMES);
+  const r = cfExperiment({ seed: 20261204, nTrain: 100, nTest: 60, games: 20 });
+  const v = Object.fromEntries(r.rows.map((x) => [x.key, x.top1]));
+  assert.ok(v.order > v.bag, JSON.stringify(v));
+  assert.ok(v.order > v.sum, JSON.stringify(v));
+  assert.ok(v.mixed >= v.order, JSON.stringify(v));
+  assert.ok(v.order > 10 * r.chance);
+  assert.equal(r.scatter.xyRaw.length, 8 * 40);
+  assert.equal(r.scatter.xyLda.length, 8 * 40);
+  // 少しずつ進める版も同じ結果になり、進み具合は 0〜1 で増えていく
+  const it = cfSteps({ seed: 20261204, nTrain: 100, nTest: 60, games: 20 });
+  let last = -1, x = it.next(), steps = 0;
+  while (!x.done) { assert.ok(x.value >= last && x.value <= 1); last = x.value; x = it.next(); steps++; }
+  assert.ok(steps > 10);
+  assert.deepEqual([...x.value.rows.map((q) => q.top1)], [...r.rows.map((q) => q.top1)]);
+});

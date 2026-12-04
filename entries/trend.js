@@ -40196,3 +40196,881 @@ dekiru.add({
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261204-clock-print', c: 'trend', lv: 3, date: '2026-12-04',
+  t: 'チェスで 1 手ごとに考えた時間だけを読み、見たことのない数百人の中から、その 20 局を指した人を当てる（時計の指紋）',
+  y: 'ちぇすで いってごとに かんがえた じかんだけを よみ みたことのない すうひゃくにんの なかから その にじゅっきょくを さした ひとを あてる とけいの しもん',
+  tags: ['Fingerprinting Chess Players', 'チェス', '線形判別分析', 'canvas', 'generator'],
+  d: '2026-12-03、Andrew Healey さんが記事「Fingerprinting Chess Players by Their Move Timings」を公開し、同じ日の Hacker News の上位に入った（12-04 の昼に 99 点・コメント 29 件）。'
+    + '記事は Chess.com の 3 分切れ負け（3+0）の対局を使い、学習に使っていない称号持ちの選手 1,490 人の中から、20 局を指した本人を当てる。'
+    + '前の局から指紋を作って登録し、後の 20 局の平均に一番近い指紋の人を答える。時計だけで 34.1%、指し手だけで 51.5%、両方で 75.5% 当たった。'
+    + '記事は他にも 3 つのことを示した。1 局の中の時間の順番を混ぜると、時計だけの当たりが 23.4% から 9.9% に落ちる（時間の分布と 4 区間の平均だけなら 6.8%）。'
+    + '局をでたらめに分けて同じ夜の局が登録と照合の両方に入ると、数字が高く出すぎる。負けた直後の局は、時計の指紋が本人らしさを少し失う（tilt）。\n\n'
+    + 'この見本は、その流れをブラウザの中だけで作り直した。本物の対局のデータは使えないので、癖を持つ模擬の選手を乱数で作る。'
+    + '癖は、序盤に速く指す手の数、いちばん考える手の位置と長さ、残り時間が減ったときの急ぎ方、前の手の長さを引きずる度合い、相手の速さに合わせる度合い、先読みの指し手（premove）の割合、長考の起こりやすさ、負けた直後に序盤を急ぐ度合いなど。'
+    + 'さらに、その夜の調子（同じ夜の局に共通の速さのずれ）と、月日とともに少しずつ変わる速さを入れた。選手は 40 局ずつ指し、古い 20 局を登録に、新しい 20 局を照合に使う。\n\n'
+    + '1 局は 21 個の数にする。考えた時間の分布（0.15 秒・0.35 秒…の区切り）、10 手ごとの平均、前の手との似かた、相手の直前の時間との似かた、残り 30 秒を切った後の速さ、20 手目の後の残り時間、いちばん考えた手の位置など。'
+    + '学習に使う 200 人（40 局ずつ）から、線形判別分析（LDA）で「同じ人の局は近く、別の人の局は遠く」なる 12 本の軸を求める。照合する人は学習に入れない。\n\n'
+    + '表は 4 つの見分け方を比べる。初めに出る 300 人・20 局ずつの回と、「新しい選手で試す」を 5 回押した回では、学習しない方法が 19〜22%、順番を混ぜて学習した方法が 6〜10%、順番どおりに学習した方法が 47〜54%、局をでたらめに分けたずるい方法が 70〜76% だった（でたらめに選べば 0.3%）。'
+    + '手元の Chrome では 1 回の計算に 0.5〜1 秒かかる。散布図は、見たことのない 8 人の 40 局ずつを 2 次元に縮めた物で、「学習前」「学習後」を押すと点が動く。'
+    + '自分の集まりの中心に一番近い局は、学習前の 53〜63% から学習後の 67〜77% に増えた。点を押すと、その局の 1 手ごとの時間と残り時間が下に出る。'
+    + '負けた直後の局が、いつもの指紋からどれだけ離れるかも出す（模擬の選手に負けた直後に序盤を急ぐ癖を入れたので、0.02〜0.07 離れた）。\n\n'
+    + '再現できていない所: 記事は本物の対局（Chess.com と Lichess）と 3 層の transformer を使い、指し手そのもの（どの駒をどこへ）も読む。この見本は時計だけを、手で決めた 21 個の数と線形の変換で読む。'
+    + '模擬の選手の癖とその幅はこの見本で決めたので、当たる割合は記事の数字と比べられない。比べられるのは「順番を混ぜると下がる」「ずるい分け方は高く出る」といった向きだけ。'
+    + '相手は平均的な模擬の相手 1 種類で、局面の難しさ、同じ相手との連戦、サイトによる違い、何年もたった後の変化は扱っていない。',
+  p: '指紋を作る部分と、人を当てる部分を分ける。学習に使った 200 人の答えは捨て、「1 局 → 12 個の数」にする変換（標準化と LDA の軸）だけを残す。'
+    + 'だから見たことのない人でも、前の局の点の平均を登録すれば、後の局の平均との距離で当てられる。'
+    + 'LDA は、同じ人の局の散らばり（Sw）と人ごとの中心の散らばり（Sb）を数え、Sw をコレスキー分解した L で L⁻¹ Sb L⁻ᵀ を作り、その固有ベクトルをヤコビ法で求める。'
+    + '順番を混ぜた比較は、1 局の中の時間を入れ替え、残り時間を付け直してから同じ 21 個の数を作る。'
+    + '計算は generator（function*）で少しずつ進め、30 ms ごとに setTimeout で画面へ戻すので、1000 人でも画面が止まらない。散布図の学習前と学習後は、回転と裏返しで向きをそろえてから点を動かす。',
+  refs: [
+    { title: 'Fingerprinting Chess Players by Their Move Timings（Andrew Healey、2026-12）', url: 'https://healeycodes.com/fingerprinting-chess-players-by-their-move-timings' },
+    { title: 'Fingerprinting Chess Players by Their Move Timings（Hacker News、2026-12-03）', url: 'https://news.ycombinator.com/item?id=50747426' },
+  ],
+  html: `
+<div class="cf">
+  <div class="bar">
+    <label>試す人数
+      <select id="nTest">
+        <option value="100">100 人</option>
+        <option value="300" selected>300 人</option>
+        <option value="1000">1000 人</option>
+      </select>
+    </label>
+    <label>登録と照合
+      <select id="per">
+        <option value="5">5 局ずつ</option>
+        <option value="10">10 局ずつ</option>
+        <option value="20" selected>20 局ずつ</option>
+      </select>
+    </label>
+    <button type="button" id="again">新しい選手で試す</button>
+    <progress id="prog" max="1" value="0" aria-label="計算の進み具合" hidden></progress>
+  </div>
+  <p id="msg" class="msg" role="status"></p>
+  <div class="main">
+    <figure class="map">
+      <div class="seg" role="group" aria-label="散布図の見せ方">
+        <button type="button" id="vRaw" aria-pressed="false">学習前</button>
+        <button type="button" id="vLda" aria-pressed="true">学習後</button>
+      </div>
+      <canvas id="sc" role="img" aria-label="見たことのない 8 人の局の散布図"></canvas>
+      <figcaption id="scCap"></figcaption>
+    </figure>
+    <div class="res">
+      <table id="res">
+        <caption id="resCap">本人を当てた割合</caption>
+        <thead><tr><th scope="col">見分け方</th><th scope="col">1 位で当たった</th><th scope="col">5 位以内</th></tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+      <p id="tilt" class="note"></p>
+    </div>
+  </div>
+  <section class="trace" aria-labelledby="trH">
+    <div class="tbar">
+      <h3 id="trH">1 局の時計</h3>
+      <label>選手 <select id="who"></select></label>
+      <label>局 <input type="range" id="gm" min="1" max="40" step="1" value="1"> <output id="gmo" for="gm">1</output></label>
+    </div>
+    <canvas id="tr" role="img" aria-label="1 手ごとに考えた時間と残り時間"></canvas>
+    <p class="key"><span class="k own"></span>自分が考えた時間（縦は対数）<span class="k pre"></span>0.15 秒以下（先読みの指し手など）<span class="k opp"></span>相手が考えた時間<span class="k clk"></span>自分の残り時間（右の目盛り）</p>
+    <p id="gInfo" class="msg"></p>
+  </section>
+</div>
+`,
+  css: `
+.cf {
+  container: cf / inline-size; display: grid; gap: .55rem; padding: .7rem; font-size: 14px; line-height: 1.5;
+  --ink: light-dark(#1f1d1a, #ece8e0);
+  --ink2: light-dark(#5b564d, #b5afa4);
+  --grid: light-dark(#d9d4ca, #45413b);
+  --pre: light-dark(#b3261e, #ff8a80);
+  --opp: light-dark(#8c877d, #8f8a80);
+  --clk: light-dark(#1a5fb4, #8fc1f0);
+  --bar: light-dark(#e3eefb, #233548);
+  --p0: light-dark(#c26a00, #f0a640);
+  --p1: light-dark(#1f78b4, #6cb6f0);
+  --p2: light-dark(#008a62, #3fd0a0);
+  --p3: light-dark(#7b5ea8, #c3a6f0);
+  --p4: light-dark(#c4361d, #ff8f70);
+  --p5: light-dark(#a02a72, #f08ac8);
+  --p6: light-dark(#5d7000, #c4d84a);
+  --p7: light-dark(#3a3a3a, #d8d8d8);
+}
+.cf :is(button, select, input) { font: inherit; }
+.bar, .tbar { display: flex; flex-wrap: wrap; gap: .35rem .8rem; align-items: center; }
+.bar label, .tbar label { display: inline-flex; gap: .35rem; align-items: center; }
+#prog { inline-size: 7rem; }
+.msg { margin: 0; font-size: .88em; color: var(--ink2); font-variant-numeric: tabular-nums; text-wrap: pretty; }
+.main { display: grid; gap: .7rem; grid-template-columns: minmax(0, 1fr); }
+@container cf (inline-size > 44rem) {
+  .main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+.map { margin: 0; display: grid; gap: .3rem; min-width: 0; }
+.seg { display: flex; gap: 0; }
+.seg button { border: 1px solid color-mix(in srgb, currentColor 40%, transparent); background: none; color: inherit; padding: .15rem .8rem; cursor: pointer; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; border-inline-start: 0; }
+.seg [aria-pressed="true"] { background: var(--ink); color: light-dark(#fff, #1b1916); }
+#sc { display: block; inline-size: 100%; aspect-ratio: 4 / 3; cursor: crosshair; touch-action: manipulation; }
+.map figcaption { font-size: .85em; color: var(--ink2); text-wrap: pretty; }
+.res { display: grid; gap: .4rem; min-width: 0; }
+#res { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; }
+#res caption { text-align: start; font-size: .88em; color: var(--ink2); padding-block-end: .25rem; text-wrap: pretty; }
+#res th, #res td { padding: .3rem .45rem; border-block-end: 1px solid var(--grid); text-align: start; vertical-align: top; }
+#res thead th { font-size: .85em; color: var(--ink2); font-weight: 600; }
+#res thead th + th { white-space: nowrap; text-align: end; }
+#res td { text-align: end; white-space: nowrap; background: linear-gradient(to right, var(--bar) calc(var(--v, 0) * 100%), transparent 0); }
+#res tbody th { font-weight: 400; text-wrap: pretty; }
+#res tbody tr.main-row th { font-weight: 700; }
+#res tfoot th, #res tfoot td { color: var(--ink2); font-size: .9em; background: none; }
+.note { margin: 0; font-size: .85em; color: var(--ink2); text-wrap: pretty; }
+.trace { display: grid; gap: .3rem; min-width: 0; }
+.trace h3 { margin: 0; font-size: 1em; }
+#gm { inline-size: 9rem; }
+#tr { display: block; inline-size: 100%; block-size: 12rem; }
+.key { margin: 0; font-size: .8em; color: var(--ink2); display: flex; flex-wrap: wrap; gap: .1rem .8rem; align-items: center; }
+.k { display: inline-block; inline-size: .8em; block-size: .8em; margin-inline-end: .3em; vertical-align: -.05em; }
+.k.own { background: var(--own, var(--p0)); }
+.k.pre { background: var(--pre); }
+.k.opp { background: var(--opp); border-radius: 50%; }
+.k.clk { block-size: 2px; inline-size: 1.2em; background: var(--clk); }
+.thumb :is(.bar, .msg, .res, .trace, .seg, figcaption) { display: none; }
+body.thumb { margin: 0; }
+.thumb .cf, .thumb .map { padding: 0; gap: 0; }
+.thumb #sc { aspect-ratio: auto; block-size: 100vh; }
+`,
+  core() {
+    // ---- 乱数（種が同じなら同じ並び） ----
+    function cfRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function cfGauss(rng) {
+      let u = 0;
+      while (u === 0) u = rng();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+    }
+    const CF_CLOCK = 180;                              // 3 分切れ負け（3+0）
+    const CF_BINS = [0.15, 0.35, 0.7, 1.5, 3, 6, 12];  // 考えた時間の区切り（秒）
+    const CF_NF = 21;                                  // 1 局から作る数の個数
+    const CF_NSUM = 12;                                // そのうち「分布と 4 区間の平均」の個数
+    const cfAvg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+
+    // ---- 選手 1 人の癖（この見本で決めた模擬の癖） ----
+    function cfPlayer(rng) {
+      const u = (a, b) => a + (b - a) * rng();
+      return {
+        speed: Math.exp(0.2 * cfGauss(rng)), // 全体の速さ
+        book: Math.round(u(3, 12)),           // 序盤に速く指す手の数
+        bookT: u(0.4, 1.3),                  // 序盤の 1 手の時間（中央値、秒）
+        peak: u(12, 24),                      // いちばん考える手の番号
+        width: u(6, 12),                      // 考える山の幅（手）
+        amp: u(2, 5),                       // 山の高さ（秒）
+        panicAt: u(15, 50),                   // 急ぎ始める残り時間（秒）
+        panicPow: u(0.7, 1.8),                // 急ぐ強さ
+        pre: 0.23 * rng() ** 3,             // 先読みの指し手（premove）の割合 0〜23%
+        sigma: u(0.65, 1),                 // 1 手ごとのばらつき
+        rho: u(-0.35, 0.6),                   // 前の手の長さを引きずる度合い
+        follow: u(0, 0.45),                   // 相手の速さに合わせる度合い
+        longP: u(0.02, 0.12),                 // 長考の起こりやすさ
+        tilt: u(0, 0.5),                      // 負けた直後に序盤を急ぐ度合い
+        drift: 0.25 * cfGauss(rng),            // 月日とともに速さが変わる量
+        driftPeak: 3 * cfGauss(rng),          // 月日とともに山の位置が動く量（手）
+      };
+    }
+
+    // ---- 1 局を指す。相手が先に指し、自分は毎手の前に残り時間を見る ----
+    function cfGame(p, prog, mood, prevLoss, rng) {
+      const speed = p.speed * Math.exp(p.drift * prog + mood);
+      const peak = p.peak + p.driftPeak * prog;
+      const t = [], o = [], c = [];
+      let clock = CF_CLOCK, oclock = CF_CLOCK, e = 0, res = 0;
+      const nMax = 28 + Math.floor(rng() * 45);
+      for (let m = 1; m <= nMax && !res; m++) {
+        // 相手の手
+        const om = m <= 6 ? 0.8 : 0.8 + 3.4 * Math.exp(-(((m - 18) / 11) ** 2));
+        let ot = rng() < 0.06 ? 0.1 : Math.max(0.1, om * Math.exp(0.8 * cfGauss(rng)));
+        if (oclock < 20) ot = Math.min(ot, 0.1 + oclock * 0.05);
+        if (ot >= oclock) { res = 1; break; }
+        oclock -= ot;
+        o.push(ot);
+        // 自分の手
+        c.push(clock);
+        e = p.rho * e + Math.sqrt(1 - p.rho * p.rho) * cfGauss(rng);
+        const med = m <= p.book ? p.bookT : 1 + p.amp * Math.exp(-(((m - peak) / p.width) ** 2));
+        let lt = Math.log(med * speed) + p.sigma * e + p.follow * Math.log(ot / om);
+        if (prevLoss && m <= 10) lt -= p.tilt;
+        if (m > p.book && rng() < p.longP) lt += Math.log(3 + 3 * rng());
+        if (clock < p.panicAt) lt += p.panicPow * Math.log(clock / p.panicAt);
+        const preP = p.pre * (clock < 30 ? 2 : 1) * (m <= p.book ? 1.5 : 1);
+        const tt = rng() < preP ? 0.1 : Math.max(0.1, Math.exp(lt));
+        if (tt >= clock) { t.push(clock); clock = 0; res = -1; break; }
+        t.push(tt);
+        clock -= tt;
+      }
+      if (!res) {
+        // 最後まで指した局は、残り時間が多い方が少し勝ちやすい
+        const pw = 0.58 + 0.3 * Math.tanh((clock - oclock) / 60), r = rng();
+        res = r < pw * 0.92 ? 1 : r < 0.92 ? -1 : 0;
+      }
+      return { t, o, c, res };
+    }
+
+    // ---- 1 人が指した nG 局（古い順）。数局ずつ同じ夜にまとめて指す ----
+    function cfHistory(p, nG, rng) {
+      const games = [];
+      let session = 0, left = 0, mood = 0, prevLoss = false;
+      for (let g = 0; g < nG; g++) {
+        if (left === 0) {
+          session++;
+          left = 3 + Math.floor(rng() * 6);
+          mood = 0.25 * cfGauss(rng); // その夜の調子
+          prevLoss = false;
+        }
+        const game = cfGame(p, nG > 1 ? g / (nG - 1) : 0, mood, prevLoss, rng);
+        game.session = session;
+        game.after = g > 0 && games[g - 1].session === session ? games[g - 1].res : null;
+        games.push(game);
+        prevLoss = game.res < 0;
+        left--;
+      }
+      return games;
+    }
+
+    // ---- 1 局の中の手の順番を混ぜる（同じ時間の袋。残り時間は付け直す） ----
+    function cfShuffle(g, rng) {
+      const t = g.t.slice();
+      for (let i = t.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const x = t[i]; t[i] = t[j]; t[j] = x;
+      }
+      const c = [];
+      let clock = CF_CLOCK;
+      for (const x of t) { c.push(clock); clock -= x; }
+      return { t, o: g.o, c, res: g.res, session: g.session, after: g.after };
+    }
+
+    function cfCorr(a, b) {
+      const n = Math.min(a.length, b.length);
+      if (n < 3) return 0;
+      const ma = cfAvg(a.slice(0, n)), mb = cfAvg(b.slice(0, n));
+      let sab = 0, saa = 0, sbb = 0;
+      for (let i = 0; i < n; i++) {
+        const x = a[i] - ma, y = b[i] - mb;
+        sab += x * y; saa += x * x; sbb += y * y;
+      }
+      return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0;
+    }
+
+    // ---- 1 局を 21 個の数にする（前の 12 個は手の順番を見ない「分布と 4 区間の平均」） ----
+    function cfFeat(g) {
+      const t = g.t, n = t.length, f = new Array(CF_NF).fill(0);
+      if (!n) return f;
+      const lt = t.map((x) => Math.log(Math.max(0.05, x)));
+      for (const x of t) {
+        let b = 0;
+        while (b < CF_BINS.length && x >= CF_BINS[b]) b++;
+        f[b] += 1 / n;                                         // 0〜7: 時間の分布
+      }
+      const mean = cfAvg(lt);
+      for (let s = 0; s < 4; s++) {
+        const a = s * 10, b = s === 3 ? n : Math.min(n, a + 10);
+        f[8 + s] = b > a ? cfAvg(lt.slice(a, b)) : mean;       // 8〜11: 1〜10 手・11〜20・21〜30・31 手〜の平均
+      }
+      f[12] = Math.sqrt(cfAvg(lt.map((x) => (x - mean) ** 2))); // ばらつき
+      f[13] = cfCorr(lt.slice(1), lt.slice(0, -1));             // 前の手との似かた
+      let dsum = 0;
+      for (let i = 1; i < n; i++) dsum += Math.abs(lt[i] - lt[i - 1]);
+      f[14] = n > 1 ? dsum / (n - 1) : 0;                       // となりの手との差
+      f[15] = cfCorr(lt, g.o.map((x) => Math.log(x)));          // 相手の直前の時間との似かた
+      const low = [], lowT = [];
+      for (let i = 0; i < n; i++) if (g.c[i] < 30) { low.push(lt[i]); lowT.push(t[i]); }
+      f[16] = low.length ? cfAvg(low) - mean : 0;               // 残り 30 秒を切った後の速さ
+      f[17] = low.length ? lowT.filter((x) => x <= 0.15).length / low.length : 0; // そのときの先読みの指し手
+      f[18] = (n > 20 ? g.c[20] : g.c[n - 1] - t[n - 1]) / CF_CLOCK; // 20 手目を指した後の残り
+      let arg = 0;
+      for (let i = 1; i < n; i++) if (t[i] > t[arg]) arg = i;
+      f[19] = arg / n;                                          // いちばん考えた手の位置
+      const mid = t.slice(10, 30);
+      f[20] = mid.length ? mid.filter((x) => x > 6).length / mid.length : 0; // 11〜30 手の長考
+      return f;
+    }
+
+    // ---- 線形代数（小さな対称行列だけ） ----
+    function cfChol(A) {
+      const n = A.length, L = A.map(() => new Array(n).fill(0));
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j <= i; j++) {
+          let s = A[i][j];
+          for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+          if (i === j) {
+            if (!(s > 0)) throw new Error('正定値ではありません');
+            L[i][i] = Math.sqrt(s);
+          } else L[i][j] = s / L[j][j];
+        }
+      }
+      return L;
+    }
+    function cfLowerInv(L) {
+      const n = L.length, X = L.map(() => new Array(n).fill(0));
+      for (let i = 0; i < n; i++) {
+        X[i][i] = 1 / L[i][i];
+        for (let j = 0; j < i; j++) {
+          let s = 0;
+          for (let k = j; k < i; k++) s += L[i][k] * X[k][j];
+          X[i][j] = -s / L[i][i];
+        }
+      }
+      return X;
+    }
+    // 対称行列の固有値と固有ベクトル（ヤコビ法）。vecs の列 j が vals[j] の固有ベクトル
+    function cfJacobi(S) {
+      const n = S.length, A = S.map((r) => r.slice());
+      const V = A.map((_, i) => A.map((__, j) => (i === j ? 1 : 0)));
+      for (let sweep = 0; sweep < 60; sweep++) {
+        let off = 0;
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] * A[i][j];
+        if (off < 1e-22) break;
+        for (let p = 0; p < n; p++) {
+          for (let q = p + 1; q < n; q++) {
+            if (Math.abs(A[p][q]) < 1e-300) continue;
+            const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+            const tn = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+            const cs = 1 / Math.sqrt(tn * tn + 1), sn = tn * cs;
+            for (let k = 0; k < n; k++) {
+              const akp = A[k][p], akq = A[k][q];
+              A[k][p] = cs * akp - sn * akq;
+              A[k][q] = sn * akp + cs * akq;
+            }
+            for (let k = 0; k < n; k++) {
+              const apk = A[p][k], aqk = A[q][k];
+              A[p][k] = cs * apk - sn * aqk;
+              A[q][k] = sn * apk + cs * aqk;
+            }
+            for (let k = 0; k < n; k++) {
+              const vkp = V[k][p], vkq = V[k][q];
+              V[k][p] = cs * vkp - sn * vkq;
+              V[k][q] = sn * vkp + cs * vkq;
+            }
+          }
+        }
+      }
+      return { vals: A.map((r, i) => r[i]), vecs: V };
+    }
+
+    // ---- 標準化（学習に使った選手の平均と散らばりで） ----
+    function cfScaler(X) {
+      const d = X[0].length, mu = new Array(d).fill(0), sd = new Array(d).fill(0);
+      for (const x of X) for (let i = 0; i < d; i++) mu[i] += x[i] / X.length;
+      for (const x of X) for (let i = 0; i < d; i++) sd[i] += (x[i] - mu[i]) ** 2 / X.length;
+      for (let i = 0; i < d; i++) sd[i] = Math.sqrt(sd[i]) || 1;
+      return { mu, sd, apply: (x) => x.map((v, i) => (v - mu[i]) / sd[i]) };
+    }
+
+    // ---- 線形判別分析: 同じ人の局は近く、別の人の局は遠くなる向きを学ぶ ----
+    function cfLda(X, y, k, ridge = 1e-3) {
+      const sc = cfScaler(X), Z = X.map(sc.apply), d = Z[0].length, n = Z.length;
+      const groups = new Map();
+      Z.forEach((z, i) => {
+        if (!groups.has(y[i])) groups.set(y[i], []);
+        groups.get(y[i]).push(z);
+      });
+      const Sw = Array.from({ length: d }, () => new Array(d).fill(0));
+      const Sb = Array.from({ length: d }, () => new Array(d).fill(0));
+      for (const zs of groups.values()) {
+        const m = new Array(d).fill(0);
+        for (const z of zs) for (let i = 0; i < d; i++) m[i] += z[i] / zs.length;
+        for (const z of zs) {
+          for (let i = 0; i < d; i++) {
+            const a = z[i] - m[i];
+            for (let j = 0; j < d; j++) Sw[i][j] += (a * (z[j] - m[j])) / n;
+          }
+        }
+        for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) Sb[i][j] += (zs.length * m[i] * m[j]) / n;
+      }
+      for (let i = 0; i < d; i++) Sw[i][i] += ridge;
+      const Li = cfLowerInv(cfChol(Sw));
+      // M = Li · Sb · Liᵀ
+      const T = Li.map((r) => Sb[0].map((_, j) => r.reduce((s, v, q) => s + v * Sb[q][j], 0)));
+      const M = T.map((r) => Li.map((lr) => r.reduce((s, v, q) => s + v * lr[q], 0)));
+      const { vals, vecs } = cfJacobi(M);
+      const order = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]).slice(0, Math.min(k, d));
+      // W = Liᵀ · V（d × k）
+      const W = Array.from({ length: d }, (_, i) =>
+        order.map((col) => {
+          let s = 0;
+          for (let q = 0; q < d; q++) s += Li[q][i] * vecs[q][col];
+          return s;
+        }));
+      return { sc, W, vals: order.map((i) => vals[i]) };
+    }
+    function cfProject(model, x) {
+      const z = model.sc.apply(x), k = model.W[0].length, out = new Array(k).fill(0);
+      for (let i = 0; i < z.length; i++) for (let j = 0; j < k; j++) out[j] += z[i] * model.W[i][j];
+      return out;
+    }
+
+    const cfDist2 = (a, b) => a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0);
+    function cfMean(vs) {
+      const m = new Array(vs[0].length).fill(0);
+      for (const v of vs) for (let i = 0; i < m.length; i++) m[i] += v[i] / vs.length;
+      return m;
+    }
+
+    // ---- 登録と照合: 前半の局の平均が指紋、後半の局の平均を一番近い指紋の人と判定 ----
+    function* cfScoreSteps(pts, splits) {
+      const fps = pts.map((P, i) => cfMean(splits[i][0].map((g) => P[g])));
+      const probes = pts.map((P, i) => cfMean(splits[i][1].map((g) => P[g])));
+      let top1 = 0, top5 = 0;
+      const guess = [];
+      for (let i = 0; i < probes.length; i++) {
+        if (i % 50 === 49) yield 0.99;
+        const q = probes[i], own = cfDist2(q, fps[i]);
+        let rank = 0, best = i, bestD = own;
+        fps.forEach((f, j) => {
+          if (j === i) return;
+          const dj = cfDist2(q, f);
+          if (dj < own) rank++;
+          if (dj < bestD) { bestD = dj; best = j; }
+        });
+        if (rank === 0) top1++;
+        if (rank < 5) top5++;
+        guess.push(best);
+      }
+      return { top1: top1 / pts.length, top5: top5 / pts.length, guess };
+    }
+    function cfScore(pts, splits) {
+      const it = cfScoreSteps(pts, splits);
+      let r = it.next();
+      while (!r.done) r = it.next();
+      return r.value;
+    }
+
+    // 主成分の 2 軸（散布図に描くため）
+    function cfPca2(P) {
+      const m = cfMean(P), d = m.length;
+      const C = Array.from({ length: d }, () => new Array(d).fill(0));
+      for (const p of P) for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) C[i][j] += ((p[i] - m[i]) * (p[j] - m[j])) / P.length;
+      const { vals, vecs } = cfJacobi(C);
+      const ord = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]);
+      return P.map((p) => [0, 1].map((a) => p.reduce((s, v, i) => s + (v - m[i]) * vecs[i][ord[a]], 0)));
+    }
+    // 自分の集まりの中心に一番近い局の割合
+    function cfOwnRate(groups) {
+      const cs = groups.map(cfMean);
+      let ok = 0, all = 0;
+      groups.forEach((G, i) => {
+        for (const p of G) {
+          let best = 0;
+          cs.forEach((c, j) => { if (cfDist2(p, c) < cfDist2(p, cs[best])) best = j; });
+          if (best === i) ok++;
+          all++;
+        }
+      });
+      return all ? ok / all : 0;
+    }
+
+    // ---- 実験の全体（少しずつ進める。yield で進み具合 0〜1 を返す） ----
+    function* cfSteps(opt = {}) {
+      const seed = opt.seed ?? 1, nTrain = opt.nTrain ?? 200, nTest = opt.nTest ?? 100;
+      const per = opt.games ?? 20, nG = per * 2, K = opt.k ?? 12, nShow = Math.min(opt.show ?? 8, nTest);
+      const rng = cfRng(seed), total = nTrain + nTest;
+      const X = [], Xb = [], y = [];
+      for (let i = 0; i < nTrain; i++) {
+        if (i % 8 === 0) yield i / total;
+        const games = cfHistory(cfPlayer(rng), 40, rng); // 学習に使う人は 40 局ずつ
+        for (const g of games) {
+          X.push(cfFeat(g));
+          Xb.push(cfFeat(cfShuffle(g, rng)));
+          y.push(i);
+        }
+      }
+      const mOrder = cfLda(X, y, K), mBag = cfLda(Xb, y, K);
+      const sumSc = cfScaler(X.map((x) => x.slice(0, CF_NSUM)));
+      const test = [];
+      for (let i = 0; i < nTest; i++) {
+        if (i % 8 === 0) yield (nTrain + i) / total;
+        const p = cfPlayer(rng), games = cfHistory(p, nG, rng);
+        const feats = games.map(cfFeat);
+        const bags = games.map((g) => cfFeat(cfShuffle(g, rng)));
+        test.push({ p, games, feats, bags });
+      }
+      const fair = test.map(() => [[...Array(per).keys()], [...Array(per).keys()].map((g) => g + per)]);
+      const mixed = test.map(() => {
+        const idx = [...Array(nG).keys()];
+        for (let a = idx.length - 1; a > 0; a--) {
+          const b = Math.floor(rng() * (a + 1));
+          const x = idx[a]; idx[a] = idx[b]; idx[b] = x;
+        }
+        return [idx.slice(0, per), idx.slice(per)];
+      });
+      const ptsSum = test.map((T) => T.feats.map((f) => sumSc.apply(f.slice(0, CF_NSUM))));
+      const ptsBag = test.map((T) => T.bags.map((f) => cfProject(mBag, f)));
+      const ptsOrd = test.map((T) => T.feats.map((f) => cfProject(mOrder, f)));
+      const rows = [];
+      for (const [key, pts, sp] of [['sum', ptsSum, fair], ['bag', ptsBag, fair], ['order', ptsOrd, fair], ['mixed', ptsOrd, mixed]]) {
+        yield 0.99;
+        rows.push({ key, ...(yield* cfScoreSteps(pts, sp)) });
+      }
+      // 負けた直後の局は、いつもの自分からどれだけ離れるか（その人の局ごとのばらつきを 1 とする）
+      const afterLoss = [], afterWin = [];
+      ptsOrd.forEach((P, i) => {
+        const c = cfMean(P), ds = P.map((q) => Math.sqrt(cfDist2(q, c)));
+        const m = cfAvg(ds), s = Math.sqrt(cfAvg(ds.map((d) => (d - m) ** 2))) || 1;
+        test[i].games.forEach((g, j) => {
+          if (g.after === -1) afterLoss.push((ds[j] - m) / s);
+          if (g.after === 1) afterWin.push((ds[j] - m) / s);
+        });
+      });
+      // 散布図: 先頭の nShow 人の全部の局（学習前 = 21 個の数を標準化しただけ、学習後 = 判別分析の空間）
+      const showRaw = test.slice(0, nShow).map((T) => T.feats.map(mOrder.sc.apply));
+      const showLda = ptsOrd.slice(0, nShow);
+      const flat = (G) => G.flat();
+      const xyRaw = cfPca2(flat(showRaw)), xyLda = cfPca2(flat(showLda));
+      return {
+        nTrain, nTest, per, chance: 1 / nTest, rows, test,
+        tilt: { loss: cfAvg(afterLoss), win: cfAvg(afterWin), nLoss: afterLoss.length, nWin: afterWin.length },
+        scatter: { xyRaw, xyLda: cfAlign(xyRaw, xyLda), nShow, per: nG, rawRate: cfOwnRate(showRaw), ldaRate: cfOwnRate(showLda) },
+      };
+    }
+    function cfExperiment(opt) {
+      const it = cfSteps(opt);
+      let r = it.next();
+      while (!r.done) r = it.next();
+      return r.value;
+    }
+
+    // B の点を回す（裏返しも試す）と A の点に一番重なる形にする（学習前と学習後を見比べやすくする）
+    function cfAlign(A, B) {
+      let best = null;
+      for (const f of [1, -1]) {
+        let sxx = 0, syy = 0, sxy = 0, syx = 0;
+        B.forEach(([bx, by0], i) => {
+          const by = by0 * f, [ax, ay] = A[i];
+          sxx += bx * ax; syy += by * ay; sxy += bx * ay; syx += by * ax;
+        });
+        const th = Math.atan2(sxy - syx, sxx + syy);
+        const score = (sxx + syy) * Math.cos(th) + (sxy - syx) * Math.sin(th);
+        if (!best || score > best.score) best = { f, th, score };
+      }
+      const c = Math.cos(best.th), sn = Math.sin(best.th);
+      return B.map(([x, y0]) => {
+        const y = y0 * best.f;
+        return [x * c - y * sn, x * sn + y * c];
+      });
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const host = document.querySelector('.cf');
+    const IS_THUMB = !!window.THUMB;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    if (IS_THUMB) document.body.classList.add('thumb');
+
+    const NAMES = {
+      sum: '時間の分布と 4 区間の平均（学習しない）',
+      bag: '学習あり・1 局の中の順番を混ぜた',
+      order: '学習あり・順番どおり',
+      mixed: '同じ見分け方で、古い局と新しい局を混ぜて分けた（ずるい分け方）',
+    };
+    let R = null;          // いまの実験の結果
+    let want = 1, shown = 1; // 1 = 学習後、0 = 学習前（shown は動きの途中の値）
+    let sel = { p: 0, g: 0 };
+    let seed = 20261204, job = 0, tween = 0;
+    const pct = (x) => (x * 100).toFixed(1) + '%';
+
+    // ---- 色（light-dark() を含む変数は、隠した要素の color に入れて計算後の値を読む） ----
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;inline-size:0;block-size:0;overflow:hidden';
+    probe.setAttribute('aria-hidden', 'true');
+    host.append(probe);
+    let C = {};
+    function readColors() {
+      const col = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+      C = { ink: col('--ink'), ink2: col('--ink2'), grid: col('--grid'), pre: col('--pre'), opp: col('--opp'), clk: col('--clk'),
+        p: Array.from({ length: 8 }, (_, i) => col('--p' + i)) };
+    }
+    readColors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); drawAll(); });
+
+    function fit(cv) {
+      const w = Math.max(1, cv.clientWidth), h = Math.max(1, cv.clientHeight);
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx, w, h };
+    }
+
+    // ---- 散布図 ----
+    function normXY(xy) {
+      const mx = xy.reduce((s, p) => s + p[0], 0) / xy.length, my = xy.reduce((s, p) => s + p[1], 0) / xy.length;
+      const r = xy.map(([x, y]) => Math.max(Math.abs(x - mx), Math.abs(y - my))).sort((a, b) => a - b);
+      const s = r[Math.floor(r.length * 0.97)] || 1;
+      return xy.map(([x, y]) => [(x - mx) / s, (y - my) / s]);
+    }
+    let NRAW = [], NLDA = [], placed = [];
+    function drawScatter() {
+      const cv = $('sc'), { ctx, w, h } = fit(cv);
+      if (!R) return;
+      const S = R.scatter, per = S.per;
+      const k = shown < 0.5 ? 2 * shown * shown : 1 - 2 * (1 - shown) ** 2;
+      const pad = 16, rad = Math.max(1, Math.min(w, h) / 2 - pad);
+      placed = NRAW.map((a, i) => {
+        const b = NLDA[i];
+        return [w / 2 + (a[0] + (b[0] - a[0]) * k) * rad, h / 2 + (a[1] + (b[1] - a[1]) * k) * rad * 0.92];
+      });
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = C.grid;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 6); ctx.lineTo(w / 2, h - 6);
+      ctx.moveTo(6, h / 2); ctx.lineTo(w - 6, h / 2);
+      ctx.stroke();
+      const dot = Math.max(2, Math.min(3.2, w / 160));
+      for (let p = 0; p < S.nShow; p++) {
+        ctx.fillStyle = C.p[p];
+        ctx.globalAlpha = 0.72;
+        for (let g = 0; g < per; g++) {
+          const [x, y] = placed[p * per + g];
+          ctx.beginPath();
+          ctx.arc(x, y, dot, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      // 1 人ずつ点の中心に番号
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let p = 0; p < S.nShow; p++) {
+        let cx = 0, cy = 0;
+        for (let g = 0; g < per; g++) { cx += placed[p * per + g][0] / per; cy += placed[p * per + g][1] / per; }
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fillStyle = C.p[p];
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = getComputedStyle(document.body).backgroundColor;
+        ctx.stroke();
+        ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
+        ctx.fillText(String(p + 1), cx, cy + 0.5);
+      }
+      // 選んだ局
+      if (!IS_THUMB) {
+        const [x, y] = placed[sel.p * per + sel.g];
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = C.ink;
+        ctx.beginPath();
+        ctx.arc(x, y, dot + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // 左上に、いまの見せ方と自分の集まりに一番近い局の割合
+      const rate = shown > 0.5 ? S.ldaRate : S.rawRate;
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = C.ink;
+      ctx.fillText((shown > 0.5 ? '学習後' : '学習前') + '  自分の集まりに一番近い局 ' + Math.round(rate * 100) + '%', 8, 6);
+    }
+    function setView(v) {
+      want = v;
+      $('vRaw').setAttribute('aria-pressed', String(v === 0));
+      $('vLda').setAttribute('aria-pressed', String(v === 1));
+      cancelAnimationFrame(tween);
+      if (still.matches) { shown = v; drawScatter(); describeScatter(); return; }
+      const from = shown, t0 = performance.now();
+      const stepAnim = (now) => {
+        const a = Math.min(1, Math.max(0, (now - t0) / 700));
+        shown = from + (want - from) * a;
+        drawScatter();
+        if (a < 1) tween = requestAnimationFrame(stepAnim);
+        else describeScatter();
+      };
+      tween = requestAnimationFrame(stepAnim);
+    }
+    function describeScatter() {
+      if (!R) return;
+      const S = R.scatter;
+      const text = `見たことのない ${S.nShow} 人の ${S.per} 局ずつを 2 次元に縮めた散布図。1 つの点が 1 局、番号はその人の点の中心。` +
+        `自分の集まりの中心に一番近い局は、学習前 ${Math.round(S.rawRate * 100)}%、学習後 ${Math.round(S.ldaRate * 100)}%。`;
+      $('sc').setAttribute('aria-label', text + (want ? 'いまは学習後を表示。' : 'いまは学習前を表示。'));
+      $('scCap').textContent = text + ' 点を押すと、その局の時計が下に出る。';
+    }
+    $('vRaw').addEventListener('click', () => setView(0));
+    $('vLda').addEventListener('click', () => setView(1));
+    $('sc').addEventListener('click', (ev) => {
+      if (!R || !placed.length) return;
+      const r = $('sc').getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+      let best = -1, bd = 18 * 18;
+      placed.forEach(([px, py], i) => {
+        const d = (px - x) ** 2 + (py - y) ** 2;
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (best < 0) return;
+      sel = { p: Math.floor(best / R.scatter.per), g: best % R.scatter.per };
+      $('who').value = String(sel.p);
+      $('gm').value = String(sel.g + 1);
+      drawScatter();
+      drawTrace();
+    });
+
+    // ---- 1 局の時計 ----
+    const LOGMIN = Math.log10(0.1), LOGMAX = Math.log10(60);
+    function drawTrace() {
+      const cv = $('tr'), { ctx, w, h } = fit(cv);
+      if (!R) return;
+      const g = R.test[sel.p].games[sel.g], n = g.t.length;
+      const L = 40, Rt = 40, T = 8, B = 22, pw = Math.max(1, w - L - Rt), ph = Math.max(1, h - T - B);
+      const cols = Math.max(n, 40), bw = pw / cols;
+      const yT = (t) => T + ph * (1 - (Math.log10(Math.max(0.1, Math.min(60, t))) - LOGMIN) / (LOGMAX - LOGMIN));
+      const yC = (c) => T + ph * (1 - c / 180);
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.lineWidth = 1;
+      // 目盛り
+      ctx.textBaseline = 'middle';
+      for (const [t, lab] of [[0.1, '0.1秒'], [1, '1秒'], [10, '10秒'], [60, '60秒']]) {
+        const y = yT(t);
+        ctx.strokeStyle = C.grid;
+        ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+        ctx.fillStyle = C.ink2; ctx.textAlign = 'end';
+        ctx.fillText(lab, L - 4, y);
+      }
+      ctx.fillStyle = C.clk; ctx.textAlign = 'start';
+      for (const c of [0, 90, 180]) ctx.fillText(c + '秒', L + pw + 4, yC(c));
+      ctx.fillStyle = C.ink2; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let m = 1; m <= cols; m++) if (m === 1 || m % 10 === 0) ctx.fillText(String(m), L + (m - 0.5) * bw, T + ph + 5);
+      // 自分の時間の棒と、相手の時間の点
+      for (let i = 0; i < n; i++) {
+        const x = L + i * bw, y = yT(g.t[i]);
+        ctx.fillStyle = g.t[i] <= 0.15 ? C.pre : C.p[sel.p];
+        ctx.fillRect(x + bw * 0.15, Math.min(y, T + ph - 3), Math.max(1, bw * 0.7), Math.max(3, T + ph - y));
+        ctx.fillStyle = C.opp;
+        ctx.beginPath();
+        ctx.arc(x + bw / 2, yT(g.o[i] ?? 0.1), Math.max(1.5, Math.min(2.5, bw * 0.2)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 残り時間の線
+      ctx.strokeStyle = C.clk;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x = L + i * bw;
+        if (i === 0) ctx.moveTo(x, yC(g.c[0])); else ctx.lineTo(x, yC(g.c[i]));
+      }
+      ctx.lineTo(L + n * bw, yC(Math.max(0, g.c[n - 1] - g.t[n - 1])));
+      ctx.stroke();
+      // 説明の文
+      const end = Math.max(0, g.c[n - 1] - g.t[n - 1]);
+      const res = g.res > 0 ? '勝ち' : g.res < 0 ? (end <= 0 ? '負け（時間切れ）' : '負け') : '引き分け';
+      const prev = g.after == null ? 'その夜の 1 局目' : g.after < 0 ? '前の局は負け' : g.after > 0 ? '前の局は勝ち' : '前の局は引き分け';
+      const fast = g.t.filter((x) => x <= 0.15).length;
+      const info = `選手 ${sel.p + 1} の ${sel.g + 1} 局目（${sel.g < R.per ? '登録に使う前半' : '照合に使う後半'}）: ${n} 手、${res}、残り ${end.toFixed(1)} 秒、${prev}。0.15 秒以下の手は ${fast} 手。`;
+      $('gInfo').textContent = info;
+      $('tr').setAttribute('aria-label', '1 手ごとに考えた時間と残り時間の図。' + info);
+      $('gmo').textContent = String(sel.g + 1);
+      host.style.setProperty('--own', 'var(--p' + sel.p + ')');
+    }
+    $('who').addEventListener('change', () => { sel.p = Number($('who').value); drawScatter(); drawTrace(); });
+    $('gm').addEventListener('input', () => { sel.g = Number($('gm').value) - 1; drawScatter(); drawTrace(); });
+
+    // ---- 結果の表 ----
+    function drawTable() {
+      const tb = $('res').tBodies[0];
+      tb.replaceChildren();
+      for (const row of R.rows) {
+        const tr = document.createElement('tr');
+        if (row.key === 'order') tr.className = 'main-row';
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = NAMES[row.key];
+        tr.append(th);
+        for (const v of [row.top1, row.top5]) {
+          const td = document.createElement('td');
+          td.textContent = pct(v);
+          td.style.setProperty('--v', String(v));
+          tr.append(td);
+        }
+        tb.append(tr);
+      }
+      const tf = $('res').tFoot;
+      tf.replaceChildren();
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = 'でたらめに選んだ場合';
+      tr.append(th);
+      for (const v of [R.chance, Math.min(1, 5 * R.chance)]) {
+        const td = document.createElement('td');
+        td.textContent = pct(v);
+        tr.append(td);
+      }
+      tf.append(tr);
+      $('resCap').textContent = `見たことのない ${R.nTest} 人について、前半 ${R.per} 局の平均で指紋を作り、後半 ${R.per} 局の平均が自分の指紋に一番近かった割合（5 位以内は、近い順に 5 人までに入った割合）`;
+      const d = R.tilt.loss - R.tilt.win;
+      $('tilt').textContent = `負けた直後の局は、勝った直後の局より、その人のいつもの指紋から ${d.toFixed(3)} ${d >= 0 ? '遠かった' : '近かった（この回は逆向き）'}。` +
+        `単位は、その人の局ごとのばらつき（標準偏差）。負けの後 ${R.tilt.nLoss} 局、勝ちの後 ${R.tilt.nWin} 局。記事の本物の選手では、負けの後に本人らしさが 0.057 下がった。`;
+    }
+
+    function drawAll() { drawScatter(); if (!IS_THUMB) drawTrace(); }
+
+    // ---- 実験を少しずつ進める（30 ms ごとに画面へ戻す） ----
+    function run() {
+      const my = ++job;
+      const opt = IS_THUMB ? { seed, nTrain: 120, nTest: 40, games: 20 }
+        : { seed, nTrain: 200, nTest: Number($('nTest').value), games: Number($('per').value) };
+      const it = cfSteps(opt), t0 = performance.now();
+      $('prog').hidden = false;
+      $('prog').value = 0;
+      $('msg').textContent = '模擬の選手を作って計算しています。';
+      const step = () => {
+        if (my !== job) return;
+        const s0 = performance.now();
+        let r = it.next();
+        while (!r.done && performance.now() - s0 < 30) r = it.next();
+        if (!r.done) {
+          $('prog').value = r.value;
+          setTimeout(step, 0);
+          return;
+        }
+        R = r.value;
+        $('prog').hidden = true;
+        NRAW = normXY(R.scatter.xyRaw);
+        NLDA = normXY(R.scatter.xyLda);
+        sel = { p: Math.min(sel.p, R.scatter.nShow - 1), g: Math.min(sel.g, R.scatter.per - 1) };
+        const who = $('who');
+        who.replaceChildren(...Array.from({ length: R.scatter.nShow }, (_, i) => new Option('選手 ' + (i + 1), String(i))));
+        who.value = String(sel.p);
+        $('gm').max = String(R.scatter.per);
+        $('gm').value = String(sel.g + 1);
+        const order = R.rows.find((x) => x.key === 'order');
+        $('msg').textContent = `学習に使った ${R.nTrain} 人とは別の ${R.nTest} 人のうち、順番どおりの見分け方で本人が 1 位に来たのは ${pct(order.top1)}（でたらめに選ぶと ${pct(R.chance)}）。計算 ${((performance.now() - t0) / 1000).toFixed(1)} 秒。`;
+        drawTable();
+        describeScatter();
+        drawAll();
+        if (IS_THUMB && !still.matches) {
+          // 小窓では学習前と学習後を交互に見せる
+          setInterval(() => setView(want ? 0 : 1), 2600);
+          shown = 0;
+          setView(1);
+        }
+      };
+      setTimeout(step, 0);
+    }
+    $('again').addEventListener('click', () => { seed = (seed * 1103515245 + 12345) >>> 0; run(); });
+    $('nTest').addEventListener('change', run);
+    $('per').addEventListener('change', run);
+    new ResizeObserver(() => drawAll()).observe(host);
+    run();
+  },
+});
