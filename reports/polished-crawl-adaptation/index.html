@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Polished Crawl の描画資産を実時間アクションに転用するための技術調査、性能測定、実装判断。">
+<title>Polished Crawl の描画を実時間アクションに転用する</title>
+<style>
+:root { color-scheme: light; --paper: #f7f6f0; --ink: #222a26; --muted: #4c5b53; --accent: #205d4f; --rule: #cbd3c7; --card: #fffdf7; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.8 system-ui, "Noto Sans CJK JP", sans-serif; overflow-wrap: anywhere; }
+main { max-width: 66rem; margin-inline: auto; padding: 2rem clamp(1rem, 4vw, 3.25rem) 4rem; }
+a { color: var(--accent); text-underline-offset: .18em; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3 { line-height: 1.35; }
+h1 { font-size: clamp(2rem, 5vw, 3.5rem); max-width: 18em; margin: .35em 0 .55em; }
+h2 { border-top: 1px solid var(--rule); padding-top: .8em; margin-top: 2.2em; font-size: clamp(1.4rem, 3vw, 1.9rem); }
+h3 { margin-top: 1.6em; }
+.meta, figcaption, caption { color: var(--muted); }
+.lead { background: #e7efe6; border-inline-start: .28rem solid var(--accent); padding: 1rem 1.25rem; }
+nav { background: var(--card); border: 1px solid var(--rule); padding: .8rem 1.25rem; margin: 1.8rem 0; }
+nav ol { columns: 2; margin: .6rem 0; }
+li { margin-block: .3em; }
+nav li { break-inside: avoid; }
+figure { margin: 1.25rem 0; }
+img, svg { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { padding-top: .4em; font-size: .92rem; }
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.gallery figure { margin: 0; }
+.diagram { max-width: 38rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--card); font-size: .94rem; }
+caption { text-align: left; padding: .3rem 0; }
+th, td { padding: .55rem .7rem; border: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { background: #e7efe6; }
+.num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+code { font-family: ui-monospace, monospace; font-size: .92em; }
+pre { background: #edf1e9; border: 1px solid var(--rule); padding: .9rem; white-space: pre-wrap; }
+@media (max-width: 37rem) {
+  nav ol { columns: 1; }
+  .gallery { grid-template-columns: 1fr; }
+  th, td { padding: .4rem; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff; color: #000; font-size: 10pt; }
+  main { max-width: none; padding: 0; }
+  h1 { font-size: 23pt; }
+  h2, h3 { break-after: avoid; }
+  figure, tr { break-inside: avoid; }
+  thead { display: table-header-group; }
+  .table-wrap { overflow: visible; }
+  .hero img { width: 76%; }
+  .back { display: none; }
+}
+</style>
+</head>
+<body>
+<main id="main">
+<header>
+  <a class="back" href="../">実験レポート一覧</a>
+  <p class="meta">調査・設計 ／ <time datetime="2026-12-04">2026年12月4日</time></p>
+  <h1>Polished Crawl の描画を実時間アクションに転用する</h1>
+</header>
+<section aria-labelledby="verdict">
+<h2 id="verdict">結論</h2>
+<p class="lead"><strong>Polished Crawl は Dungeon Crawl Stone Soup（DCSS）のクライアントであり、ゲームルールの実行主体は DCSS にある。</strong> <code>f1802e3</code> の <code>@orbrun/scene</code> と <code>@orbrun/render-2.5d</code> をフォークし、別の TypeScript アプリに新しい固定ステップのローカルシミュレーションを載せる。既存の <code>apps/orbrun</code> は比較と回帰検証に使い、新作のホストから外す。DCSS の実時間化フォークは採用しない。</p>
+<p>採用判断は AGPL による配布の可否と、対象端末での Canvas 2D の実測に置く。モックでは描画対象をカメラ周辺に絞るとシーン投入が大幅に短縮した。製品のフレーム予算はブラウザーで判定する。</p>
+</section>
+<nav aria-labelledby="toc">
+<strong id="toc">目次</strong>
+<ol>
+<li><a href="#verdict">結論</a></li>
+<li><a href="#evidence">何を調べたか</a></li>
+<li><a href="#authority">Polished Crawl の正体</a></li>
+<li><a href="#reuse">再利用マップ</a></li>
+<li><a href="#runtime">実時間化の核心</a></li>
+<li><a href="#systems">ゲームシステム</a></li>
+<li><a href="#license">ライセンス</a></li>
+<li><a href="#estimate">工数</a></li>
+<li><a href="#gate">2週間ゲート</a></li>
+<li><a href="#risks">リスクと未解決</a></li>
+<li><a href="#reproduce">検証と再現</a></li>
+<li><a href="#review">査読</a></li>
+</ol>
+</nav>
+
+<section aria-labelledby="evidence">
+<h2 id="evidence">何を調べたか</h2>
+<p>対象は <code>f1802e367c5a120cff7a39402c2d1aad78ac0979</code>。ローカル環境は Linux x86_64、Node 24.11.1、npm 11.6.2。Codex と Claude は別々にコードとテストを調べ、その後に相互レビューした。型検査と全件ユニットテストは依頼時の検証記録、絞り込みは各第1回調査の記録を掲載する。</p>
+<div class="table-wrap">
+<table>
+<caption>既存クライアントの検証結果</caption>
+<thead><tr><th scope="col">検証</th><th scope="col">記録された結果</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>npm run typecheck</code></th><td>オーケストレーターの実行で成功。Claude による査読時の再実行も成功。</td></tr>
+<tr><th scope="row"><code>npm test</code></th><td>2,629 / 2,630 件成功。<code>apps/orbrun/test/menu-replay.test.ts</code> の1件が全件並列実行時に20秒の制限を超過した。負荷依存で、単独実行では成功した。</td></tr>
+<tr><th scope="row">Codex の絞り込み</th><td>47 ファイル / 984 件成功。プロトコル順序、シーン、描画、入力、音声、オフライン境界など。</td></tr>
+<tr><th scope="row">Claude の絞り込み</th><td>26 ファイル / 572 件成功（19.3 秒）。シーン、描画、静的部屋の変換など。</td></tr>
+</tbody>
+</table>
+</div>
+<p>Claude は Canvas 2D コンテキストを何も描かない Proxy に置き換え、Node 上の JavaScript 処理を計測した。実ブラウザーでのラスタライズと合成、DPR 2、実コントローラーから表示までの遅延、実シミュレーション込みのフレーム時間は未計測。実エンジン E2E と配備中のエンジンの特定も調査外だった。</p>
+<figure class="hero">
+<img src="img/menu.webp" width="1365" height="768" alt="2.5D の部屋を背景にした Polished Crawl のメニュー画面">
+<figcaption>メニュー。背景は DCSS 0.34.1 と 0.35 開発版の観戦録画・演出用収録クリップを、通常の 2.5D レンダラーで再生したもの。2026年12月4日にローカル開発サーバーから撮影。</figcaption>
+</figure>
+<div class="gallery">
+<figure><img src="img/room.webp" width="1365" height="768" alt="手作りの部屋と平面の全体図の描画テスト"><figcaption><code>testbed/room.html</code>。手作りの部屋と平面の全体図。</figcaption></figure>
+<figure><img src="img/effects.webp" width="1365" height="768" alt="照明を有効にした演出テスト画面"><figcaption><code>testbed/effects.html</code>。照明と戦闘演出の確認。</figcaption></figure>
+<figure><img src="img/grid.webp" width="1365" height="768" alt="コンソール文字で描いたモックのメニューと HUD のグリッド UI 試作"><figcaption><code>testbed/grid.html</code>。コンソール文字でモックのメニューと HUD を描くグリッド UI の試作。新作ではこの WebTiles 系 HUD を除外する。</figcaption></figure>
+</div>
+<p>4枚はメニューと描画テストの記録であり、実時間ゲームプレイの成立や負荷試験の証拠には使えない。</p>
+</section>
+
+<section aria-labelledby="authority">
+<h2 id="authority">Polished Crawl の正体</h2>
+<figure class="diagram">
+<svg viewBox="0 0 600 375" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="arch-title">現行クライアントの状態の流れ</title>
+<desc id="arch-desc">DCSS がゲーム状態を確定し、WebTiles で通知する。Reducer がクライアントの状態を更新し、Scene に変換してレンダラーが描画する。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#356858"/></marker></defs>
+<rect width="600" height="375" fill="#fffdf7"/>
+<g fill="#e7efe6" stroke="#6a897a">
+<rect x="35" y="17" width="530" height="47" rx="5"/><rect x="35" y="90" width="530" height="47" rx="5"/><rect x="35" y="163" width="530" height="47" rx="5"/><rect x="35" y="236" width="530" height="47" rx="5"/><rect x="35" y="309" width="530" height="47" rx="5"/>
+</g>
+<g stroke="#356858" stroke-width="2" marker-end="url(#arrow)">
+<path d="M300 65V87"/><path d="M300 138V160"/><path d="M300 211V233"/><path d="M300 284V306"/>
+</g>
+<g fill="#222a26" font-family="system-ui, sans-serif" font-size="20" text-anchor="middle">
+<text x="300" y="47">DCSS（リモート／端末内 WASM）</text>
+<text x="300" y="120">WebTiles（順序付きメッセージ）</text>
+<text x="300" y="193">Reducer（GameState を更新）</text>
+<text x="300" y="266">Scene（地形・可視性・スプライト）</text>
+<text x="300" y="339">Renderer（2.5D 描画／平面図）</text>
+</g>
+</svg>
+<figcaption>現行の状態伝達。操作入力は逆方向へ送られ、移動の成立や戦闘結果は DCSS が確定する。</figcaption>
+</figure>
+<p>端末モードも <code>LocalWasmConnection</code> の向こうで DCSS を動かす。<code>Session</code> が順序を保って <code>reduce</code> を呼び、<code>scene-webtiles</code> が <code>GameState</code> とバージョンに合うタイル情報から <code>Scene</code> を作る。戦闘演出は確定済みメッセージや状態差分に追従する。</p>
+<p>DCSS を外すと、移動可否、命中・ダメージ、敵 AI、視界、アイテム、階層生成の決定元がなくなる。ロビー、サーバーメニュー、ログ解析と既存 HUD も入力データを失う。手作りの <code>Scene</code> と <code>TileSource</code> を渡せば、投影、壁の重なり、照明、平面図、演出描画は動く。新作ではローカルシミュレーションが直接、可視状態と型付きの戦闘イベントを出力する。</p>
+<p>DCSS の <code>you.time_taken</code> は行動時間で世界を進める。待機コマンドを定期投入しても、移動と照準の同時入力、連続衝突、個別の攻撃予備動作にはルールの改修が要る。<code>GameScreen</code> をホストにすると、さらに WebTiles のキーコマンド、モーダル、応答順序を新作側で再現する負担が生じる。<a href="https://github.com/crawl/crawl/blob/0.34.1/crawl-ref/source/main.cc">DCSS 0.34.1 の進行ループ</a></p>
+</section>
+
+<section aria-labelledby="reuse">
+<h2 id="reuse">再利用マップ</h2>
+<div class="table-wrap"><table>
+<caption>新作から見た扱い。行数は src 配下の概算（テスト除く）。<code>scene</code> と <code>render-2.5d</code> はコード行数。</caption>
+<thead><tr><th scope="col">扱い</th><th scope="col">対象</th><th scope="col">方針</th></tr></thead>
+<tbody>
+<tr><th scope="row">維持（Keep）</th><td>描画テストベッド、ピクセル回帰、壁・光・演出の描画、音声ミキサー</td><td>壁・光・演出の描画挙動はフォーク内で維持し、既存の描画オラクルを引き継ぐ。音声は戦闘イベント ID から鳴らす。<code>.des</code> の静的変換を担う <code>vault</code> は現在 <code>scene-webtiles</code> に依存している。製品化ではこの依存を外すか、変換処理を制作時ツールに隔離する。</td></tr>
+<tr><th scope="row">フォーク（Fork）</th><td><code>scene</code> 約 1.0k LOC、<code>render-2.5d</code> 約 3.3k LOC、<code>render-2d</code> 約 0.9k LOC、ゲームパッド正規化</td><td>前二者の API を実時間向けに拡張。平面図は <code>render-2d</code> を下敷きに配色・境界・更新頻度を合わせる。パッドは正規化済みアナログ軸を取り出す。</td></tr>
+<tr><th scope="row">除外（Drop）</th><td><code>apps/orbrun</code> のシェルと HUD、<code>webtiles</code>、<code>gamedata</code>、<code>scene-webtiles</code>、<code>offline</code> と DCSS WASM、ログ正規表現による音声</td><td>既存の接続・保存・配備境界は Orbrun 側に残す。</td></tr>
+<tr><th scope="row">新規（New）</th><td>シミュレーション、生成器、HUD、戦利品・空腹・村、セーブ、素材パイプライン</td><td>シード付きのヘッドレス検証、独自アトラス、版付きのプロフィール／遠征保存を用意する。</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section aria-labelledby="runtime">
+<h2 id="runtime">実時間化の核心</h2>
+<h3>最初にプロデューサー側でカメラ範囲を切る</h3>
+<p>現行の <code>setScene</code> は既知セルを走査し、<code>render</code> も全既知セルを調べてから画面外を除く。先にシーン生成側でカメラ周辺だけを渡す。壁の張り出し、影、光の到達範囲、視界フェードのために余白を取る。全域の探索記憶はシミュレーション側に残し、平面図は独立した低頻度・差分更新にする。</p>
+<div class="table-wrap"><table>
+<caption>Claude 第2回のモック計測。各列は1フレーム当たり。</caption>
+<thead><tr><th scope="col">地図／投入セル</th><th scope="col">アクター</th><th scope="col"><code>setScene</code>（ms）</th><th scope="col"><code>render</code>（ms）</th><th scope="col">Canvas 呼び出し</th></tr></thead>
+<tbody>
+<tr><th scope="row">200×200／全域</th><td class="num">300</td><td class="num">32.7</td><td class="num">10.9</td><td class="num">6,041</td></tr>
+<tr><th scope="row">200×200／48×29</th><td class="num">300</td><td class="num">2.9</td><td class="num">6.6</td><td class="num">6,041</td></tr>
+<tr><th scope="row">200×200／窓あり</th><td class="num">150</td><td class="num">1.5</td><td class="num">4.5</td><td class="num">4,144</td></tr>
+<tr><th scope="row">80×60／全域</th><td class="num">150</td><td class="num">3.8</td><td class="num">5.0</td><td class="num">4,097</td></tr>
+</tbody></table></div>
+<p>1280×720、DPR 1、セルを再利用し、準備60フレームの後に180フレーム計測。第2回は Intel i5-6300U で各ケースを1回計測した。照明はオフ、カメラと描画窓は固定、全セルは可視で、描画窓のスクロールや可視状態の切り替えはない。シーン組み立ては計測区間外。全アクターを画面内で小数座標移動させ、10フレームごとに攻撃の踏み込み（bump）演出を投入した。300体の2行で Canvas 呼び出し回数は同じで、短縮は主に走査・投入のコストに現れた。第1回の照明有効ケースにも発光源は入っていない。</p>
+
+<h3>地形・可視性・連続姿勢を分ける</h3>
+<ul>
+<li><code>setTerrain</code> でゾーン初期化時の地形を渡し、以後は <code>patchTerrain</code> で変更箇所を更新する。<code>patchVisibility</code> で可視／記憶状態を更新し、<code>setActors</code> で補間済み姿勢を毎フレーム渡す。照明の到達キャッシュは地形の変更で無効化し、アクター更新で全消去しない。</li>
+<li>衝突・照準と描画姿勢は連続座標で扱う。中心が整数のセルを <code>[n−0.5, n+0.5)</code> とし、通常の整数アンカーは <code>cellOf(v) = floor(v + 0.5)</code> で導く。複数セルを占める体だけ明示アンカーを許す。<code>cellKey</code> に小数を渡さず、整数範囲 <code>[-512,512)</code> を守る。スプライト、深度、影、カメラには小数姿勢を使い、到着セル間の既存 Tween は連続アクター経路で無効にする。</li>
+<li>LOS はシミュレーションが決め、レンダラーは可視とされたアクターのみ描く。可視性が途切れた区間の補間は省き、記憶地形を描く。ヒットや死亡の演出にはゾーンと一意なイベント ID を付け、死亡時は最後に見えていた姿勢を使う。<code>pick</code> は見えている対象のアクター ID または地形セルを返す。ポインター照準は <code>unprojectGround</code> で地面へ逆投影し、射程・命中・遮蔽はシミュレーションで検証する。</li>
+<li>最初はメインスレッドの固定 60 Hz。フレームごとに入力を先に読み、追い付きステップ数に上限を置く。表示は <code>requestAnimationFrame</code> で1回補間し、非表示時は停止して復帰時に経過分を一括実行しない。</li>
+</ul>
+<h3>入力・地形・演出をアクション向けにする</h3>
+<p>入力は左スティックで連続移動、右スティックで独立した全周照準を扱う。既存の8方向コンパスと右スティックのマップ操作は新作の戦闘入力から外す。<code>frontier-raylib/CONTROLS.md</code> の半径デッドゾーン 20%、トリガー閾値 0.1、照準保持、押下時に固定する攻撃方向を移し、同じパッドで比較する。</p>
+<p>DCSS 0.34.1 の 80×70 はエンジンのレベル格子寸法であり、回避や側面移動の余地は別に設計する。新規生成器はシード付き部屋グラフ、3–5セル幅の接続路、戦闘アリーナ、遮蔽物を回れる経路を組み合わせる。到達性、身体の通過幅、退路、食料、敵の予兆が見える距離を検査する。初期比較では地図面積を揃え、経路設計が戦い方を変えるか確認する。<a href="https://github.com/crawl/crawl/blob/0.34.1/crawl-ref/source/defines.h">DCSS の寸法定義</a></p>
+<p>既存の攻撃の踏み込み（bump）12、ヒット48、死亡バースト24といった上限はターン制の演出量を前提にしている。上限を引き上げ、同時発生数、捨てた演出、照明の描画面積、p95 を測る。初手は Canvas 2D。負荷ゲートを越えられない場合は同じシーン契約の裏側を TypeScript の WebGL バックエンドへ切り替える。</p>
+</section>
+
+<section aria-labelledby="systems">
+<h2 id="systems">ゲームシステム</h2>
+<h3>空腹は遠征の残り時間として設計する</h3>
+<p>DCSS 0.26 は食料と空腹を削除し、同じ分岐への長居を抑える Zot clock を導入した。新作の空腹は独自実装になる。<a href="https://crawl.develz.org/wordpress/0-26-roll-around-the-clock">0.26 公式リリース告知</a> ／ <a href="https://github.com/crawl/crawl/blob/0.26.0/crawl-ref/docs/changelog.txt">0.26.0 タグの変更履歴</a></p>
+<p>遠征中は静止していても栄養が一定の割合で減る。村、明示停止、バックグラウンドでは時計を止める。初期値は約7分を試し、序盤と第2戦闘前の主要経路に食料を保証する。残量に応じて2段階の警告を出し、ゼロで短い猶予を置いた後、周期的な HP 減少から餓死に至る。通常ルート、食料なし、猶予中の回復、残量ゼロでの保存・再開を同じシードで確認する。</p>
+<h3>周回が成立してからビルドの深さを検証する</h3>
+<p><strong>Loop Proof</strong> では出発、回避と攻撃、戦利品、撤退、村の強化、次の遠征までを15–20分で1周させる。敵2系統とエリート、戦い方が変わる2つのアフィックス候補、村のアップグレード1件に絞る。プロフィールと遠征の保存を分け、帰還報酬や死亡処理の二重計上を再読み込みで検査する。</p>
+<p><strong>Depth Proof</strong> では装備ベース、レア度、シード付きドロップ、重複を防ぐアフィックスグループ、約30–40の修飾とタグによる倍率計算、小規模なパッシブツリーを用意する。異なるビルドで武器・スキル・対敵判断が変わることを比較する。村の鍛冶・調理などは遠征の報酬を次回の選択へつなぐ。バイオームや素材の量産はこの検証後に判断する。</p>
+<h3>宿の追加パックと Codex／Claude の分業境界</h3>
+<p>コアがサービス ID、提示条件、価格、効果、保存結果を所有する。別配布の任意パックは公開スキーマに従った宣言的な表示データと素材のみを持ち、提示された ID を選択できる。価格や効果をパックから受け取らず、スクリプトなどの実行可能コンテンツも読み込まない。</p>
+<p>Codex／Claude がコア実装・検証に使うのは中立な仕様とテスト用 ID。外部パックの編集・配布はオーケストレーション側で管理し、コアのソース・テスト・成果物に成人向けの文言を入れない。CI でコアがパックをインポートせず、パックの名前空間を示す文字列も含まないことを検査する。パックなしでビルド、テスト、プレイが完結し、未導入時は中立な画面を表示する。ログ・クリップ・セーブにはパック固有の表示内容を残さず、宿のセーブには ID と取引記録のみを保存する。</p>
+</section>
+
+<section aria-labelledby="license">
+<h2 id="license">ライセンス</h2>
+<p>以下は技術上の配布方針案であり、法律相談ではない。</p>
+<p><strong>新規シミュレーションを含むゲーム全体を AGPL-3.0-or-later と互換性のある条件で配布し、完全な対応ソースを提供することが着手条件。</strong> <code>scene/src/bars.ts</code> や平面図の配色など GPL 由来の箇所があり、描画パッケージだけでも告知・出典の確認が必要。Orbrun、Polished Crawl、DCSS Client フォークにまたがる複数の著作権者と GPL 由来の移植箇所があるため、ライセンス変更は現実的ではない。タイル、フォント、音声はコードと別に権利を確認する。<a href="https://github.com/vittis/polished-crawl/blob/f1802e367c5a120cff7a39402c2d1aad78ac0979/LICENSE">LICENSE</a> ／ <a href="https://github.com/vittis/polished-crawl/blob/f1802e367c5a120cff7a39402c2d1aad78ac0979/ATTRIBUTION.md">ATTRIBUTION.md</a></p>
+<p>Web では配信ビルドと一致した対応ソースを無償で入手できるようにし、画面から辿れる Source リンクを置く。改変版へのリモート操作には該当する AGPL §13 の提供条件も確認する。Steam などの配布版も各ビルドの完全な対応ソースと入手方法を用意し、§6 の適用方法、DRM、ストア条件、SDK 連携を公開前に確認する。</p>
+<p>宿パックはコードと由来素材を含まないデータ専用の任意ダウンロードとし、固有の配布条件を持たせる。実行時ロードだけで独立性が成立するわけではないため、実際のスキーマ、ローダー、素材の出典と配布方法を確認する。</p>
+</section>
+
+<section aria-labelledby="estimate">
+<h2 id="estimate">工数</h2>
+<div class="table-wrap"><table>
+<caption>段階別の工数見積もり。</caption>
+<thead><tr><th scope="col">段階</th><th scope="col">実装</th><th scope="col">アート・音声</th><th scope="col">成立条件</th></tr></thead>
+<tbody>
+<tr><th scope="row">Loop Proof</th><td>8–13 エンジニア週（Codex 案 7–12、Claude 案 8–13 を採用）</td><td>2–5 人週</td><td>単一バイオームの短い遠征と村の往復。</td></tr>
+<tr><th scope="row">Depth Proof（追加）</th><td>+5–12 エンジニア週</td><td>+2–3 人週</td><td>複数ビルドと遭遇の違いを再現して比較できる。</td></tr>
+<tr><th scope="row">コンテンツスライス</th><td colspan="2">約3–6暦月。実装1人と並行のアート担当。</td><td>上記を遊べるまとまりに仕上げる概算。</td></tr>
+<tr><th scope="row">製品全体</th><td colspan="2">12–24暦月の目安。</td><td>複数バイオーム、敵・装備・演出の量産、バランス調整、製品化。</td></tr>
+</tbody></table></div>
+<p>ソロ・ブラウザー先行、2週間ゲート通過、権利確認済み仮素材、担当者が並行稼働できる前提。Loop Proof は生成のクリアランス検査と保存の冪等性に余裕を見たレンジを採用した。ライセンス審査、商用パッケージング、多機種対応、オンライン協力、長期のエンドゲーム調整はスライス見積もりの外に置く。</p>
+</section>
+
+<section aria-labelledby="gate">
+<h2 id="gate">2週間ゲート</h2>
+<p>AGPL の採否と対象機材を先に決める。以下は10営業日の検証計画で、数値は合格基準。</p>
+<ol>
+<li><strong>1–3日目、合成負荷を実ブラウザーで測る。</strong> 同時100個の計測に先立ち演出上限の定数を引き上げ、計測時に破棄された演出数を記録する。シミュレーションを外し、カメラ窓付きのプロデューサーで可視アクター100体以上、同時エフェクト100個、発光源24個を動かす。壁・照明・視界変化を含め、対象機材で DPR 1 と 2 の両方を測り、合成まで含むフレーム時間の p95 ≤ 16.7 ms を要求する。150体も余裕の確認として記録する。端末・ブラウザー版・解像度・負荷・フレーム落ちを保存する。</li>
+<li><strong>4–7日目、シーン API を実装する。</strong> 地形／可視性／姿勢の分離、正負方向の半セル境界、同じセルの2体、移動中の視界喪失、壁の重なり、揺れを含む投影とアクター選択を検査する。実装後は同じ負荷条件で再計測し、シミュレーション込みの余裕も確認する。</li>
+<li><strong>8–10日目、操作感を A/B 比較する。</strong> 手作りアリーナで移動・照準・攻撃・回避をつなぎ、同じ物理パッドと表示機器で Rust 試作 <code>frontier-raylib</code> と順序を伏せて比較する。入力から最初の表示変化まで2表示フレーム以内を目標に、横移動中の攻撃、反転、予兆の判読、退路選択を比較する。</li>
+</ol>
+<p><strong>停止・転換条件。</strong> AGPL を許容できなければフォークを止め、対象機種に合わせて独立実装を検討する。ウィンドウ化後も DPR 1 で不合格ならシミュレーション実装より先に WebGL へ切り替える。最終報告でまとめた追加方針として、DPR 2 のみ不合格なら描画面積・合成を計測して1回修正し、要求端末で再試験する。基準に届かない場合や、描画フォークの作業が合格までに10エンジニア日を超える場合も WebGL に移る。A/B の劣化が1週間で直らなければコンテンツ制作を止め、入力経路を調べる。地形と予兆を1回直しても誘導先が単一の狭所に偏るなら進行要素の実装を保留する。</p>
+</section>
+
+<section aria-labelledby="risks">
+<h2 id="risks">リスクと未解決</h2>
+<ul>
+<li><strong>ラスタのフィルレート。</strong> 高 DPR、多層スプライト、照明バッファと壁が同時に画面を埋めるときのコストは合成負荷で確認する。</li>
+<li><strong>AGPL。</strong> 配布チャンネルごとのソース提供と素材の由来を、フォークや量産に入る前に判断する。</li>
+<li><strong>コントローラー。</strong> OS／ブラウザーのマッピング、ポーリング、フレーム待ちの差は物理機材で確認する。</li>
+<li><strong>アート量。</strong> 壁面と上面、動作フレーム、敵シルエット、日本語 UI と音声は手作業が残る。初期バイオームで制作と判読性を見積もる。</li>
+<li><strong>生成品質。</strong> つながる地図でも敵を狭所に集めるだけの戦いは起こる。退路と到達経路をシード検査し、試遊で行動を比較する。</li>
+</ul>
+<h3>プレイヤーが決めること</h3>
+<ul>
+<li>配布ライセンスと公開先。Web、Steam 等で対応ソースを公開できるか。</li>
+<li>最低機材と入力。対象ブラウザー、iGPU や Steam Deck、パッド、表示設定、初日からのタッチ対応。</li>
+<li>密度。通常戦と大規模戦に必要な可視アクター数。合成負荷の基準を下げる場合は製品要件として決める。</li>
+<li>死亡・空腹の扱い。装備・遠征報酬・村の何を失うか、インベントリ中に時計を進めるか。</li>
+<li>「広い」の意味。回避できる床面、画面に映る範囲、迂回路、レベル総面積のどれを優先するか。</li>
+</ul>
+</section>
+
+<section aria-labelledby="reproduce">
+<h2 id="reproduce">検証と再現</h2>
+<p>下記は報告値に対応するコマンド。既存依存関係が利用できる対象コミットで実行する。ここに記した型検査・全件・絞り込みの数値は記録からの転記で、HTML 執筆時の再実行結果ではない。</p>
+<pre><code>cd /home/dikmri/soft/polished-crawl
+git rev-parse HEAD
+node --version
+npm --version
+npm run typecheck
+npm test</code></pre>
+<p>Codex の絞り込み。</p>
+<pre><code>npm test -- packages/webtiles/test packages/scene/test packages/scene-webtiles/test packages/render-2.5d/test packages/render-2d/test packages/vault/test packages/offline/test game-controls runner-controls audio-controller audio-worker audio-mixer combat-presentation minimap-turn narrow-hud-layout settings session</code></pre>
+<p>Claude の絞り込み。フィルターにより <code>scene-webtiles</code> も対象になった。</p>
+<pre><code>npx vitest run --project unit packages/scene packages/render-2.5d packages/vault packages/render-2d</code></pre>
+<p>モックの作業ファイルは <code>/tmp/pcbench/bench.test.ts</code>（第1回）、<code>/tmp/pcbench/bench2.test.ts</code>（第2回）、<code>/tmp/pcbench/vitest.config.mjs</code>。下記は第2回用の設定とファイルが残る同じ端末での再現コマンド。作業領域は一時領域なので、別端末では調査文書から条件を再構成する。</p>
+<pre><code>cd /tmp/pcbench
+/home/dikmri/soft/polished-crawl/node_modules/.bin/vitest run --config vitest.config.mjs bench2.test.ts</code></pre>
+<p>描画テストを開く場合は、Polished Crawl のルートから固定ポートで開発サーバーを起動する。メニューは <code>/</code>、3つのテストは <code>/testbed/room.html</code>、<code>/testbed/effects.html</code>、<code>/testbed/grid.html</code>。元ファイルは <code>apps/orbrun/testbed/</code> にある。</p>
+<pre><code>cd /home/dikmri/soft/polished-crawl
+npm run dev -w apps/orbrun -- --host 127.0.0.1 --port 5173 --strictPort</code></pre>
+<p>実装確認の入口は <code>project-notes/ARCHITECTURE.md</code>、<code>apps/orbrun/src/session.ts</code>、<code>packages/webtiles/src/state.ts</code>、<code>packages/scene-webtiles/src/index.ts</code>、<code>packages/scene/src/coordinates.ts</code>、<code>packages/render-2.5d/src/index.ts</code>。操作の比較仕様は <code>frontier-raylib/CONTROLS.md</code>。</p>
+<h3>調査文書</h3>
+<p>4本ともローカルの <code>/home/dikmri/soft/frontier-raylib/tools/agent-loop/research/</code> にある。</p>
+<ul>
+<li><code>frontier-raylib/tools/agent-loop/research/codex-investigation-v1.md</code> — 状態境界、テスト、遠征ループの初案。</li>
+<li><code>frontier-raylib/tools/agent-loop/research/claude-investigation-v1.md</code> — 描画コードの棚卸しと初回モック。</li>
+<li><code>frontier-raylib/tools/agent-loop/research/codex-review-v2.md</code> — API、ライセンス、実装判断の相互レビュー。</li>
+<li><code>frontier-raylib/tools/agent-loop/research/claude-review-v2.md</code> — ウィンドウ化の比較計測、境界条件、ゲートの再提案。</li>
+</ul>
+</section>
+
+<section aria-labelledby="review">
+<h2 id="review">査読</h2>
+<p><strong>Codex 執筆 / Claude 査読</strong>。上の第2回文書は調査内容の相互レビュー。本報告は Claude Code の査読を受け、指摘を反映した。</p>
+<blockquote>
+<p>Claude Code として本報告を査読した。全件テスト（2,629 / 2,630）、Codex と Claude の絞り込み（984 件・572 件）、型検査の成功を対象コミットで再実行して確認した。第2回モック計測も再実行し、同じ傾向が 15–25% 以内で再現した。結論（DCSS を外し、<code>scene</code>・<code>render-2.5d</code> をフォークした別アプリに固定ステップのシミュレーションを載せる）は両調査の根拠と整合しており、ブラウザー描画・DPR 2・入力遅延を未計測と明示している点も妥当と判断する。宿パックの境界（結果はコアが所有、パックは宣言的データのみ）にも問題はない。</p>
+<p>公開前に次を修正すること。<code>grid.webp</code> は平面タイルではなくコンソールグリッド UI の試作である。<code>render-2d</code> は src 約 0.9k 行。<code>menu-replay</code> の失敗は全件並列時の負荷依存で、単独実行では成功する。リポジトリ外を指すローカルリンクは公開サイトで切れる。</p>
+<p>異論として記録する点。モック計測は照明オフ・カメラ固定・単回で、Canvas 案の成否は2週間ゲート初日〜3日目の実ブラウザー計測だけで決まる。100 個の同時演出を試すには既存の演出上限の引き上げが前提になる。Loop Proof の工数は Codex 案 7–12 週と Claude 案 8–13 週の両方を併記すべきである。AGPL 節は製品判断の要約としては正確だが、法律相談ではない。新規シミュレーションを含むゲーム全体が AGPL の対象になることを明記してほしい。</p>
+<p>— Claude Code</p>
+</blockquote>
+<blockquote>
+<p>修正後の版を Claude Code が再確認した。前回指摘した必須修正5件（M1–M5）と推奨修正10件（S1–S10）はすべて反映されている。カタログ検査は成功し、1365 px と 390 px の表示で横方向のはみ出し、画像の欠落、外部への通信はなかった。本報告を公開可と判断する。</p>
+<p>— Claude Code</p>
+</blockquote>
+<p>査読全文は <code>tools/agent-loop/research/claude-report-review.md</code>、修正後確認は <code>tools/agent-loop/research/claude-postfix-review.md</code> にある。</p>
+</section>
+</main>
+</body>
+</html>
