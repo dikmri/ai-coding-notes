@@ -5978,3 +5978,99 @@ test('小さな秘密鍵: 調べ切る回数と時間の見積もりと、数の
   assert.equal(E.fmtCount(3e9), '30 億');
   assert.equal(E.fmtCount(1.2e58), '1.2 × 10⁵⁸');
 });
+
+// 楕円曲線を Hopf ファイブレーションで描く（I pen plotted secp256k1）
+const HOPF = 'tr-20261205-hopf-curves';
+const hopf = () => trendCore(HOPF, ['curveOk', 'countFp', 'countFp2', 'groupExponentFp', 'curveInfo', 'countByFormula', 'fieldPoints', 'pointDegrees', 'frobMove', 'hopfTorus', 'torusST', 'hopfPoint', 'torusPoint', 'secpFrob', 'onorm']);
+const HOPF_CURVES = [['sq', [5, 13, 17, 29, 37, 41]], ['hex', [7, 13, 19, 31, 37, 43]]];
+
+test('楕円曲線の描き方: 論文の例 y² = x³ + 3x（mod 5）のフロベニウスは −2 + i', () => {
+  const E = hopf();
+  const I = E.curveInfo('sq', 5, 3);
+  assert.deepEqual([I.n1, I.t, I.pi[0], I.pi[1]], [10, -4, -2, 1]);
+  assert.equal(E.countByFormula('sq', 5, I.pi, 4), E.fieldPoints('sq', I.pi, 4).N);
+  assert.equal(E.curveOk('sq', 7, 1), false);
+  assert.equal(E.curveOk('hex', 13, 13), false);
+  assert.throws(() => E.curveInfo('hex', 11, 1));
+});
+
+test('楕円曲線の描き方: 格子で並べた点の数が、式と総当たり（F_p・F_{p²}）に合う', () => {
+  const E = hopf();
+  for (const [kind, ps] of HOPF_CURVES) {
+    for (const p of ps) {
+      for (let c = 1; c < Math.min(p, 6); c++) {
+        const I = E.curveInfo(kind, p, c);
+        assert.equal(E.onorm(kind, I.pi), p, kind + p);
+        const s1 = E.fieldPoints(kind, I.pi, 1), s2 = E.fieldPoints(kind, I.pi, 2);
+        assert.equal(s1.N, I.n1, kind + p + ' ' + c);
+        assert.equal(s1.N, E.countByFormula(kind, p, I.pi, 1));
+        const b2 = E.countFp2(kind, p, c);
+        assert.equal(s2.N, b2, kind + p + ' ' + c);
+        assert.equal(E.countByFormula(kind, p, I.pi, 2), b2);
+        const ge = E.groupExponentFp(kind, p, c);
+        assert.equal(ge.count, I.n1);
+        assert.equal(ge.exponent, s1.shape[1], kind + p + ' ' + c);
+      }
+    }
+  }
+});
+
+test('楕円曲線の描き方: 並べた点は重ならず、次数ごとの数が部分体の点の数になる', () => {
+  const E = hopf();
+  for (const [kind, p, c, n] of [['hex', 7, 3, 4], ['sq', 13, 2, 3], ['hex', 13, 1, 2], ['sq', 5, 1, 4]]) {
+    const I = E.curveInfo(kind, p, c);
+    const set = E.fieldPoints(kind, I.pi, n);
+    const seen = new Set();
+    for (let k = 0; k < set.N; k++) seen.add(set.P[k] * set.N + set.Q[k]);
+    assert.equal(seen.size, set.N);
+    const deg = E.pointDegrees(kind, I.pi, set);
+    for (let m = 1; m <= n; m++) {
+      if (n % m) continue;
+      let cnt = 0;
+      for (const d of deg) if (m % d === 0) cnt++;
+      assert.equal(cnt, E.countByFormula(kind, p, I.pi, m), kind + p + ' m=' + m);
+    }
+    // π を n 回かけると全部が元に戻り、1 回では F_p の点だけが残る
+    let cur = { N: set.N, P: set.P, Q: set.Q }, fixed1 = 0;
+    for (let i = 1; i <= n; i++) {
+      const nx = E.frobMove(kind, I.pi, cur);
+      if (i === 1) for (let k = 0; k < set.N; k++) if (nx.P[k] === set.P[k] && nx.Q[k] === set.Q[k]) fixed1++;
+      cur = { N: set.N, P: nx.P, Q: nx.Q };
+    }
+    assert.equal(fixed1, I.n1);
+    for (let k = 0; k < set.N; k++) assert.ok(cur.P[k] === set.P[k] && cur.Q[k] === set.Q[k]);
+  }
+});
+
+test('楕円曲線の描き方: Hopf のトーラスは格子の周期を持ち、角度を保つ（正方形は 90°、六角形は 60°）', () => {
+  const E = hopf();
+  for (const kind of ['sq', 'hex']) {
+    const T = E.hopfTorus(kind);
+    assert.ok(Math.abs(T.A - 2 * Math.PI) < 1e-9);
+    assert.ok(Math.abs(T.L - (kind === 'sq' ? 2 : 2 * Math.sqrt(3)) * Math.PI) < 1e-6, kind + ' L');
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 60; i++) {
+      const ux = rnd(), uy = rnd(), rot = (rnd() - 0.5) * 0.6;
+      const f = (a, b) => E.torusPoint(T, a, b, rot);
+      const p0 = f(ux, uy), p1 = f(ux + 1, uy), p2 = f(ux, uy + 1), p3 = f(ux - 2, uy + 3);
+      for (const q of [p1, p2, p3]) assert.ok(Math.hypot(q[0] - p0[0], q[1] - p0[1], q[2] - p0[2]) < 1e-8, kind + ' 周期');
+      const h = 3e-4;
+      const A1 = f(ux + h, uy), B1 = f(ux - h, uy), A2 = f(ux, uy + h), B2 = f(ux, uy - h);
+      const e1 = [A1[0] - B1[0], A1[1] - B1[1], A1[2] - B1[2]], e2 = [A2[0] - B2[0], A2[1] - B2[1], A2[2] - B2[2]];
+      const l1 = Math.hypot(e1[0], e1[1], e1[2]), l2 = Math.hypot(e2[0], e2[1], e2[2]);
+      assert.ok(Math.abs(l1 / l2 - 1) < 2e-3, kind + ' 長さの比 ' + l1 / l2);
+      const ang = Math.acos((e1[0] * e2[0] + e1[1] * e2[1] + e1[2] * e2[2]) / l1 / l2) * 180 / Math.PI;
+      assert.ok(Math.abs(ang - (kind === 'sq' ? 90 : 60)) < 0.1, kind + ' 角度 ' + ang);
+    }
+  }
+});
+
+test('楕円曲線の描き方: secp256k1 のフロベニウスは六角形の格子に入り、ノルムが p になる', () => {
+  const E = hopf();
+  const S = E.secpFrob();
+  assert.equal(S.ok, true);
+  assert.equal(S.a * S.a + S.a * S.b + S.b * S.b, S.p);
+  assert.equal(2n * S.a + S.b, S.t);
+  assert.equal(S.p + 1n - S.t, S.n);
+});
