@@ -1,0 +1,82 @@
+/* Load after the page's local styles. Theme reading chrome, not the artwork,
+   series/legend colors, or the internals of embedded application demos. */
+@media screen {
+  :root {
+    color-scheme: only dark !important; /* Also overrides embedded data-theme. */
+    --paper: #000;
+    --paper-2: #161616;
+    --card: #101010;
+    --ink: #f4f4f2;
+    --ink-2: #c2c2c0;
+    --ink-3: #a1a1a1;
+    --rule: #454545;
+    --shu: var(--ink);
+    --shu-ink: var(--paper);
+    --ai: var(--ink);
+    --mark: #343434;
+    --shadow: 0 1px 2px #0008;
+    --lift: 0 12px 28px -12px #000c;
+    --success: var(--ink);
+
+    /* The self-contained reports use these names instead of site.css tokens. */
+    --bg: var(--paper);
+    --fg: var(--ink);
+    --surface: var(--card);
+    --surface2: var(--paper-2);
+    --panel: var(--card);
+    --border: var(--rule);
+    --line: var(--rule);
+    --muted: var(--ink-2);
+    --accent: var(--ink);
+    --accent-2: var(--ink);
+    --ok: var(--ink);
+    --warn: var(--ink);
+    --blue: var(--ink);
+    --warm: var(--ink-2);
+    accent-color: var(--ink);
+    scrollbar-color: #777 var(--paper);
+    background: var(--paper);
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    color: var(--paper);
+    background: var(--ink);
+  }
+
+  /* Fixed-color prose, code and callouts in otherwise self-contained pages. */
+  .report-cafe :is(.verdict, .note) {
+    background: var(--card);
+    color: var(--ink);
+  }
+
+  .report-cafe .verdict { border-color: var(--rule); border-inline-start-color: var(--ink); }
+  .report-cafe :is(pre, :not(pre) > code) { background: var(--card); }
+  .report-cafe .tree { color: var(--ink-2); }
+  .report-crawl :is(.lead, thead th, pre) { background: var(--paper-2); }
+  .cta a.go { background: var(--shu); color: var(--shu-ink); }
+
+  /* Player framing and controls; canvas and on-screen content keep their palette. */
+  .wp {
+    --p-bg: var(--paper);
+    --p-panel: var(--card);
+    --p-line: var(--rule);
+    --p-text: var(--ink);
+    --p-dim: var(--ink-2);
+    --p-acc: var(--ink);
+    --p-on: var(--ink-2);
+    --p-amb: var(--ink-2);
+    --p-track: var(--mark);
+  }
+
+  .wp button.wp-play { color: var(--paper); }
+}
