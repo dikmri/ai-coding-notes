@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Foot の端末内に SIXEL 画像を表示する ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 54rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.25 var(--serif); }
+.report h2 { margin-block: 2rem .6rem; }
+.report li + li { margin-block-start: .5rem; }
+.report pre { overflow: auto; padding: .75rem; background: var(--card); border: 1px solid var(--rule); }
+.report figure { margin: 1rem 0; padding: .75rem; border: 1px solid var(--rule); background: var(--card); }
+.report figure img { display: block; max-inline-size: 100%; block-size: auto; }
+.report figcaption { margin-block-start: .5rem; color: var(--ink-2); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 5 日 / 実測</p>
+<h1>Foot の端末内に SIXEL 画像を表示する</h1>
+<p><strong>この PC の Foot 1.21.0 は SIXEL のラスター画像を表示できる。</strong> 夜の観測所を描いて <a href="img/night-observatory.png">PNG を生成</a>し、SIXEL に変換した。PNG を直接端末へ流す方法や、Kitty の画像プロトコルとは別。</p>
+<h2>手元の Foot で再表示</h2>
+<p>このテスト画像は変換済みなので、新しいソフトは不要。Foot のシェルで次を実行する。</p>
+<pre><code>cat ~/ai-coding-notes/reports/foot-sixel-image-test/img/night-observatory.sixel</code></pre>
+<p>自分の PNG を変換するときは、Debian の <code>libsixel-bin</code> に含まれる <code>img2sixel 画像.png</code> を使う。今回はパッケージを一時展開し、インストールしていない。</p>
+<h2>表示を確かめた画面</h2>
+<figure><img src="img/foot-full.png" alt="Foot の文字出力の間に夜の観測所のラスター画像を表示"><figcaption>原寸の 380 × 222 px。前後の文字と同じ端末内に表示。</figcaption></figure>
+<figure><img src="img/foot-half.png" alt="Foot に同じ画像を半分のサイズで表示"><figcaption>190 × 111 px に縮小してから表示。</figcaption></figure>
+<figure><img src="img/foot-scroll.png" alt="スクロールで上へ戻り、画像と後続のログが一緒に見える Foot"><figcaption>39 行の文字を追加して画像を画面外に送り、履歴を上に戻すと再び表示された。</figcaption></figure>
+<h2>検証範囲</h2>
+<ul>
+<li>SVG を <code>ffmpeg</code> で PNG にし、Debian の <code>img2sixel 1.10.5</code> で原寸と半分の 2 種類に変換。出力の SIXEL 制御列と画像寸法を確認した。</li>
+<li>Xvfb 上の labwc に別の Foot を起動し、現行の <code>~/.config/foot/foot.ini</code> で表示。実セッションに入力を送っていない。</li>
+<li><code>xwd</code> と <code>ffmpeg</code> でキャプチャし、SIXEL パレットと赤・緑・青の帯の位置・サイズが一致することを確認。縮小時の境界色はフィルターで変わる。3 条件とも画像を確認できた。</li>
+<li>他の端末や SSH・tmux 経由では未検証。PC の設定やインストール済みパッケージは変更していない。</li>
+</ul>
+</main>
+</body>
+</html>
