@@ -41726,3 +41726,853 @@ body.thumb { margin: 0; }
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261205-hopf-curves', c: 'trend', lv: 3, date: '2026-12-05',
+  t: '有限体の楕円曲線の点の集まりを、立体のドーナツの上の規則正しい模様として描く。フロベニウスで動かない点を並べ、Hopf ファイブレーションで平らなトーラスを 3 次元に巻く（I pen plotted secp256k1）',
+  y: 'ゆうげんたいの だえんきょくせんの てんの あつまりを りったいの どーなつの うえの きそくただしい もようとして えがく ふろべにうすで うごかない てんを ならべ ほっぷ ふぁいぶれーしょんで たいらな とーらすを さんじげんに まく',
+  tags: ['secp256k1', 'Hopf ファイブレーション', '楕円曲線', '有限体', 'フロベニウス', 'Canvas 2D'],
+  d: '2026-12-04、ペンプロッタで絵を描く Marc in Space さんが記事「I pen plotted secp256k1 (Bitcoin\'s elliptic curve)」を公開し、同じ日の Hacker News で 143 点・コメント 42 件になった（12-05 朝の時点）。'
+    + 'NSA が楕円曲線暗号から耐量子暗号へ急いで移るよう勧めて楕円曲線が注目される中、ビットコインの曲線 secp256k1 を、数学者の Nadir Hajouji さんと Steve Trettel さんの描き方でペンの絵にした話である。描くための道具は、Claude に論文を読ませて作ったという。'
+    + '元の論文「Elliptic Curves and the Hopf Fibration」（arXiv:2505.09627）は、複素数の楕円曲線が C/Λ（平面を格子 Λ で割った、平らなトーラス）であることを使う。'
+    + '球面の上の閉じた曲線を Hopf ファイブレーションで 3 次元の球面 S³ へ持ち上げると平らなトーラスになり（Pinkall のトーラス）、立体射影で角度を保ったまま 3 次元に置ける。'
+    + '有限体 F_q の曲線の点は、フロベニウスが「複素数 π を掛ける」写像になることを使い、π で動かない点としてトーラスの上に描く。\n\n'
+    + 'この見本は、その描き方をブラウザの中で作り直した。'
+    + '扱うのは、格子が六角形になる y² = x³ + b（p を 3 で割ると 1 余る）と、正方形になる y² = x³ + a·x（p を 4 で割ると 1 余る）の 2 つの仲間である。'
+    + 'まず F_p の点を総当たりで数えて t = p + 1 − 点の数 を出し、和が t でノルムが p になる数 π を格子の中から探す。'
+    + '次に、πⁿ − 1 を掛けると格子に入る点（πⁿ で動かない点）を全部並べる。その数が F_{pⁿ} の点の数になり、表で式・格子・総当たり（F_p と F_{p²}）の 3 通りを突き合わせる。'
+    + 'F_p の群の形も、点どうしの足し算で求めた最大の位数と比べる。'
+    + 'トーラスは、正方形の格子なら赤道の逆像（Clifford トーラス）、六角形の格子なら赤道を 6 回波打たせた曲線の逆像にした。波の高さは、曲線の長さが 2√3π になるように数値で解いた。'
+    + '点の大きさは、その場所でトーラスが平らな図から何倍に広がったかに比例させた。立体射影で縮んだ内側では点が小さく、外側では大きく見える。'
+    + '「π を 1 回かける」を押すと F_p の点だけが動かずに残り、n 回で全部の点が元に戻る。'
+    + '「4 次元の回転」は立体射影の前に S³ の中で回す。形は大きく変わるが、点の並びの角度は保たれる。'
+    + 'secp256k1 自体も y² = x³ + 7 でこの六角形の仲間なので、公表されている点の数から π を BigInt で求めて示した（点は約 10⁷⁷ 個あり、描けない）。\n\n'
+    + '再現できていない所: ペンプロッタへの出力と、記事の神像や漫画のような作風は作っていない。'
+    + '論文が載せている y² = x³ + x + 1 のように、格子が正方形でも六角形でもない曲線は扱えない（格子と π を別の方法で求める必要がある）。'
+    + 'トーラスの上の点と F_q の (x, y) を 1 つずつ対応させる計算はしておらず、点の集まりが群として同じ形になることだけを使っている。'
+    + 'π とその複素共役のどちらを使うかで、絵は鏡に映した形になる。球面の上の曲線の形はこの見本で選んだもので、論文の図とは違う。',
+  p: '点の数え方と描き方を、整数の計算と三角関数だけで書いた。'
+    + '格子の数 a + bτ の掛け算（六角形では τ² = τ − 1）でフロベニウスを表す。(πⁿ − 1)⁻¹O/O の点は、βO の基底をユークリッドの互除法で (A, 0) と (B, C) の形にそろえ、A × C 個を重なりなく並べる。'
+    + 'Hopf の持ち上げは、球面の曲線の長さの表と ∫sin²(φ/2)dθ の表を作っておき、弧長から逆に引いて (e^{i(θ+s−f)} sin(φ/2), e^{i(s−f)} cos(φ/2)) を求め、(x, y, z)/(1 − w) で 3 次元へ移す。'
+    + '波を 3 回にすると、曲線が極に近づき、立体射影で一部が 12 倍に引き伸ばされた。6 回にすると 5.6 倍に収まる。'
+    + '描画は Canvas 2D で、面の四角形と点を奥行きのバケツに分けて奥から塗る。裏を向いた点は、面の法線で見分けて描かない。',
+  refs: [
+    { title: 'I pen plotted secp256k1 (Bitcoin\'s elliptic curve)（Harmonique、Marc in Space、2026-12-04）', url: 'https://harmonique.one/posts/i-pen-plotted-secp256k1-bitcoin-s-elliptic-curve' },
+    { title: 'Hacker News の話題（2026-12-04）', url: 'https://news.ycombinator.com/item?id=50763308' },
+    { title: 'Elliptic Curves and the Hopf Fibration（Nadir Hajouji・Steve Trettel、arXiv:2505.09627）', url: 'https://arxiv.org/abs/2505.09627' },
+    { title: 'elliptic-curves.art（論文の著者の作品集）', url: 'https://elliptic-curves.art/' },
+  ],
+  html: `<div class="wrap">
+  <div class="ctl">
+    <label>式 <select id="kind">
+      <option value="hex">y² = x³ + b（六角形の格子）</option>
+      <option value="sq">y² = x³ + a·x（正方形の格子）</option>
+    </select></label>
+    <label>p <select id="p"></select></label>
+    <label><span id="cname">b</span> <input id="coef" type="number" min="1" max="99" value="3" inputmode="numeric"></label>
+    <label>体 <select id="deg"></select></label>
+    <button id="frob" type="button">π を 1 回かける</button>
+    <label class="rng">4 次元の回転 <input id="rot" type="range" min="-30" max="30" step="1" value="0"></label>
+    <label class="chk"><input id="spin" type="checkbox" checked> 自動で回す</label>
+  </div>
+  <div class="main">
+    <figure class="view">
+      <canvas id="cv" tabindex="0" role="img" aria-label="トーラスの上の点"></canvas>
+      <figcaption id="cap"></figcaption>
+    </figure>
+    <div class="side">
+      <canvas id="flat" role="img" aria-label="平らに広げた図"></canvas>
+      <ul id="legend"></ul>
+      <p id="msg" aria-live="polite"></p>
+      <div class="tw">
+        <table id="tbl">
+          <caption>点の数を 3 通りで数える（式は qⁿ + 1 − (πⁿ + π̄ⁿ)、格子は π で動かない点を並べた数、総当たりは x を全部試した数）</caption>
+          <thead><tr><th scope="col">体</th><th scope="col">式</th><th scope="col">格子</th><th scope="col">総当たり</th><th scope="col">群の形</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="grp" class="note"></p>
+      <p id="secp" class="note"></p>
+    </div>
+  </div>
+</div>`,
+  css: `:root { color-scheme: light dark; --surf: light-dark(#d5d9e0, #5d6470); --d1: light-dark(#d9480f, #ff8a4c); --d2: light-dark(#1864ab, #74b9ff); --d3: light-dark(#2b8a3e, #69db7c); --d4: light-dark(#862e9c, #e599f7); --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#c4c9d1, #4a505b); --panel: light-dark(#f3f5f8, #22262d); }
+body { margin: 0; font: 14px/1.6 system-ui, sans-serif; color: var(--ink); }
+body.thumb { overflow: hidden; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.ctl label { display: inline-flex; gap: 6px; align-items: center; }
+.ctl select, .ctl input[type=number], .ctl button { font: inherit; }
+.ctl input[type=number] { width: 4.5em; }
+.ctl .rng input { width: 8em; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 720px) { .main { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+.view { margin: 0; display: grid; gap: 4px; align-content: start; }
+#cv { width: 100%; aspect-ratio: 4 / 3; max-height: 72vh; display: block; background: var(--panel); border-radius: 8px; touch-action: none; cursor: grab; }
+#cv:active { cursor: grabbing; }
+#cv:focus-visible { outline: 2px solid var(--d2); outline-offset: 2px; }
+#cap { font-size: 13px; color: var(--ink2); }
+.side { display: grid; gap: 8px; align-content: start; min-width: 0; }
+#flat { width: 100%; aspect-ratio: 16 / 10; display: block; background: var(--panel); border-radius: 8px; }
+#legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+#legend li { display: flex; gap: 6px; align-items: center; }
+#legend i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+#msg { margin: 0; min-height: 1.6em; font-size: 13px; }
+.tw { overflow-x: auto; }
+#tbl { border-collapse: collapse; font-size: 13px; width: 100%; font-variant-numeric: tabular-nums; }
+#tbl caption { text-align: left; font-size: 12px; color: var(--ink2); padding-bottom: 4px; }
+#tbl th, #tbl td { border-bottom: 1px solid var(--line); padding: 2px 6px; text-align: right; white-space: nowrap; }
+#tbl th:first-child { text-align: left; }
+#tbl td.ok { color: var(--d3); font-weight: 600; }
+#tbl td.ng { color: var(--d1); font-weight: 600; }
+.note { margin: 0; font-size: 12px; color: var(--ink2); overflow-wrap: anywhere; }
+.thumb .wrap { padding: 0; }
+.thumb .ctl, .thumb .side, .thumb #cap { display: none; }
+.thumb .main { grid-template-columns: minmax(0, 1fr); }
+.thumb #cv { aspect-ratio: auto; height: 100vh; max-height: none; border-radius: 0; }`,
+  core() {
+    // 2 つの仲間だけを扱う。どちらも「掛け算で回せる」格子を持つ（虚数乗法）
+    //   'sq'  : y² = x³ + a·x（p を 4 で割ると 1 余る）。格子は Z[i]、正方形
+    //   'hex' : y² = x³ + b  （p を 3 で割ると 1 余る）。格子は Z[τ]、τ = (1 + √−3)/2、六角形
+    // 格子の数は「a + b·τ」の 2 つの整数 [a, b] で持つ（'sq' では τ = i）
+    const PI2 = Math.PI * 2;
+    const TAU_C = { sq: [0, 1], hex: [0.5, Math.sqrt(3) / 2] };
+
+    function emod(a, p) { a %= p; return a < 0 ? a + p : a; }
+    function powmod(a, e, p) {
+      let r = 1;
+      a = emod(a, p);
+      while (e > 0) {
+        if (e % 2 === 1) r = r * a % p;
+        a = a * a % p;
+        e = Math.floor(e / 2);
+      }
+      return r;
+    }
+    // ルジャンドル記号: 平方数なら 1、平方数でなければ −1、0 なら 0
+    function legendre(a, p) {
+      a = emod(a, p);
+      if (a === 0) return 0;
+      return powmod(a, (p - 1) / 2, p) === 1 ? 1 : -1;
+    }
+    function isPrime(n) {
+      if (n < 2 || n % 1) return false;
+      for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+      return true;
+    }
+    function coefs(kind, c) { return kind === 'sq' ? [c, 0] : [0, c]; }
+    // 曲線が使えるか（p が素数で、仲間の条件を満たし、係数が 0 でない）
+    function curveOk(kind, p, c) {
+      if (!isPrime(p) || p < 5) return false;
+      if (kind === 'sq' && p % 4 !== 1) return false;
+      if (kind === 'hex' && p % 3 !== 1) return false;
+      return emod(c, p) !== 0;
+    }
+
+    // F_p の点を総当たりで数える（無限遠点を含む）
+    function countFp(kind, p, c) {
+      const [A, B] = coefs(kind, c);
+      let n = 1;
+      for (let x = 0; x < p; x++) n += 1 + legendre(x * x % p * x + A * x + B, p);
+      return n;
+    }
+    // F_{p²} = F_p(√r) の点を総当たりで数える。z が F_{p²} の平方数かどうかは、ノルム z·z^p の平方剰余で決まる
+    function countFp2(kind, p, c) {
+      const [A, B] = coefs(kind, c);
+      let r = 2;
+      while (legendre(r, p) !== -1) r++;
+      const mul = (a0, a1, b0, b1) => [emod(a0 * b0 + r * (a1 * b1 % p), p), emod(a0 * b1 + a1 * b0, p)];
+      let n = 1;
+      for (let x0 = 0; x0 < p; x0++) {
+        for (let x1 = 0; x1 < p; x1++) {
+          const [s0, s1] = mul(x0, x1, x0, x1);
+          const [c0, c1] = mul(s0, s1, x0, x1);
+          const f0 = emod(c0 + A * x0 + B, p), f1 = emod(c1 + A * x1, p);
+          const nrm = emod(f0 * f0 - r * (f1 * f1 % p), p);
+          n += 1 + legendre(nrm, p);
+        }
+      }
+      return n;
+    }
+    // F_p の点の群で、いちばん大きい位数（群の指数）を総当たりで求める
+    function groupExponentFp(kind, p, c) {
+      const [A, B] = coefs(kind, c);
+      const pts = [];
+      for (let x = 0; x < p; x++) {
+        const f = emod(x * x % p * x + A * x + B, p);
+        for (let y = 0; y < p; y++) if (y * y % p === f) pts.push([x, y]);
+      }
+      const inv = (a) => powmod(a, p - 2, p);
+      const add = (P, Q) => {
+        if (!P) return Q;
+        if (!Q) return P;
+        if (P[0] === Q[0] && emod(P[1] + Q[1], p) === 0) return null;
+        const m = P[0] === Q[0]
+          ? emod((3 * P[0] * P[0] + A) % p * inv(2 * P[1]), p)
+          : emod((Q[1] - P[1]) * inv(emod(Q[0] - P[0], p)), p);
+        const x = emod(m * m - P[0] - Q[0], p);
+        return [x, emod(m * (P[0] - x) - P[1], p)];
+      };
+      let best = 1;
+      for (const P of pts) {
+        let k = 1, Q = P;
+        while (Q) { Q = add(Q, P); k++; }
+        if (k > best) best = k;
+      }
+      return { count: pts.length + 1, exponent: best };
+    }
+
+    // 格子 O の数の計算
+    function omul(kind, x, y) {
+      const [a, b] = x, [c, d] = y;
+      return kind === 'sq' ? [a * c - b * d, a * d + b * c] : [a * c - b * d, a * d + b * c + b * d];
+    }
+    function onorm(kind, [a, b]) { return kind === 'sq' ? a * a + b * b : a * a + a * b + b * b; }
+    function oconj(kind, [a, b]) { return kind === 'sq' ? [a, 0 - b] : [a + b, 0 - b]; }
+    function otrace(kind, [a, b]) { return kind === 'sq' ? 2 * a : 2 * a + b; }
+    function opow(kind, x, n) {
+      let r = [1, 0];
+      for (let i = 0; i < n; i++) r = omul(kind, r, x);
+      return r;
+    }
+    function gcd(a, b) {
+      a = Math.abs(a); b = Math.abs(b);
+      while (b) [a, b] = [b, a % b];
+      return a;
+    }
+
+    // フロベニウス π: 和が t（= p + 1 − 点の数）、ノルムが p になる O の数。2 つの候補（鏡に映した関係）の片方を使う
+    function frobenius(kind, p, t) {
+      if (kind === 'sq') {
+        if (t % 2 !== 0) throw new Error('t が奇数');
+        const a = t / 2, b2 = p - a * a, b = Math.round(Math.sqrt(Math.max(0, b2)));
+        if (b * b !== b2 || b === 0) throw new Error('π が Z[i] に無い');
+        return [a, b];
+      }
+      const v2 = (4 * p - t * t) / 3, v = Math.round(Math.sqrt(Math.max(0, v2)));
+      if (v2 % 1 !== 0 || v * v !== v2 || v === 0 || (t - v) % 2 !== 0) throw new Error('π が Z[τ] に無い');
+      return [(t - v) / 2, v];
+    }
+    // 曲線の情報: 点の数・t・π
+    function curveInfo(kind, p, c) {
+      if (!curveOk(kind, p, c)) throw new Error('この組み合わせは扱えない');
+      const n1 = countFp(kind, p, c), t = p + 1 - n1;
+      const pi = frobenius(kind, p, t);
+      return { kind, p, c, n1, t, pi };
+    }
+    // 式から F_{p^n} の点の数: p^n + 1 − (π^n + π̄^n)
+    function countByFormula(kind, p, pi, n) {
+      return p ** n + 1 - otrace(kind, opow(kind, pi, n));
+    }
+
+    // C/O の中で π^n を掛けても動かない点 = (π^n − 1)⁻¹O / O を全部並べる
+    // 点 u は (P + Q·τ) / N（N = |π^n − 1|²）。P, Q は 0 以上 N 未満の整数
+    function fieldPoints(kind, pi, n) {
+      const pn = opow(kind, pi, n);
+      const beta = [pn[0] - 1, pn[1]];
+      const N = onorm(kind, beta);
+      if (N === 0) throw new Error('π^n = 1');
+      // βO の基底 β, β·τ を、(A, 0) と (B, C) の形にそろえる（ユークリッドの互除法）
+      let v1 = beta.slice(), v2 = omul(kind, beta, [0, 1]);
+      while (v2[1] !== 0) {
+        const q = Math.trunc(v1[1] / v2[1]);
+        v1 = [v1[0] - q * v2[0], v1[1] - q * v2[1]];
+        [v1, v2] = [v2, v1];
+      }
+      const A = Math.abs(v2[0]), C = Math.abs(v1[1]);
+      if (A * C !== N) throw new Error('格子の大きさが合わない');
+      const bc = oconj(kind, beta);
+      const P = new Int32Array(N), Q = new Int32Array(N);
+      let k = 0;
+      for (let y = 0; y < C; y++) {
+        for (let x = 0; x < A; x++) {
+          const g = omul(kind, [x, y], bc);
+          P[k] = emod(g[0], N); Q[k] = emod(g[1], N); k++;
+        }
+      }
+      const d1 = gcd(beta[0], beta[1]);
+      return { n, N, beta, P, Q, shape: [d1, N / d1] };
+    }
+    // 各点が最初に現れる体の次数（n の約数 m のうち、π^m で動かない最小のもの）
+    function pointDegrees(kind, pi, set) {
+      const { n, N, P, Q } = set;
+      const divs = [];
+      for (let m = 1; m <= n; m++) if (n % m === 0) divs.push(m);
+      const ms = divs.map((m) => { const x = opow(kind, pi, m); return [x[0] - 1, x[1]]; });
+      const deg = new Uint8Array(N);
+      for (let k = 0; k < N; k++) {
+        for (let j = 0; j < divs.length; j++) {
+          const g = omul(kind, ms[j], [P[k], Q[k]]);
+          if (g[0] % N === 0 && g[1] % N === 0) { deg[k] = divs[j]; break; }
+        }
+      }
+      return deg;
+    }
+    // π を 1 回掛けた行き先（N で割った余り）
+    function frobMove(kind, pi, set) {
+      const { N, P, Q } = set;
+      const P2 = new Int32Array(N), Q2 = new Int32Array(N);
+      for (let k = 0; k < N; k++) {
+        const g = omul(kind, pi, [P[k], Q[k]]);
+        P2[k] = emod(g[0], N); Q2[k] = emod(g[1], N);
+      }
+      return { P: P2, Q: Q2 };
+    }
+
+    // Hopf ファイブレーションで平らなトーラスを 3 次元に巻く（Pinkall のトーラス）
+    // 球面の上の閉じた曲線 C: θ = x、φ = π/2 + amp·sin(lobes·x)。囲む面積はいつも 2π
+    // 逆像のトーラスは C/Λ、Λ = 2πZ ⊕ (A/2 + i·L/2)Z（A は面積、L は長さ）と同じ形になる
+    function hopfTorus(kind, lobes = 6, K = 4096) {
+      const Lwant = kind === 'sq' ? PI2 : PI2 * Math.sqrt(3);
+      const lengthOf = (amp) => {
+        let s = 0;
+        for (let i = 0; i < K; i++) {
+          const x = (i + 0.5) / K * PI2;
+          const ph = Math.PI / 2 + amp * Math.sin(lobes * x), dph = amp * lobes * Math.cos(lobes * x);
+          s += Math.sqrt(Math.sin(ph) ** 2 + dph * dph);
+        }
+        return s * PI2 / K;
+      };
+      let amp = 0;
+      if (kind !== 'sq') {
+        let lo = 0, hi = 1.4;
+        for (let it = 0; it < 60; it++) { const mid = (lo + hi) / 2; if (lengthOf(mid) < Lwant) lo = mid; else hi = mid; }
+        amp = (lo + hi) / 2;
+      }
+      const ell = new Float64Array(K + 1), f = new Float64Array(K + 1);
+      for (let i = 0; i < K; i++) {
+        const x = (i + 0.5) / K * PI2;
+        const ph = Math.PI / 2 + amp * Math.sin(lobes * x), dph = amp * lobes * Math.cos(lobes * x);
+        ell[i + 1] = ell[i] + Math.sqrt(Math.sin(ph) ** 2 + dph * dph) * PI2 / K;
+        f[i + 1] = f[i] + Math.sin(ph / 2) ** 2 * PI2 / K;
+      }
+      const L = ell[K], A = 2 * f[K];   // f の合計は A/2 になる（∫sin²(φ/2)dθ = ∫(1 − cos φ)/2 dθ）
+      const c = kind === 'sq' ? [Math.PI, Math.PI] : [PI2, 0];   // O から Λ への掛け算
+      return { kind, lobes, amp, K, ell, f, L, A, c, tau: TAU_C[kind] };
+    }
+    // トーラスの上の座標 (s, t)。u は O の座標 (ux, uy)
+    function torusST(T, ux, uy) {
+      const re = ux + uy * T.tau[0], im = uy * T.tau[1];
+      let s = T.c[0] * re - T.c[1] * im, t = T.c[0] * im + T.c[1] * re;
+      const half = T.L / 2, k = Math.floor(t / half);
+      t -= k * half; s -= k * T.A / 2;
+      return [s, t];
+    }
+    // (s, t) から 3 次元の点。rot は 4 次元の回転の角度（S³ の中で回してから立体射影する）
+    function hopfPoint(T, s, t, rot = 0) {
+      const target = 2 * t, ell = T.ell;
+      let lo = 0, hi = T.K;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ell[m] <= target) lo = m; else hi = m; }
+      const fr = Math.min(1, Math.max(0, (target - ell[lo]) / Math.max(1e-300, ell[lo + 1] - ell[lo])));
+      const x = (lo + fr) / T.K * PI2;
+      const fv = T.f[lo] + fr * (T.f[lo + 1] - T.f[lo]);
+      const ph = Math.PI / 2 + T.amp * Math.sin(T.lobes * x);
+      const a = x + s - fv, b = s - fv;
+      const sp = Math.sin(ph / 2), cp = Math.cos(ph / 2);
+      let q0 = Math.cos(a) * sp;
+      const q1 = Math.sin(a) * sp, q2 = Math.cos(b) * cp;
+      let q3 = Math.sin(b) * cp;
+      if (rot) {
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        const r0 = q0 * cr - q3 * sr, r3 = q0 * sr + q3 * cr;
+        q0 = r0; q3 = r3;
+      }
+      const k = 1 / Math.max(1e-9, 1 - q3);
+      return [q0 * k, q1 * k, q2 * k];
+    }
+    function torusPoint(T, ux, uy, rot = 0) {
+      const [s, t] = torusST(T, ux, uy);
+      return hopfPoint(T, s, t, rot);
+    }
+
+    // secp256k1（y² = x³ + 7）も六角形の仲間。公表されている点の数から π を求める
+    function secpFrob() {
+      const p = 2n ** 256n - 2n ** 32n - 977n;
+      const n = BigInt('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141');
+      const t = p + 1n - n;
+      const v2 = (4n * p - t * t) / 3n;
+      const exact = (4n * p - t * t) % 3n === 0n;
+      let v = BigInt(Math.floor(Math.sqrt(Number(v2))));
+      for (let i = 0; i < 200; i++) { const nv = (v + v2 / v) / 2n; if (nv === v || nv === v + 1n) break; v = nv; }
+      while (v * v > v2) v--;
+      while ((v + 1n) * (v + 1n) <= v2) v++;
+      const a = (t - v) / 2n, b = v;
+      return { p, n, t, a, b, ok: exact && v * v === v2 && a * a + a * b + b * b === p };
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const cv = $('cv'), g = cv.getContext('2d');
+    const fl = $('flat'), gf = fl.getContext('2d');
+    const PS = { sq: [5, 13, 17, 29, 37, 41], hex: [7, 13, 19, 31, 37, 43] };
+    const LIMIT = 40000;
+    const SM = 96, TM = 72;   // 面の網目の細かさ（s 方向、t 方向）
+    const SUBD = '₀₁₂₃₄₅₆₇₈₉', SUPD = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const sub = (n) => String(n).replace(/\d/g, (d) => SUBD[d]);
+    const sup = (n) => String(n).replace(/\d/g, (d) => SUPD[d]);
+    const FN = (q) => 'F' + sub(q);
+    const fmtO = (kind, [a, b]) => {
+      const u = kind === 'sq' ? 'i' : 'τ';
+      if (b === 0) return String(a).replace('-', '−');
+      const bs = (Math.abs(b) === 1 ? '' : Math.abs(b)) + u;
+      return a === 0 ? (b < 0 ? '−' : '') + bs : String(a).replace('-', '−') + (b < 0 ? ' − ' : ' + ') + bs;
+    };
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    const st = {
+      kind: 'hex', p: 7, c: 3, n: 4, rot: 0, yaw: 0.5, pitch: 0.8, spin: !reduceMotion.matches,
+      info: null, set: null, deg: null, orig: null, cur: null, presses: 0,
+      torus: {}, mesh: null, pts: null, anim: null, dirty: true, flatDirty: true, drag: null,
+    };
+
+    // 色: CSS の light-dark() を、隠した要素の計算後の色で読む
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    let C = {};
+    function rgbOf(v) {
+      probe.style.color = 'var(' + v + ')';
+      const m = getComputedStyle(probe).color.match(/[\d.]+/g) || ['128', '128', '128'];
+      return m.slice(0, 3).map(Number);
+    }
+    const css = (c, k = 1) => 'rgb(' + c.map((x) => Math.round(Math.min(255, Math.max(0, x * k)))).join(' ') + ')';
+    function sprite(c) {
+      const s = document.createElement('canvas');
+      s.width = s.height = 32;
+      const x = s.getContext('2d');
+      const gr = x.createRadialGradient(12, 11, 1, 16, 16, 15);
+      gr.addColorStop(0, css(c.map((v) => v + (255 - v) * 0.6)));
+      gr.addColorStop(0.45, css(c));
+      gr.addColorStop(1, css(c, 0.5));
+      x.fillStyle = gr;
+      x.beginPath(); x.arc(16, 16, 15, 0, Math.PI * 2); x.fill();
+      return s;
+    }
+    function readColors() {
+      C = { surf: rgbOf('--surf'), ink: rgbOf('--ink'), ink2: rgbOf('--ink2'), line: rgbOf('--line'), d: {}, spr: {} };
+      for (const d of [1, 2, 3, 4]) { C.d[d] = rgbOf('--d' + d); C.spr[d] = sprite(C.d[d]); }
+      st.dirty = st.flatDirty = true;
+    }
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); if (st.deg) renderLegend(); });
+    readColors();
+
+    function torusOf(kind) {
+      if (!st.torus[kind]) st.torus[kind] = hopfTorus(kind);
+      return st.torus[kind];
+    }
+
+    // 面の網目を作る（形と 4 次元の回転が変わったとき）
+    function buildMesh() {
+      const T = torusOf(st.kind), half = T.L / 2, W1 = SM + 1;
+      const nv = W1 * (TM + 1), pos = new Float64Array(nv * 3);
+      for (let j = 0; j <= TM; j++) {
+        for (let i = 0; i <= SM; i++) {
+          const q = hopfPoint(T, i / SM * Math.PI * 2, j / TM * half, st.rot);
+          pos.set(q, (j * W1 + i) * 3);
+        }
+      }
+      let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (let k = 0; k < nv; k++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], pos[k * 3 + a]); hi[a] = Math.max(hi[a], pos[k * 3 + a]); }
+      const ctr = lo.map((v, a) => (v + hi[a]) / 2);
+      let R = 1e-9;
+      for (let k = 0; k < nv; k++) {
+        for (let a = 0; a < 3; a++) pos[k * 3 + a] -= ctr[a];
+        R = Math.max(R, Math.hypot(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]));
+      }
+      for (let k = 0; k < nv * 3; k++) pos[k] /= R;
+      // 頂点の法線（隣の頂点との差の外積）と、外向きかどうか（体積の符号）
+      const nrm = new Float64Array(nv * 3);
+      const P = (i, j) => (j * W1 + i) * 3;
+      let vol = 0, area = 0;
+      for (let j = 0; j <= TM; j++) {
+        for (let i = 0; i <= SM; i++) {
+          const ia = i === 0 ? SM - 1 : i - 1, ib = i === SM ? 1 : i + 1;
+          const ja = Math.max(0, j - 1), jb = Math.min(TM, j + 1);
+          const a0 = P(ia, j), a1 = P(ib, j), b0 = P(i, ja), b1 = P(i, jb);
+          const e1 = [pos[a1] - pos[a0], pos[a1 + 1] - pos[a0 + 1], pos[a1 + 2] - pos[a0 + 2]];
+          const e2 = [pos[b1] - pos[b0], pos[b1 + 1] - pos[b0 + 1], pos[b1 + 2] - pos[b0 + 2]];
+          const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+          const l = Math.hypot(n[0], n[1], n[2]) || 1, o = P(i, j);
+          nrm[o] = n[0] / l; nrm[o + 1] = n[1] / l; nrm[o + 2] = n[2] / l;
+          if (i < SM && j < TM) {
+            vol += pos[o] * n[0] + pos[o + 1] * n[1] + pos[o + 2] * n[2];
+            area += l / 4;
+          }
+        }
+      }
+      if (vol < 0) for (let k = 0; k < nv * 3; k++) nrm[k] = 0 - nrm[k];
+      st.mesh = { T, half, pos, nrm, ctr, R, area, W1 };
+      st.pts = null;
+      st.dirty = true;
+    }
+
+    // 点の 3 次元の位置（形・点・π の動きが変わったとき）
+    function placePoints(lam = 0) {
+      const M = st.mesh, T = M.T, set = st.set, N = set.N, cur = st.cur, an = st.anim;
+      if (!st.pts || st.pts.N !== N) st.pts = { N, xyz: new Float64Array(N * 3), ni: new Int32Array(N), sc: new Float32Array(N) };
+      const out = st.pts;
+      for (let k = 0; k < N; k++) {
+        let P = cur.P[k], Q = cur.Q[k];
+        if (an) { P += an.dP[k] * lam; Q += an.dQ[k] * lam; }
+        const [s, t] = torusST(T, P / N, Q / N);
+        const q = hopfPoint(T, s, t, st.rot);
+        out.xyz[k * 3] = (q[0] - M.ctr[0]) / M.R;
+        out.xyz[k * 3 + 1] = (q[1] - M.ctr[1]) / M.R;
+        out.xyz[k * 3 + 2] = (q[2] - M.ctr[2]) / M.R;
+        // この場所の拡大率（角度を保つ写像なので、どの向きに測っても同じ）
+        const q2 = hopfPoint(T, s + 1e-4, t, st.rot);
+        out.sc[k] = Math.hypot(q2[0] - q[0], q2[1] - q[1], q2[2] - q[2]) / 1e-4 / M.R;
+        const sm = ((s % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const i = Math.round(sm / (Math.PI * 2) * SM), j = Math.round(t / M.half * TM);
+        out.ni[k] = (Math.min(TM, Math.max(0, j)) * M.W1 + Math.min(SM, i)) * 3;
+      }
+      st.dirty = true;
+    }
+
+    // 曲線と体を選び直す
+    function rebuild() {
+      const msg = $('msg');
+      try {
+        st.info = curveInfo(st.kind, st.p, st.c);
+      } catch (err) {
+        msg.textContent = 'この係数では曲線にならない（p で割り切れない数を選ぶ）。';
+        return;
+      }
+      while (st.n > 1 && st.p ** st.n > LIMIT) st.n--;
+      st.set = fieldPoints(st.kind, st.info.pi, st.n);
+      st.deg = pointDegrees(st.kind, st.info.pi, st.set);
+      st.orig = { P: st.set.P.slice(), Q: st.set.Q.slice() };
+      st.cur = { P: st.set.P.slice(), Q: st.set.Q.slice() };
+      st.presses = 0;
+      st.anim = null;
+      if (!st.mesh || st.mesh.T.kind !== st.kind) buildMesh();
+      placePoints();
+      fillDegSelect();
+      renderTable();
+      renderLegend();
+      renderCaption();
+      msg.textContent = '「π を 1 回かける」を押すと、' + FN(st.p) + ' の点だけが動かずに残る。';
+      st.flatDirty = true;
+    }
+
+    function fillDegSelect() {
+      const sel = $('deg');
+      sel.replaceChildren(...[1, 2, 3, 4].map((n) => {
+        const o = document.createElement('option');
+        o.value = n;
+        o.textContent = FN(st.p ** n) + '（p' + sup(n) + '）';
+        o.disabled = st.p ** n > LIMIT;
+        o.selected = n === st.n;
+        return o;
+      }));
+    }
+    function fillPSelect() {
+      const sel = $('p');
+      sel.replaceChildren(...PS[st.kind].map((p) => {
+        const o = document.createElement('option');
+        o.value = p; o.textContent = p; o.selected = p === st.p;
+        return o;
+      }));
+      $('cname').textContent = st.kind === 'sq' ? 'a' : 'b';
+      $('coef').max = st.p - 1;
+    }
+    function eqText() {
+      return st.kind === 'sq' ? 'y² = x³ + ' + (st.c === 1 ? '' : st.c) + 'x' : 'y² = x³ + ' + st.c;
+    }
+    function divisors(n) { const d = []; for (let m = 1; m <= n; m++) if (n % m === 0) d.push(m); return d; }
+    function renderLegend() {
+      const cnt = {};
+      for (const d of st.deg) cnt[d] = (cnt[d] || 0) + 1;
+      $('legend').replaceChildren(...divisors(st.n).map((d) => {
+        const li = document.createElement('li'), i = document.createElement('i');
+        i.style.background = css(C.d[d]);
+        const tx = d === 1
+          ? FN(st.p) + ' の点（π で動かない）' + (cnt[1] || 0) + ' 個'
+          : FN(st.p ** d) + ' で新しく現れた点 ' + (cnt[d] || 0) + ' 個';
+        li.append(i, tx);
+        return li;
+      }));
+    }
+    function renderCaption() {
+      const I = st.info;
+      $('cap').textContent = eqText() + '（mod ' + st.p + '）を ' + FN(st.p ** st.n) + ' で見た点 ' + st.set.N
+        + ' 個。点の数から t = ' + String(I.t).replace('-', '−') + '、フロベニウス π = ' + fmtO(st.kind, I.pi)
+        + '（ノルム ' + st.p + '）。ドラッグか矢印キーで回せる。';
+      cv.setAttribute('aria-label', $('cap').textContent);
+    }
+    function renderTable() {
+      const I = st.info, tb = $('tbl').tBodies[0];
+      const rows = [];
+      for (let n = 1; n <= 4; n++) {
+        const q = st.p ** n, f = countByFormula(st.kind, st.p, I.pi, n);
+        const lat = q <= LIMIT ? fieldPoints(st.kind, I.pi, n) : null;
+        const brute = n === 1 ? I.n1 : n === 2 ? countFp2(st.kind, st.p, st.c) : null;
+        const tr = document.createElement('tr');
+        const th = document.createElement('th'); th.scope = 'row'; th.textContent = FN(q); tr.append(th);
+        const cells = [
+          [String(f), ''],
+          [lat ? String(lat.N) : '多すぎる', lat ? (lat.N === f ? 'ok' : 'ng') : ''],
+          [brute === null ? '—' : String(brute), brute === null ? '' : brute === f ? 'ok' : 'ng'],
+          [lat ? (lat.shape[0] === 1 ? 'Z/' + lat.shape[1] : 'Z/' + lat.shape[0] + ' × Z/' + lat.shape[1]) : '—', ''],
+        ];
+        for (const [t, cl] of cells) { const td = document.createElement('td'); td.textContent = t; if (cl) td.className = cl; tr.append(td); }
+        rows.push(tr);
+      }
+      tb.replaceChildren(...rows);
+      const ge = groupExponentFp(st.kind, st.p, st.c), s1 = fieldPoints(st.kind, I.pi, 1);
+      $('grp').textContent = FN(st.p) + ' の点どうしを足し算で調べると、いちばん大きい位数は ' + ge.exponent
+        + '。格子から出した群の形 ' + (s1.shape[0] === 1 ? 'Z/' + s1.shape[1] : 'Z/' + s1.shape[0] + ' × Z/' + s1.shape[1])
+        + ' の大きい方（' + s1.shape[1] + '）と' + (ge.exponent === s1.shape[1] ? '合う。' : '合わない。');
+    }
+    function renderSecp() {
+      const S = secpFrob();
+      const short = (x) => { const s = x.toString(); return s.slice(0, 6) + '…' + s.slice(-4) + '（' + s.length + ' 桁）'; };
+      $('secp').textContent = 'ビットコインの secp256k1 も y² = x³ + 7 で、この六角形の仲間。公表されている点の数から t = p + 1 − n を出すと、π = a + bτ、a = '
+        + short(S.a) + '、b = ' + short(S.b) + '。a² + ab + b² = p を BigInt で確かめた: ' + (S.ok ? '合う' : '合わない')
+        + '。点は約 1.16 × 10⁷⁷ 個あり、描くことはできない。';
+    }
+
+    // フロベニウス π を 1 回かける（動く点は、行き先へ近い向きに滑らせる）
+    function applyFrob() {
+      if (st.anim || !st.set) return;
+      const N = st.set.N, tg = frobMove(st.kind, st.info.pi, { N, P: st.cur.P, Q: st.cur.Q });
+      const dP = new Float64Array(N), dQ = new Float64Array(N);
+      for (let k = 0; k < N; k++) {
+        let a = tg.P[k] - st.cur.P[k], b = tg.Q[k] - st.cur.Q[k];
+        if (a > N / 2) a -= N; else if (a < -N / 2) a += N;
+        if (b > N / 2) b -= N; else if (b < -N / 2) b += N;
+        dP[k] = a; dQ[k] = b;
+      }
+      st.anim = { t0: performance.now(), dur: reduceMotion.matches ? 1 : 1500, dP, dQ, tg };
+    }
+    function finishFrob() {
+      const an = st.anim;
+      st.cur = { P: an.tg.P, Q: an.tg.Q };
+      st.anim = null;
+      st.presses++;
+      placePoints();
+      let back = 0;
+      for (let k = 0; k < st.set.N; k++) if (st.cur.P[k] === st.orig.P[k] && st.cur.Q[k] === st.orig.Q[k]) back++;
+      const gd = gcdN(st.presses, st.n);
+      $('msg').textContent = 'π を ' + st.presses + ' 回かけた。元の場所にある点は ' + back + ' 個で、' + FN(st.p ** gd) + ' の点の数と同じ。'
+        + (st.presses % st.n === 0 ? '全部の点が元に戻った。' : '');
+      st.flatDirty = true;
+    }
+    function gcdN(a, b) { while (b) [a, b] = [b, a % b]; return a; }
+
+    // 描く
+    const LIGHT = (() => { const l = [-0.45, 0.55, 0.7], m = Math.hypot(...l); return l.map((v) => v / m); })();
+    let order = { head: new Int32Array(0), next: new Int32Array(0) };
+    function render() {
+      const W = cv.width, H = cv.height, M = st.mesh;
+      if (W < 4 || H < 4 || !M || !st.pts) return;
+      g.clearRect(0, 0, W, H);
+      const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+      const rotv = (x, y, z) => {
+        const x1 = x * cy - y * sy, y1 = x * sy + y * cy;
+        return [x1, y1 * cp - z * sp, y1 * sp + z * cp];
+      };
+      const D = 4, F = Math.min(W, H) * 0.42 * D;
+      const nv = M.pos.length / 3;
+      const sx = new Float32Array(nv), syy = new Float32Array(nv), sz = new Float32Array(nv);
+      for (let k = 0; k < nv; k++) {
+        const r = rotv(M.pos[k * 3], M.pos[k * 3 + 1], M.pos[k * 3 + 2]);
+        const w = F / (D - r[2]);
+        sx[k] = W / 2 + r[0] * w; syy[k] = H / 2 - r[1] * w; sz[k] = r[2];
+      }
+      const nq = SM * TM, Np = st.pts.N, total = nq + Np;
+      const B = 1024;
+      if (order.next.length < total) order = { head: new Int32Array(B), next: new Int32Array(total) };
+      const head = order.head, next = order.next;
+      head.fill(-1);
+      const bucket = (z) => Math.max(0, Math.min(B - 1, Math.floor((z + 1.05) / 2.1 * B)));
+      for (let j = 0; j < TM; j++) {
+        for (let i = 0; i < SM; i++) {
+          const a = j * M.W1 + i, z = (sz[a] + sz[a + 1] + sz[a + M.W1] + sz[a + M.W1 + 1]) / 4;
+          const id = j * SM + i, b = bucket(z);
+          next[id] = head[b]; head[b] = id;
+        }
+      }
+      // 点: 裏を向いた点は面に隠れるので描かない
+      const pz = new Float32Array(Np), px = new Float32Array(Np), py = new Float32Array(Np), pw = new Float32Array(Np);
+      const xyz = st.pts.xyz, ni = st.pts.ni;
+      for (let k = 0; k < Np; k++) {
+        const r = rotv(xyz[k * 3], xyz[k * 3 + 1], xyz[k * 3 + 2]);
+        const o = ni[k], n = rotv(M.nrm[o], M.nrm[o + 1], M.nrm[o + 2]);
+        const vx = 0 - r[0], vy = 0 - r[1], vz = D - r[2];
+        if (n[0] * vx + n[1] * vy + n[2] * vz < 0) continue;
+        const w = F / (D - r[2]);
+        px[k] = W / 2 + r[0] * w; py[k] = H / 2 - r[1] * w; pz[k] = r[2]; pw[k] = w;
+        const id = nq + k, b = bucket(r[2] + 0.03);
+        next[id] = head[b]; head[b] = id;
+      }
+      // 平らなトーラスの面積は π·L。点どうしの間隔に拡大率を掛けた大きさで描く
+      const spacing = Math.sqrt(Math.PI * M.T.L / Math.max(1, Np));
+      const rad0 = spacing * 0.21, dpr = W / Math.max(1, cv.clientWidth || W), sc = st.pts.sc;
+      const S = C.surf, deg = st.deg;
+      g.lineJoin = 'round';
+      g.lineWidth = 0.8 * dpr;
+      for (let b = 0; b < B; b++) {
+        for (let id = head[b]; id !== -1; id = next[id]) {
+          if (id < nq) {
+            const i = id % SM, j = (id - i) / SM, a = j * M.W1 + i;
+            const o = a * 3, n = rotv(M.nrm[o], M.nrm[o + 1], M.nrm[o + 2]);
+            const lam = Math.abs(n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+            const col = css(S, 0.42 + 0.68 * lam);
+            g.fillStyle = col; g.strokeStyle = col;
+            g.beginPath();
+            g.moveTo(sx[a], syy[a]); g.lineTo(sx[a + 1], syy[a + 1]);
+            g.lineTo(sx[a + M.W1 + 1], syy[a + M.W1 + 1]); g.lineTo(sx[a + M.W1], syy[a + M.W1]);
+            g.closePath(); g.fill(); g.stroke();
+          } else {
+            const k = id - nq, d = deg[k];
+            let r = rad0 * sc[k] * pw[k] * (d === 1 ? 1.9 : 1);
+            r = Math.max((d === 1 ? 2.4 : 0.6) * dpr, Math.min(11 * dpr, r));
+            g.drawImage(C.spr[d], px[k] - r, py[k] - r, r * 2, r * 2);
+          }
+        }
+      }
+    }
+
+    // 平らに広げた図（基本領域）
+    function renderFlat() {
+      const W = fl.width, H = fl.height;
+      if (W < 4 || H < 4 || !st.set) return;
+      gf.clearRect(0, 0, W, H);
+      const tau = st.kind === 'sq' ? [0, 1] : [0.5, Math.sqrt(3) / 2];
+      const dpr = W / Math.max(1, fl.clientWidth || W);
+      const pad = 10 * dpr, Sx = (W - 2 * pad) / (1 + tau[0]), Sy = (H - 2 * pad) / tau[1], S = Math.min(Sx, Sy);
+      const ox = (W - S * (1 + tau[0])) / 2, oy = (H + S * tau[1]) / 2;
+      const map = (x, y) => [ox + (x + y * tau[0]) * S, oy - y * tau[1] * S];
+      gf.beginPath();
+      [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([x, y], i) => { const [a, b] = map(x, y); if (i) gf.lineTo(a, b); else gf.moveTo(a, b); });
+      gf.closePath();
+      gf.fillStyle = css(C.surf, 1.04); gf.fill();
+      gf.strokeStyle = css(C.line); gf.lineWidth = dpr; gf.stroke();
+      const N = st.set.N, an = st.anim, lam = an ? ease(Math.min(1, (performance.now() - an.t0) / an.dur)) : 0;
+      const cell = S * Math.sqrt(tau[1] / N);
+      const r1 = Math.max(1 * dpr, Math.min(5 * dpr, cell * 0.32));
+      for (const d of divisors(st.n).reverse()) {
+        gf.fillStyle = css(C.d[d]);
+        const r = d === 1 ? Math.max(2.4 * dpr, r1 * 1.8) : r1;
+        for (let k = 0; k < N; k++) {
+          if (st.deg[k] !== d) continue;
+          let x = st.cur.P[k], y = st.cur.Q[k];
+          if (an) { x += an.dP[k] * lam; y += an.dQ[k] * lam; }
+          x = ((x / N) % 1 + 1) % 1; y = ((y / N) % 1 + 1) % 1;
+          const [a, b] = map(x, y);
+          if (r < 2 * dpr) gf.fillRect(a - r, b - r, r * 2, r * 2);
+          else { gf.beginPath(); gf.arc(a, b, r, 0, Math.PI * 2); gf.fill(); }
+        }
+      }
+      gf.fillStyle = css(C.ink2);
+      gf.font = Math.round(11 * dpr) + 'px system-ui, sans-serif';
+      gf.textBaseline = 'top';
+      const [lx, ly] = map(0, 0);
+      gf.fillText('0', lx - 8 * dpr, ly + 2 * dpr);
+      const [rx, ry] = map(1, 0);
+      gf.fillText('1', rx + 2 * dpr, ry + 2 * dpr);
+      gf.textBaseline = 'bottom';
+      const [tx, ty] = map(0, 1);
+      gf.fillText(st.kind === 'sq' ? 'i' : 'τ', tx - 10 * dpr, ty);
+      fl.setAttribute('aria-label', '平らに広げた図: ' + N + ' 個の点が、傾いた格子の形に並んでいる。');
+    }
+    const ease = (x) => x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
+
+    function fit() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      for (const c of [cv, fl]) {
+        const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      }
+      st.dirty = st.flatDirty = true;
+    }
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(100, now - last);
+      last = now;
+      if (st.spin && !st.drag) { st.yaw += dt * 0.00035; st.dirty = true; }
+      if (st.anim) {
+        const x = Math.min(1, (now - st.anim.t0) / st.anim.dur);
+        if (x >= 1) finishFrob(); else placePoints(ease(x));
+        st.flatDirty = true;
+      }
+      if (st.dirty) { render(); st.dirty = false; }
+      if (st.flatDirty) { renderFlat(); st.flatDirty = false; }
+      requestAnimationFrame(frame);
+    }
+
+    // 操作
+    cv.addEventListener('pointerdown', (e) => {
+      st.drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch };
+      cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!st.drag) return;
+      st.yaw = st.drag.yaw + (e.clientX - st.drag.x) * 0.008;
+      st.pitch = Math.max(-0.2, Math.min(Math.PI - 0.2, st.drag.pitch - (e.clientY - st.drag.y) * 0.008));
+      st.dirty = true;
+    });
+    const endDrag = () => { st.drag = null; };
+    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointercancel', endDrag);
+    cv.addEventListener('keydown', (e) => {
+      const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+      if (!k) return;
+      e.preventDefault();
+      st.yaw += k[0];
+      st.pitch = Math.max(-0.2, Math.min(Math.PI - 0.2, st.pitch + k[1]));
+      st.dirty = true;
+    });
+    $('kind').addEventListener('change', (e) => {
+      st.kind = e.target.value;
+      st.p = PS[st.kind][0];
+      st.c = st.kind === 'sq' ? 3 : 3;
+      $('coef').value = st.c;
+      st.n = 4;
+      fillPSelect();
+      rebuild();
+    });
+    $('p').addEventListener('change', (e) => {
+      st.p = +e.target.value;
+      $('coef').max = st.p - 1;
+      if (st.c % st.p === 0) { st.c = 1; $('coef').value = 1; }
+      st.n = 4;
+      rebuild();
+    });
+    $('coef').addEventListener('change', (e) => {
+      const c = Math.round(+e.target.value);
+      if (!Number.isFinite(c) || c < 1 || c % st.p === 0) {
+        $('msg').textContent = '係数は 1 から ' + (st.p - 1) + ' までの整数にする（p で割り切れると曲線にならない）。';
+        e.target.value = st.c;
+        return;
+      }
+      st.c = c;
+      rebuild();
+    });
+    $('deg').addEventListener('change', (e) => { st.n = +e.target.value; rebuild(); });
+    $('frob').addEventListener('click', applyFrob);
+    $('rot').addEventListener('input', (e) => {
+      st.rot = +e.target.value * Math.PI / 180;
+      buildMesh();
+      placePoints();
+    });
+    $('spin').checked = st.spin;
+    $('spin').addEventListener('change', (e) => { st.spin = e.target.checked; });
+    new ResizeObserver(fit).observe(cv);
+    new ResizeObserver(fit).observe(fl);
+
+    fillPSelect();
+    rebuild();
+    renderSecp();
+    fit();
+    requestAnimationFrame(frame);
+
+    if (window.THUMB) {
+      document.body.classList.add('thumb');
+      st.spin = true;
+      setInterval(applyFrob, 3200);
+    }
+  },
+});
