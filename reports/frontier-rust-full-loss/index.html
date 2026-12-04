@@ -129,12 +129,12 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <tr><th scope="row">全損ループ</th><td><code>World</code>に遠征用の所持金・素材・未払い報酬・空腹・食料・祠の記憶を追加。死亡時に装備・持ち物・遠征レベル・スキルを破棄し、村の金庫・繁栄・到達記録を保持する。</td><td>死亡明細、帰還時の入庫、開始時の支給品、空腹、セーブ往復のテスト。</td></tr>
 <tr><th scope="row">帰還とセーブ</th><td>生きて村へ戻ると携行金・素材・未払い報酬を金庫へ入れる。死亡・帰還時にオートセーブ。遠征中はレベル1から再開し、祠の記憶で開始時スキル+1。</td><td><code>cargo test --locked</code> 108件成功。</td></tr>
 <tr><th scope="row">死亡UI</th><td>場所・死因・失った金/素材/装備/レベル/報酬と、村に残った金庫・繁栄・最遠記録を表示。A/Enterで村へ。</td><td>スクリーンショットで確認。</td></tr>
-<tr><th scope="row">2.5D試作</th><td><code>src/gate.rs</code>。384×216のレンダーターゲット、16 pxタイル、立ち上がった壁、Y順ソート、カメラ、8灯、24体の敵、64弾、128粒子。</td><td><code>--gate --bench --frames 600</code> で mean 1.12 ms、p99 4.72 ms。</td></tr>
+<tr><th scope="row">2.5D試作</th><td><code>src/gate.rs</code>。384×216のレンダーターゲット、16 pxタイル、立ち上がった壁、Y順ソート、カメラ、8灯、24体の敵、64弾、128粒子。</td><td><code>--gate --bench --frames 600</code> で mean 1.10 ms、p99 4.56 ms。</td></tr>
 <tr><th scope="row">既存ワールド統合</th><td><code>src/render25.rs</code>を<code>Game::draw</code>に接続。Field/Service/Shop/Pause/GameOver/Inventoryで、既存背景画、グリッド、接地影、Y順ソートしたプレイヤー・敵・壁面・弾を384×216へ描き、1600×900へ拡大。HUDとメニューは従来座標。</td><td>村・洞窟の実画面、フィールド59.32 FPS。</td></tr>
 <tr><th scope="row">入力</th><td>既存のGeneric X-Box padマッピングを継続。空腹食料はR / R3。移動・照準・攻撃・回避・メニューは既存。</td><td><code>--gamepad</code> で <code>mapped: 1</code>、15ボタン、6軸。</td></tr>
 </tbody>
 </table>
-<p><strong>2.5Dゲートの実測</strong>: <code>target/release/frontier-raylib --gate --bench --frames 600</code> は、1920×1080ウィンドウで mean 1.12 ms、p50 0.89 ms、p95 3.20 ms、p99 4.72 ms、max 5.28 ms。XWaylandの表示倍率1.25の影響を受けるため、ネイティブ1920×1080の最終判定は別途行う。GPU時間はまだ測っていない。</p>
+<p><strong>2.5Dゲートの実測</strong>: <code>target/release/frontier-raylib --gate --bench --frames 600</code> は、1920×1080ウィンドウで mean 1.10 ms、p50 0.85 ms、p95 3.85 ms、p99 4.56 ms、max 10.13 ms。XWaylandの表示倍率1.25の影響を受けるため、ネイティブ1920×1080の最終判定は別途行う。GPU時間はまだ測っていない。</p>
 <p>既存の320×180ワールドは<code>render25</code>で2.5D表示に接続済み。ただし96×64の広いマップ、24×16の戦闘床、カメラ追従、5分間の実走、GPU時間測定はまだ残っている。</p>
 </section>
 
@@ -192,7 +192,7 @@ grim frontier-fps.png</code></pre>
 <tr><th scope="row">2.5D統合</th><td>村・洞窟の実画面を<code>render25</code>で描画。フィールドは<code>GALLIUM_HUD=fps</code>で59.73 FPS（XWayland 1536×864、<code>set_target_fps(60)</code>下の単発）。</td></tr>
 <tr><th scope="row">実機パッド</th><td>Generic X-Box pad（USB <code>3537:1093</code>）。<code>mapped: 1</code>、15ボタン、6軸。GLFW GUID <code>03000000373500009310000096010000</code>。</td></tr>
 <tr><th scope="row">実機GPU</th><td>Intel Core i5-6300U、Mesa Intel HD Graphics 520（SKL GT2）。パッドの確認コマンドでOpenGL 4.6を確認。</td></tr>
-<tr><th scope="row">現行描画のFPS（参考）</th><td>raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> の59.31 FPSは60 FPS上限下での単発表示値。p95やVSyncの証拠にはならず、性能判定から外す。</td></tr>
+<tr><th scope="row">現行描画のFPS（参考）</th><td>raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> の59.73 FPSは60 FPS上限下での単発表示値。p95やVSyncの証拠にはならず、性能判定から外す。</td></tr>
 </tbody></table>
 <p>参照するソースは上記プロジェクト内の <code>src/main.rs</code>（パッド）、<code>src/world.rs</code>（戦闘・描画・<code>World::respawn()</code>）、<code>src/pixel.rs</code>（CPU描画）、<code>src/game.rs</code>（画面遷移・持ち物・描画転送）、<code>src/save.rs</code>（保存）、<code>src/economy.rs</code>・<code>src/items.rs</code>（資産と持ち物）。</p>
 <p>設計資料は同プロジェクトの <code>tools/agent-loop/research/</code> にある。</p>
