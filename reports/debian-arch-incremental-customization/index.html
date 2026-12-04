@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>少しずつカスタムするなら Debian か Arch か ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 52rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.report h2 { margin-block: 2rem .6rem; }
+.report li + li { margin-block-start: .6rem; }
+.report pre { overflow: auto; padding: .75rem; background: var(--card); border: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 4 日 / 調査</p>
+<h1>少しずつカスタムするなら Debian か Arch か</h1>
+<p><strong>設定を少しずつ育てるなら、今の Debian を続ける。</strong> Arch の利点は設定の自由度そのものではなく、新しいプログラムやシステム部品をパッケージとして試しやすいこと。</p>
+<h2>何を変えたいかで選ぶ</h2>
+<ul>
+<li><strong>デスクトップの使い方を変える：</strong> キーバインド、ウィンドウ規則、ランチャー、バー、シェルの設定は両方で変更できる。Debian stable を土台にすると、普段は自分で加えた設定差分と、OS の機能更新による変化を分けて考えやすい。セキュリティ更新は止めない。</li>
+<li><strong>新しい部品を頻繁に試す：</strong> 新しい Hyprland プラグインや周辺ツールを試すたびに Debian で依存関係の調整や自前ビルドが必要なら、Arch の公式パッケージや AUR の方が楽なことがある。ただし Arch はローリングリリースで部分更新は非対応。公式パッケージをまとめて更新し、AUR の非公式ビルドは内容を確認し、依存ライブラリの ABI が変われば再ビルドする。</li>
+</ul>
+<h2>この PC で確認したこと</h2>
+<p>Debian 13 上で、Hyprland <code>0.55.2+ds-1~bpo13+1</code> と Mesa <code>26.1.6-1~bpo13+1</code> が公式の <code>trixie-backports</code> から入っている。<code>/usr/bin/Hyprland</code> と <code>/usr/bin/hyprland</code> は <code>hyprland</code> パッケージ所有で、稼働中の Hyprland も 0.55.2。デスクトップの主要部品を APT 管理のまま新しくできている。Backports は stable と同じ検証範囲ではないため、必要なパッケージに絞る。</p>
+<pre><code>apt-cache policy hyprland libegl-mesa0 libgl1-mesa-dri
+dpkg-query -S /usr/bin/Hyprland /usr/bin/hyprland
+hyprctl version</code></pre>
+<h2>今後の運用</h2>
+<ol>
+<li>既存の設定管理の流儀を使い、必要な設定ファイルとスクリプトだけを Git に置く。秘密鍵、認証情報、ブラウザのプロファイルは含めない。</li>
+<li>キーバインドなどは目的ごとに差分を分け、動作確認後に一つずつコミットする。OS に依存するパッケージの導入手順と、共通に使える設定は分けておく。</li>
+<li>パッケージは stable を基本にし、欲しい機能があるときだけ公式 backports を使う。stable を延命するために testing や sid のリポジトリを混ぜない。自前ビルドや依存関係の調整が普段の作業を繰り返し妨げるようになったら、そこで Arch を再検討する。</li>
+</ol>
+<p>確認はパッケージ情報と公式資料の読み取りのみ。設定やパッケージの変更、Arch の実機試用は行っていない。</p>
+<p>資料：<a href="https://www.debian.org/releases/">Debian のリリース</a> · <a href="https://backports.debian.org/Instructions/">Debian Backports</a> · <a href="https://archlinux.org/about/">Arch のリリース方式</a> · <a href="https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported">Arch の更新方針</a> · <a href="https://wiki.archlinux.org/title/Arch_User_Repository#Updating_packages">AUR の保守</a></p>
+</main>
+</body>
+</html>
