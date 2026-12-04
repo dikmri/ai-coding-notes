@@ -18,14 +18,17 @@
 <main class="report">
 <p><a href="../">実験レポート</a> / 2026 年 12 月 4 日 / 手順</p>
 <h1>Debian の設定を 1 ファイルから Git で管理する</h1>
-<p><strong><code>~/dotfiles</code> をローカルの専用リポジトリにし、まず Mako の通知設定 1 ファイルをコピーして記録する。</strong> 動いている設定には触れない。</p>
+<p><strong><code>~/dotfiles</code> をローカルの専用リポジトリとして作成し、Mako の通知設定 1 ファイルを記録した。</strong> 動いている設定は変更していない。</p>
 <h2>調べた結果</h2>
 <ul>
 <li>現在の作業ディレクトリと <code>~/.config</code> は Git リポジトリではなく、<code>~/dotfiles</code> は未使用だった。</li>
 <li>Mako が稼働しており、<code>~/.config/mako/config</code> がある。Hyprland のディレクトリには <code>hyprland.lua</code> と退避ファイルがあるため、後から追加する際は設定ファイルを個別に選ぶ。</li>
-<li><code>git rev-parse --show-toplevel</code>、<code>pgrep -x mako</code>、ディレクトリのメタデータで確認した。設定値や秘密情報は調べていない。設定のコピーや <code>git init</code> は実行していない。</li>
+<li>設定ファイルを確認し、色やフォント、通知時間だけを含むことを確かめた。</li>
 </ul>
-<h2>最初のコミット</h2>
+<h2>実施結果</h2>
+<p><code>main</code> の初回コミット <code>e7a9675ae9</code>（Mako の通知設定を記録）に <code>mako/config</code> だけを追加した。<code>git show HEAD:mako/config</code> の出力と稼働側の <code>~/.config/mako/config</code> を <code>cmp</code> で比較し、バイト単位の一致を確認した。作業ツリーはクリーンで、リモートは登録していない。</p>
+<p>初回のコミットは明示的な Git の名前・メールアドレスが未設定だったため停止した。既存のノート用リポジトリの値を <code>~/dotfiles</code> だけに設定し、再実行した。グローバル設定は変更していない。</p>
+<h2>別環境で初回コミットを作る手順</h2>
 <p>次のコマンドは既存の <code>~/dotfiles</code> があれば <code>mkdir</code> で止まる。元ファイルは変更せず、コピーだけをステージする。</p>
 <pre><code>repo="$HOME/dotfiles"
 live="${XDG_CONFIG_HOME:-$HOME/.config}/mako/config"
