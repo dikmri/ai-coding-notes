@@ -41074,3 +41074,655 @@ body.thumb { margin: 0; }
     run();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261204-small-ec-key', c: 'trend', lv: 3, date: '2026-12-04',
+  t: '公開鍵だけから、小さすぎる秘密鍵を取り出す。d = 4 の P-384 の鍵なら一瞬で見つかり、取り出した鍵で WebCrypto の署名が本物として通る（baby-step giant-step）',
+  y: 'こうかいかぎだけから ちいさすぎる ひみつかぎを とりだす でぃー いこーる よん の ぴー さんびゃくはちじゅうよん の かぎなら いっしゅんで みつかり とりだした かぎで うぇぶくりぷとの しょめいが ほんものとして とおる べいびーすてっぷ じゃいあんとすてっぷ',
+  tags: ['eMudhra', 'badkeys', 'ECDSA', 'P-384', 'baby-step giant-step', 'BigInt', 'WebCrypto'],
+  d: '2026-12-03、Hanno Böck さんが記事「How I almost found the eMudhra d=4 Private Key」を公開し、12-04 の Hacker News の上位に入った。'
+    + '認証局 eMudhra の中間 CA 証明書 8 枚の秘密鍵が、乱数を使わずに作られていた事件（2026-10-17 に Chrome Root Program へ報告され、Chrome は同じ日のうちに CRLSet でその鍵を止めた）の裏話である。'
+    + '鍵は ECDSA の P-384 で、秘密鍵 d は本来 384 ビット近くの数のはずが、1 つは「4」、残りもすべて 1 バイトに収まる数だった。'
+    + 'Böck さんは弱い公開鍵を見つける道具 badkeys を作っていて、2025-11 には「秘密鍵の小さい楕円曲線の鍵も調べるべきか」という提案を受けていた。'
+    + '実際に見つけたのは、Google の paranoid_crypto で CCADB（認証局の証明書の一覧）を調べた人で、その道具には baby-step giant-step（BSGS）で小さな d を探す検査が入っていた。'
+    + '記事は、小さな d を見つけるには BSGS がいちばん効率がよさそうだと結んでいる。'
+    + '同じ 12-03 に Chrome のセキュリティチームは、2027-03-15 から ECDSA P-256 の CA 鍵を信頼しないと発表した（Hacker News で 12-04 の夕方に 234 点・コメント 124 件）。こちらの理由は量子計算機への備えである。\n\n'
+    + 'この見本は、公開鍵だけを手がかりに d を探す検査をブラウザの中で作り直した。'
+    + '曲線 P-384 と P-256 の点の計算を BigInt で一から書き、d = 4・1 バイト・4 バイト・5 バイトの鍵と、WebCrypto が作った普通の鍵を作れる。'
+    + '小さな d の鍵も JWK にして WebCrypto の importKey に渡すと、ブラウザは断らずに秘密鍵として受け取り、署名と検証が通る。'
+    + '「公開鍵だけから探す」を押すと、d が上限 2^m より小さいと仮定して BSGS で探す。'
+    + '全部を 1 つずつ試すと 2^m 回の点の足し算が要るところを、約 √(2 × 2^m) 回で済ませる。P-384 の場合、この PC の Chrome で毎秒 23〜28 万回ほど足せたので、2^32 の範囲は 0.3 秒ほど、2^40 の範囲でも 4 秒ほどで調べ切れる（2^40 の表は約 74 万個）。'
+    + '見つかったら、取り出した d で WebCrypto に文へ署名させ、鍵の持ち主の公開鍵で検証する。検証が通るので、この鍵で署名した偽の証明書は本物と区別できない。'
+    + '画面の格子は、範囲の数 d = i × S + k（S = 2M + 1）を、横に k（−M〜M）、縦に i と並べたもの。上の帯が表を作る段階、下へ進む線が照らし合わせる段階で、見つかった所に印を付ける。'
+    + '下の表は、測った速さのまま範囲を広げたときの回数と時間で、P-384 の本来の大きさ（2^384）では、宇宙の年齢を何桁も超える。\n\n'
+    + '再現していない所: 本物の証明書（X.509）を読む処理、CCADB や証明書の透明性ログを集めて調べる処理、表を作らずに済む Pollard の kangaroo 法、Chrome が備えている量子計算機の攻撃（Shor の方法）は作っていない。'
+    + '点の掛け算は分かりやすさを優先し、d によって時間が変わる書き方なので、本物の鍵の計算には使えない。eMudhra の鍵そのもの（公開鍵の値）は使っていない。見本の鍵は、その場で同じ作り方をしたものである。',
+  p: 'ECDSA の秘密鍵は 1 つの整数 d で、公開鍵は基準の点 G を d 回足した点 Q = d × G である。Q から d を戻すのは d が大きければできないが、範囲が小さいと分かっていれば話が変わる。'
+    + 'BSGS では d = i × S + k と書き、先に k × G（k = 1〜M）の x 座標を Map に入れ、次に Q − i × S × G の x 座標を i = 0, 1, 2, … の順に表で引く。'
+    + 'k × G と −k × G は x 座標が同じなので、表は M 個で −M〜M の両方を受け持てる。S = 2M + 1、M ≈ √(2^m / 2) にすると、合わせて約 √(2 × 2^m) 回の足し算で済む。'
+    + '点の足し算は、割り算（法 p の逆数）を避けるヤコビ座標で行い、表に入れるときだけ普通の座標へ直す。直すときは Montgomery の方法で、256 点ぶんの逆数を 1 回の逆数と掛け算で求める。'
+    + 'Map のキーは x の下 48 ビットを Number にしたもので、当たったときは d の候補を掛け算で確かめる。'
+    + '探す処理は generator（function*）で書き、256 点ごとに yield する。画面の側は 30 ms ごとに scheduler.yield()（無いブラウザでは setTimeout）で順番を返すので、4 秒ほどかかる 2^40 の間も「止める」はすぐ効く。'
+    + '取り出した d は 48 バイトの big-endian にして base64url にし、{ kty: "EC", crv: "P-384", x, y, d } の JWK として crypto.subtle.importKey へ渡す。',
+  refs: [
+    { title: 'How I almost found the eMudhra d=4 Private Key（Hanno Böck、2026-12-03）', url: 'https://blog.hboeck.de/archives/910-How-I-almost-found-the-eMudhra-d4-Private-Key.html' },
+    { title: 'How I almost found the eMudhra d=4 Private Key（Hacker News、2026-12-04）', url: 'https://news.ycombinator.com/item?id=50758376' },
+    { title: 'Protecting Chrome and Android Users from Compromised eMudhra Intermediate CA Certificates（Chrome、2026-10-20）', url: 'https://blog.google/security/protecting-chrome-and-android-users-from-compromised-emudhra-intermediate-ca-certificates/' },
+    { title: 'Keeping HTTPS Connections Safe in Chrome（Chrome、2026-12-03）', url: 'https://blog.google/security/keeping-https-connections-safe-in-chrome/' },
+    { title: 'Keeping HTTPS Connections Safe in Chrome（Hacker News、2026-12-04）', url: 'https://news.ycombinator.com/item?id=50756729' },
+    { title: 'badkeys', url: 'https://badkeys.info/' },
+  ],
+  html: `
+<div class="ek">
+  <div class="bar">
+    <label>曲線
+      <select id="crv">
+        <option value="P-384" selected>P-384</option>
+        <option value="P-256">P-256</option>
+      </select>
+    </label>
+    <label>秘密鍵 d
+      <select id="kind">
+        <option value="d4" selected>d = 4（eMudhra と同じ）</option>
+        <option value="b1">1 バイトの数</option>
+        <option value="b4">4 バイトの数</option>
+        <option value="b5">5 バイトの数</option>
+        <option value="wc">普通の鍵（WebCrypto）</option>
+      </select>
+    </label>
+    <button type="button" id="mk">鍵を作る</button>
+  </div>
+  <dl class="key">
+    <dt>公開鍵 x</dt><dd><code id="qx"></code></dd>
+    <dt>公開鍵 y</dt><dd><code id="qy"></code></dd>
+    <dt>作った側の d</dt><dd><code id="dd"></code> <span id="kNote" class="note"></span></dd>
+  </dl>
+  <div class="bar">
+    <label>探す範囲
+      <select id="bits">
+        <option value="16">d &lt; 2¹⁶</option>
+        <option value="24">d &lt; 2²⁴</option>
+        <option value="32" selected>d &lt; 2³²</option>
+        <option value="36">d &lt; 2³⁶</option>
+        <option value="40">d &lt; 2⁴⁰</option>
+      </select>
+    </label>
+    <button type="button" id="go">公開鍵だけから探す</button>
+    <button type="button" id="halt" disabled>止める</button>
+    <progress id="prog" max="1" value="0" aria-label="探す処理の進み具合"></progress>
+  </div>
+  <p id="msg" class="msg" role="status"></p>
+  <div class="main">
+    <figure class="map">
+      <canvas id="grid" role="img" aria-label="探した範囲の格子"></canvas>
+      <figcaption>範囲の数を d = i × S + k と書き、横に k（−M〜M）、縦に i を並べた。上の帯は k × G の x を表に入れる段階（赤ちゃんの歩み）。下へ進む線は Q − i × S × G の x を表と照らし合わせる段階（巨人の歩み）で、1 回で横 1 列ぶんを調べる。</figcaption>
+    </figure>
+    <div class="side">
+      <ol id="proof" class="proof" aria-label="取り出した鍵の確かめ"></ol>
+      <table id="runs">
+        <caption>探した記録</caption>
+        <thead><tr><th scope="col">鍵</th><th scope="col">範囲</th><th scope="col">足し算</th><th scope="col">時間</th><th scope="col">結果</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <table id="cost">
+    <caption id="costCap"></caption>
+    <thead><tr><th scope="col">d の範囲</th><th scope="col">点の足し算</th><th scope="col">表の大きさ</th><th scope="col">この速さで</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="note">Chrome が 2027-03-15 から P-256 の CA 鍵を信頼しない理由は量子計算機で、Shor の方法なら d を短い時間で求められる。この表は量子ではない普通の計算の話で、量子の部分はこの見本では作っていない。</p>
+  <span id="probe" hidden></span>
+</div>
+`,
+  css: `
+.ek {
+  container: ek / inline-size; display: grid; gap: .5rem; padding: .7rem; font-size: 14px; line-height: 1.5;
+  --ink: light-dark(#1d1f22, #e6e8ea);
+  --ink2: light-dark(#5a6068, #a9b0b8);
+  --line: light-dark(#d3d7dc, #3b4148);
+  --cell: light-dark(#eef1f4, #22272d);
+  --baby: light-dark(#1a6fb0, #6fb4ec);
+  --scan: light-dark(rgb(26 111 176 / .16), rgb(111 180 236 / .2));
+  --edge: light-dark(#0b4f85, #a8d4f7);
+  --hit: light-dark(#b3261e, #ff8a80);
+  --ok: light-dark(#1b7a3d, #6fd391);
+  --bar: light-dark(#e2ecf6, #24364a);
+  accent-color: var(--baby);
+}
+.ek :is(button, select) { font: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: .35rem .8rem; align-items: center; }
+.bar label { display: inline-flex; gap: .35rem; align-items: center; }
+#prog { inline-size: 8rem; }
+.key { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .05rem .7rem; font-size: .88em; }
+.key dt { color: var(--ink2); }
+.key dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.key code { font-family: ui-monospace, Consolas, monospace; font-size: .95em; }
+.msg { margin: 0; font-size: .9em; font-variant-numeric: tabular-nums; text-wrap: pretty; min-block-size: 1.5em; }
+.note { margin: 0; font-size: .85em; color: var(--ink2); text-wrap: pretty; }
+.main { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); }
+@container ek (inline-size > 46rem) {
+  .main { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+}
+.map { margin: 0; display: grid; gap: .3rem; min-width: 0; }
+#grid { display: block; inline-size: 100%; aspect-ratio: 2 / 1; }
+.map figcaption { font-size: .82em; color: var(--ink2); text-wrap: pretty; }
+.side { display: grid; gap: .5rem; min-width: 0; align-content: start; }
+.proof { margin: 0; padding-inline-start: 1.3em; display: grid; gap: .15rem; font-size: .9em; text-wrap: pretty; }
+.proof:empty { display: none; }
+.proof .yes { color: var(--ok); font-weight: 700; }
+.proof .no { color: var(--hit); font-weight: 700; }
+.ek table { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; font-size: .88em; }
+.ek caption { text-align: start; color: var(--ink2); padding-block-end: .2rem; text-wrap: pretty; }
+.ek th, .ek td { padding: .22rem .4rem; border-block-end: 1px solid var(--line); text-align: end; white-space: nowrap; }
+.ek :is(th, td):first-child { text-align: start; white-space: normal; }
+.ek thead th { color: var(--ink2); font-weight: 600; font-size: .92em; }
+#runs tbody tr:first-child { background: var(--bar); }
+#runs .hit { color: var(--hit); font-weight: 700; }
+#cost tr.real th { font-weight: 700; }
+#cost tbody th { font-weight: 400; }
+.thumb :is(.bar, .key, .msg, .side, figcaption, #cost, .note) { display: none; }
+body.thumb { margin: 0; }
+.thumb .ek, .thumb .map { padding: 0; gap: 0; }
+.thumb #grid { aspect-ratio: auto; block-size: 100vh; }
+`,
+  core() {
+    // NIST の曲線 y² = x³ − 3x + b（法 p）。G は決まった基準の点、n は G の位数
+    const ecCurves = {
+      'P-384': {
+        p: 'fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff',
+        b: 'b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef',
+        n: 'ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973',
+        gx: 'aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7',
+        gy: '3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f',
+        bytes: 48,
+      },
+      'P-256': {
+        p: 'ffffffff00000001000000000000000000000000ffffffffffffffffffffffff',
+        b: '5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b',
+        n: 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',
+        gx: '6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296',
+        gy: '4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5',
+        bytes: 32,
+      },
+    };
+    const ecCache = {};
+    function ecCurve(name) {
+      if (ecCache[name]) return ecCache[name];
+      const s = ecCurves[name];
+      if (!s) throw new Error('知らない曲線: ' + name);
+      const h = (v) => BigInt('0x' + v);
+      const c = { name, p: h(s.p), b: h(s.b), n: h(s.n), gx: h(s.gx), gy: h(s.gy), bytes: s.bytes };
+      ecCache[name] = c;
+      return c;
+    }
+    // 法 p の逆数（拡張ユークリッドの互除法）
+    function ecInv(a, p) {
+      let r0 = p, r1 = ((a % p) + p) % p, t0 = 0n, t1 = 1n;
+      if (r1 === 0n) throw new Error('0 の逆数はありません');
+      while (r1 !== 0n) {
+        const q = r0 / r1;
+        const r2 = r0 - q * r1; r0 = r1; r1 = r2;
+        const t2 = t0 - q * t1; t0 = t1; t1 = t2;
+      }
+      return t0 < 0n ? t0 + p : t0;
+    }
+    function ecOnCurve(c, x, y) {
+      const p = c.p;
+      return (y * y - (x * x * x - 3n * x + c.b)) % p === 0n;
+    }
+    // ヤコビ座標 [X, Y, Z]（x = X/Z², y = Y/Z³）。Z = 0 は無限遠点（足し算の 0）
+    function ecDbl(c, P) {
+      const p = c.p, X = P[0], Y = P[1], Z = P[2];
+      if (Z === 0n || Y === 0n) return [1n, 1n, 0n];
+      const delta = Z * Z % p, gamma = Y * Y % p, beta = X * gamma % p;
+      const alpha = 3n * ((X - delta) * (X + delta) % p) % p;
+      let X3 = (alpha * alpha - 8n * beta) % p; if (X3 < 0n) X3 += p;
+      let Z3 = ((Y + Z) * (Y + Z) - gamma - delta) % p; if (Z3 < 0n) Z3 += p;
+      let Y3 = (alpha * (4n * beta - X3) - 8n * (gamma * gamma % p)) % p; if (Y3 < 0n) Y3 += p;
+      return [X3, Y3, Z3];
+    }
+    // ヤコビ座標の点 P に、普通の座標の点 (x2, y2) を足す
+    function ecAddA(c, P, x2, y2) {
+      const p = c.p, X1 = P[0], Y1 = P[1], Z1 = P[2];
+      if (Z1 === 0n) return [x2, y2, 1n];
+      const Z1Z1 = Z1 * Z1 % p;
+      const U2 = x2 * Z1Z1 % p;
+      const S2 = y2 * Z1 % p * Z1Z1 % p;
+      let H = U2 - X1; if (H < 0n) H += p;
+      let r = S2 - Y1; if (r < 0n) r += p;
+      if (H === 0n) return r === 0n ? ecDbl(c, P) : [1n, 1n, 0n];
+      r = 2n * r % p;
+      const HH = H * H % p, I = 4n * HH % p, J = H * I % p, V = X1 * I % p;
+      let X3 = (r * r - J - 2n * V) % p; if (X3 < 0n) X3 += p;
+      let Y3 = (r * (V - X3) - 2n * (Y1 * J % p)) % p; if (Y3 < 0n) Y3 += p;
+      let Z3 = ((Z1 + H) * (Z1 + H) - Z1Z1 - HH) % p; if (Z3 < 0n) Z3 += p;
+      return [X3, Y3, Z3];
+    }
+    function ecAffine(c, P) {
+      if (P[2] === 0n) return null;
+      const p = c.p, zi = ecInv(P[2], p), zi2 = zi * zi % p;
+      return [P[0] * zi2 % p, P[1] * zi2 % p * zi % p];
+    }
+    // k × (x, y)。k を上の桁から見て、倍にしては足す（速さより分かりやすさを選んだ。時間が一定でない）
+    function ecMul(c, k, x, y) {
+      if (x === undefined) { x = c.gx; y = c.gy; }
+      k = ((k % c.n) + c.n) % c.n;
+      let R = [1n, 1n, 0n];
+      for (let i = k.toString(2).length - 1; i >= 0; i--) {
+        R = ecDbl(c, R);
+        if ((k >> BigInt(i)) & 1n) R = ecAddA(c, R, x, y);
+      }
+      return ecAffine(c, R);
+    }
+    // 1 回の逆数で、いくつもの点を普通の座標の x にそろえる（Montgomery の方法）
+    function ecBatchX(c, pts) {
+      const p = c.p, m = pts.length, pre = new Array(m);
+      let acc = 1n;
+      for (let i = 0; i < m; i++) { pre[i] = acc; if (pts[i][2] !== 0n) acc = acc * pts[i][2] % p; }
+      let ia = ecInv(acc, p);
+      const xs = new Array(m);
+      for (let i = m - 1; i >= 0; i--) {
+        const Z = pts[i][2];
+        if (Z === 0n) { xs[i] = null; continue; }
+        const zi = ia * pre[i] % p;
+        ia = ia * Z % p;
+        xs[i] = pts[i][0] * (zi * zi % p) % p;
+      }
+      return xs;
+    }
+    const ecKey = (x) => Number(BigInt.asUintN(48, x));
+    // 上限 2^bits より小さい d を、公開鍵 Q = d × G だけから探す（baby-step giant-step）
+    // d = i × S + k（S = 2M + 1、−M ≤ k ≤ M）と書く。k × G と −k × G は x が同じなので、表は k = 1..M の x だけで済む
+    function bsgsPlan(bits) {
+      const N = 2 ** bits;
+      const M = Math.max(1, Math.ceil(Math.sqrt(N / 2)));
+      const S = 2 * M + 1;
+      // 最後の段 (giants − 1) × S + M が N − 1 に届く段数
+      const giants = Math.max(1, Math.ceil((N - 1 - M) / S) + 1);
+      return { N, M, S, giants, steps: M + giants };
+    }
+    function* bsgs(c, qx, qy, bits, chunk) {
+      chunk = chunk || 256;
+      const plan = bsgsPlan(bits);
+      const { M, S, giants } = plan;
+      const table = new Map();
+      let ops = 0;
+      // 赤ちゃんの歩み: 1G, 2G, … MG の x を表にする
+      let P = [c.gx, c.gy, 1n], buf = [], k0 = 1;
+      for (let k = 1; k <= M; k++) {
+        buf.push(P);
+        if (k < M) { P = ecAddA(c, P, c.gx, c.gy); ops++; }
+        if (buf.length === chunk || k === M) {
+          const xs = ecBatchX(c, buf);
+          for (let j = 0; j < xs.length; j++) if (xs[j] !== null && !table.has(ecKey(xs[j]))) table.set(ecKey(xs[j]), k0 + j);
+          k0 += buf.length; buf = [];
+          yield { phase: 'baby', done: k, total: M, ops, plan };
+        }
+      }
+      // 巨人の歩み: Q, Q − S·G, Q − 2S·G, … の x を表と照らす
+      const T = ecMul(c, BigInt(S));
+      const tx = T[0], ty = (c.p - T[1]) % c.p;
+      let R = [qx, qy, 1n], i0 = 0;
+      buf = [];
+      for (let i = 0; i < giants; i++) {
+        buf.push(R);
+        R = ecAddA(c, R, tx, ty); ops++;
+        if (buf.length === chunk || i === giants - 1) {
+          const xs = ecBatchX(c, buf);
+          for (let j = 0; j < xs.length; j++) {
+            const base = BigInt(i0 + j) * BigInt(S);
+            let cands = null;
+            if (xs[j] === null) cands = [base];
+            else {
+              const k = table.get(ecKey(xs[j]));
+              if (k !== undefined) cands = [base + BigInt(k), base - BigInt(k)];
+            }
+            if (!cands) continue;
+            for (const d of cands) {
+              if (d <= 0n) continue;
+              const A = ecMul(c, d);
+              if (A && A[0] === qx && A[1] === qy) {
+                yield { phase: 'done', done: i0 + j + 1, total: giants, ops, plan, d, at: { i: i0 + j, k: Number(d - base) } };
+                return d;
+              }
+            }
+          }
+          i0 += buf.length; buf = [];
+          yield { phase: 'giant', done: i, total: giants, ops, plan };
+        }
+      }
+      yield { phase: 'done', done: giants, total: giants, ops, plan, d: null };
+      return null;
+    }
+    // 数とバイト列と base64url（JWK の形）
+    function ecBytes(v, len) {
+      const out = new Uint8Array(len);
+      for (let i = len - 1; i >= 0; i--) { out[i] = Number(v & 255n); v >>= 8n; }
+      if (v !== 0n) throw new Error('長さが足りません');
+      return out;
+    }
+    const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    function b64u(bytes) {
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 3) {
+        const a = bytes[i], b = bytes[i + 1], d = bytes[i + 2];
+        const n = (a << 16) | ((b || 0) << 8) | (d || 0);
+        s += B64[n >> 18 & 63] + B64[n >> 12 & 63];
+        if (i + 1 < bytes.length) s += B64[n >> 6 & 63];
+        if (i + 2 < bytes.length) s += B64[n & 63];
+      }
+      return s;
+    }
+    function unB64u(s) {
+      let v = 0n;
+      const bits = [];
+      for (const ch of s) {
+        const n = B64.indexOf(ch);
+        if (n < 0) throw new Error('base64url ではない文字: ' + ch);
+        bits.push(n);
+      }
+      const out = [];
+      let buf = 0, nb = 0;
+      for (const n of bits) { buf = (buf << 6) | n; nb += 6; if (nb >= 8) { nb -= 8; out.push((buf >> nb) & 255); } }
+      for (const b of out) v = (v << 8n) | BigInt(b);
+      return v;
+    }
+    function jwkOf(c, x, y, d) {
+      const j = { kty: 'EC', crv: c.name, x: b64u(ecBytes(x, c.bytes)), y: b64u(ecBytes(y, c.bytes)), ext: true };
+      if (d !== undefined) j.d = b64u(ecBytes(d, c.bytes));
+      return j;
+    }
+    // この速さ（回/秒）で、上限 2^bits を調べ切るのにかかる回数と時間
+    function bsgsCost(bits, rate) {
+      const steps = 2 * Math.sqrt(2 ** bits / 2);
+      return { steps, seconds: steps / rate, tableBytes: Math.sqrt(2 ** bits / 2) * 16 };
+    }
+    const SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const supNum = (e) => String(e).replace(/\d/g, (ch) => SUPS[+ch]);
+    // v を「1.5 × 10⁴⁵」の形にする（9.96 が 10.0 にならないよう桁を直す）
+    function sciText(v) {
+      let e = Math.floor(Math.log10(v)), m = (v / 10 ** e).toFixed(1);
+      if (m === '10.0') { e++; m = '1.0'; }
+      return m + ' × 10' + supNum(e);
+    }
+    function fmtDur(s) {
+      if (!isFinite(s)) return '∞';
+      if (s < 1) return (s * 1000).toFixed(s < 0.01 ? 1 : 0) + ' ms';
+      if (s < 60) return s.toFixed(s < 10 ? 1 : 0) + ' 秒';
+      if (s < 3600) return (s / 60).toFixed(s < 600 ? 1 : 0) + ' 分';
+      if (s < 86400) return (s / 3600).toFixed(1) + ' 時間';
+      const y = s / 31557600;
+      if (s < 31557600) return (s / 86400).toFixed(1) + ' 日';
+      if (y < 1e4) return y.toFixed(y < 10 ? 1 : 0) + ' 年';
+      return sciText(y) + ' 年';
+    }
+    function fmtBytes(v) {
+      const u = ['バイト', 'KB', 'MB', 'GB', 'TB', 'PB'];
+      let i = 0;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      if (i < u.length - 1 || v < 1e4) return (v < 10 && i ? v.toFixed(1) : Math.round(v)) + ' ' + u[i];
+      return sciText(v * 1024 ** i) + ' バイト';
+    }
+    function fmtCount(v) {
+      if (v < 1e4) return Math.round(v).toLocaleString('ja-JP');
+      if (v < 1e8) return (v / 1e4).toFixed(v < 1e5 ? 1 : 0) + ' 万';
+      if (v < 1e12) return (v / 1e8).toFixed(v < 1e9 ? 1 : 0) + ' 億';
+      return sciText(v);
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const cv = $('grid'), g2 = cv.getContext('2d');
+    const subtle = globalThis.crypto && globalThis.crypto.subtle;
+    const yieldMain = () => ('scheduler' in window && 'yield' in window.scheduler ? window.scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const SUPB = { 8: '2⁸', 16: '2¹⁶', 24: '2²⁴', 26: '2²⁶', 32: '2³²', 36: '2³⁶', 40: '2⁴⁰', 64: '2⁶⁴', 128: '2¹²⁸', 256: '2²⁵⁶', 384: '2³⁸⁴' };
+    const KIND = { d4: 'd = 4', b1: '1 バイト', b4: '4 バイト', b5: '5 バイト', wc: '普通の鍵' };
+    const st = { key: null, run: null, view: null, rate: {}, runs: [] };
+
+    const hexOf = (v, bytes) => v.toString(16).padStart(bytes * 2, '0');
+    const shortHex = (v, bytes) => { const h = hexOf(v, bytes); return h.slice(0, 20) + '…' + h.slice(-8); };
+    const randBig = (bits) => {
+      // 上の桁を 1 にして、ちょうど bits ビットの数にする
+      const b = new Uint8Array(Math.ceil(bits / 8));
+      crypto.getRandomValues(b);
+      let v = 0n;
+      for (const x of b) v = (v << 8n) | BigInt(x);
+      v = BigInt.asUintN(bits, v) | (1n << BigInt(bits - 1));
+      return v;
+    };
+    function colors() {
+      const pr = $('probe'), out = {};
+      for (const k of ['ink', 'ink2', 'line', 'cell', 'baby', 'scan', 'edge', 'hit']) {
+        pr.style.color = 'var(--' + k + ')';
+        out[k] = getComputedStyle(pr).color;
+      }
+      return out;
+    }
+    let C = colors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { C = colors(); draw(); });
+
+    // ECDSA の署名と検証を WebCrypto に任せる。d が無ければ検証だけ
+    const hashOf = (c) => (c.name === 'P-384' ? 'SHA-384' : 'SHA-256');
+    async function signVerify(c, x, y, d, text) {
+      const alg = { name: 'ECDSA', namedCurve: c.name };
+      const priv = await subtle.importKey('jwk', jwkOf(c, x, y, d), alg, false, ['sign']);
+      const pub = await subtle.importKey('jwk', jwkOf(c, x, y), alg, false, ['verify']);
+      const data = new TextEncoder().encode(text);
+      const sig = await subtle.sign({ name: 'ECDSA', hash: hashOf(c) }, priv, data);
+      const ok = await subtle.verify({ name: 'ECDSA', hash: hashOf(c) }, pub, sig, data);
+      return { ok, len: sig.byteLength };
+    }
+
+    function stopRun() { st.run = null; }
+    async function makeKey(kindArg) {
+      stopRun();
+      const c = ecCurve($('crv').value), kind = kindArg || $('kind').value;
+      let x, y, d;
+      if (kind === 'wc') {
+        if (!subtle) { $('msg').textContent = 'この環境では WebCrypto が使えないので、普通の鍵を作れません。'; return; }
+        const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: c.name }, true, ['sign', 'verify']);
+        const j = await subtle.exportKey('jwk', kp.privateKey);
+        x = unB64u(j.x); y = unB64u(j.y); d = unB64u(j.d);
+      } else {
+        d = kind === 'd4' ? 4n : kind === 'b1' ? BigInt(1 + Math.floor(Math.random() * 255)) : kind === 'b4' ? randBig(32) : kind === 'b5' ? randBig(40) : randBig(+kind);
+        [x, y] = ecMul(c, d);
+      }
+      st.key = { c, x, y, d, kind };
+      st.view = null;
+      $('qx').textContent = shortHex(x, c.bytes) + '（' + c.bytes + ' バイト）';
+      $('qy').textContent = shortHex(y, c.bytes);
+      $('dd').textContent = kind === 'wc' ? shortHex(d, c.bytes) : d.toString() + '（0x' + d.toString(16) + '）';
+      $('kNote').textContent = '探す側には見せない。';
+      $('proof').replaceChildren();
+      $('prog').value = 0;
+      draw();
+      if (subtle && !window.THUMB) {
+        try {
+          const r = await signVerify(c, x, y, d, '鍵の作り手の試し書き');
+          if (st.key && st.key.x === x) $('kNote').textContent = r.ok ? '探す側には見せない。WebCrypto はこの d をそのまま秘密鍵として受け取り、署名と検証が通った。' : '探す側には見せない。WebCrypto の検証が通らなかった。';
+        } catch (err) {
+          if (st.key && st.key.x === x) $('kNote').textContent = '探す側には見せない。WebCrypto が鍵を受け取らなかった（' + err.name + '）。';
+        }
+      }
+    }
+
+    async function search(bitsArg) {
+      if (!st.key) await makeKey();
+      const key = st.key, c = key.c, bits = bitsArg || +$('bits').value;
+      const token = {};
+      st.run = token;
+      $('go').disabled = true; $('halt').disabled = false;
+      $('proof').replaceChildren();
+      const gen = bsgs(c, key.x, key.y, bits);
+      const t0 = performance.now();
+      let deadline = t0 + 30, last = null;
+      $('msg').textContent = '表を作っている…';
+      for (;;) {
+        const r = gen.next();
+        if (r.done) break;
+        last = r.value;
+        st.view = Object.assign({ bits }, last);
+        if (last.phase === 'done') break;
+        if (performance.now() >= deadline) {
+          const p = last.plan, frac = last.phase === 'baby' ? last.done / (p.M + p.giants) : (p.M + last.done) / (p.M + p.giants);
+          $('prog').value = frac;
+          $('msg').textContent = (last.phase === 'baby' ? '表を作っている（赤ちゃんの歩み）: ' + fmtCount(last.done) + ' / ' + fmtCount(p.M) : '表と照らし合わせている（巨人の歩み）: ' + fmtCount(last.done) + ' / ' + fmtCount(p.giants)) + '　点の足し算 ' + fmtCount(last.ops) + ' 回';
+          draw();
+          await yieldMain();
+          if (st.run !== token) break;
+          deadline = performance.now() + 30;
+        }
+      }
+      const sec = (performance.now() - t0) / 1000;
+      const stopped = st.run !== token;
+      if (st.run === token) st.run = null;
+      $('go').disabled = false; $('halt').disabled = true;
+      if (stopped) { if (st.key === key) { $('msg').textContent = '止めた。'; draw(); } return; }
+      $('prog').value = 1;
+      draw();
+      const rate = last.ops / Math.max(sec, 1e-3);
+      if (last.ops > 2000) st.rate[c.name] = rate;
+      const found = last.d;
+      st.runs.unshift({ kind: KIND[key.kind] || ('d < ' + SUPB[bits]), curve: c.name, bits, ops: last.ops, sec, found });
+      st.runs.length = Math.min(st.runs.length, 6);
+      renderRuns();
+      renderCost();
+      if (found === null) {
+        $('msg').textContent = SUPB[bits] + ' より小さい d は無かった（点の足し算 ' + fmtCount(last.ops) + ' 回、' + fmtDur(sec) + '）。' + (key.kind === 'wc' ? '普通の鍵の d は 2³⁸⁴ 近くまでのどれかなので、この方法では見つからない。' : '範囲を広げると見つかる。');
+        return;
+      }
+      $('msg').textContent = '見つかった。d = ' + found + '（点の足し算 ' + fmtCount(last.ops) + ' 回、' + fmtDur(sec) + '、毎秒 ' + fmtCount(rate) + ' 回）';
+      if (window.THUMB) return;
+      const li = (html) => { const e = document.createElement('li'); e.innerHTML = html; $('proof').append(e); return e; };
+      li('公開鍵 (x, y) だけから d = ' + found + ' を取り出した。');
+      if (!subtle) { li('この環境では WebCrypto が使えないので、署名の確かめは飛ばした。'); return; }
+      try {
+        const text = '見本: CN=example.test の証明書の中身';
+        const r = await signVerify(c, key.x, key.y, found, text);
+        li('取り出した d を JWK にして WebCrypto に読ませ、文「' + text + '」に署名した（' + r.len + ' バイト）。');
+        li('鍵の持ち主の公開鍵で、その署名を検証した: <span class="' + (r.ok ? 'yes">通った' : 'no">通らない') + '</span>');
+        if (r.ok) li('この鍵が認証局の鍵なら、どのサイトの証明書でも、本物と区別できない署名を付けられる。');
+      } catch (err) {
+        li('WebCrypto が鍵を受け取らなかった（' + err.name + '）。');
+      }
+    }
+
+    function renderRuns() {
+      const tb = $('runs').tBodies[0];
+      tb.replaceChildren(...st.runs.map((r) => {
+        const tr = document.createElement('tr');
+        const cells = [r.kind + '（' + r.curve + '）', SUPB[r.bits] || ('2^' + r.bits), fmtCount(r.ops), fmtDur(r.sec), r.found === null ? 'なし' : 'd = ' + (r.found < 10n ** 12n ? r.found.toString() : shortHex(r.found, 6))];
+        cells.forEach((t, i) => { const td = document.createElement(i ? 'td' : 'th'); if (!i) td.scope = 'row'; td.textContent = t; if (i === 4 && r.found !== null) td.className = 'hit'; tr.append(td); });
+        return tr;
+      }));
+    }
+    function renderCost() {
+      const name = $('crv').value;
+      const measured = st.rate[name];
+      const rate = measured || 250000;
+      $('costCap').textContent = measured
+        ? 'この PC で測った ' + name + ' の速さ（毎秒 ' + fmtCount(rate) + ' 回）のまま範囲を広げると'
+        : 'まだ測っていないので、毎秒 25 万回と仮に置いて範囲を広げると（探すと測った値に変わる）';
+      const rows = [
+        [8, '2⁸（1 バイト。eMudhra の鍵）'], [32, '2³²（4 バイト）'], [64, '2⁶⁴（8 バイト）'], [128, '2¹²⁸'],
+        [256, 'P-256 の全部（2²⁵⁶）'], [384, 'P-384 の全部（2³⁸⁴）'],
+      ];
+      $('cost').tBodies[0].replaceChildren(...rows.map(([bits, label]) => {
+        const k = bsgsCost(bits, rate), tr = document.createElement('tr');
+        if (bits >= 256) tr.className = 'real';
+        const th = document.createElement('th'); th.scope = 'row'; th.textContent = label; tr.append(th);
+        for (const t of [fmtCount(k.steps) + ' 回', fmtBytes(k.tableBytes), fmtDur(k.seconds)]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+        return tr;
+      }));
+    }
+
+    function fit() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; draw(); }
+    }
+    function draw() {
+      const W = cv.width, H = cv.height;
+      if (W < 4 || H < 4) return;
+      const s = W / Math.max(1, cv.clientWidth || W);
+      const fs = Math.max(9, Math.min(13, W / s / 40)) * s;
+      g2.clearRect(0, 0, W, H);
+      g2.font = fs + 'px system-ui, sans-serif';
+      g2.textBaseline = 'middle';
+      const v = st.view;
+      const plan = v ? v.plan : bsgsPlan(+$('bits').value);
+      const pad = 6 * s, top = fs * 1.9, bot = fs * 1.7;
+      const x0 = pad, y0 = top, aw = W - 2 * pad, ah = Math.max(1, H - top - bot);
+      g2.fillStyle = C.cell; g2.fillRect(x0, y0, aw, ah);
+      const cols = 2 * plan.M + 1, rows = plan.giants;
+      const band = Math.max(3 * s, ah / rows);
+      // 赤ちゃんの歩み: 真ん中（k = 0）から左右へ広がる帯
+      const fb = !v ? 0 : v.phase === 'baby' ? v.done / plan.M : 1;
+      g2.fillStyle = C.baby;
+      const half = aw / 2 * fb;
+      g2.fillRect(x0 + aw / 2 - half, y0, half * 2, band);
+      // 巨人の歩み: 上から下へ、調べた段を塗る
+      const fg = !v || v.phase === 'baby' ? 0 : Math.min(1, v.done / rows);
+      if (fg > 0) {
+        g2.fillStyle = C.scan; g2.fillRect(x0, y0, aw, ah * fg);
+        g2.fillStyle = C.edge; g2.fillRect(x0, y0 + ah * fg - 1.5 * s, aw, 2 * s);
+      }
+      g2.strokeStyle = C.line; g2.lineWidth = s; g2.strokeRect(x0 + .5, y0 + .5, aw - 1, ah - 1);
+      // 真ん中の縦線（k = 0）
+      g2.strokeStyle = C.line; g2.beginPath(); g2.moveTo(x0 + aw / 2, y0); g2.lineTo(x0 + aw / 2, y0 + ah); g2.stroke();
+      // 見つかった所
+      if (v && v.phase === 'done' && v.d !== null && v.d !== undefined) {
+        const px = x0 + (v.at.k + plan.M + .5) / cols * aw, py = y0 + Math.min(ah - 2 * s, Math.max(2 * s, (v.at.i + .5) / rows * ah));
+        g2.strokeStyle = C.hit; g2.lineWidth = 1.2 * s;
+        g2.beginPath(); g2.moveTo(x0, py); g2.lineTo(x0 + aw, py); g2.moveTo(px, y0); g2.lineTo(px, y0 + ah); g2.stroke();
+        g2.lineWidth = 2.2 * s; g2.beginPath(); g2.arc(px, py, 7 * s, 0, Math.PI * 2); g2.stroke();
+        const label = 'd = ' + (v.d < 10n ** 12n ? v.d.toString() : '…');
+        g2.fillStyle = C.hit; g2.font = '700 ' + fs * 1.15 + 'px system-ui, sans-serif';
+        const tw = g2.measureText(label).width;
+        const lx = px + 12 * s + tw > x0 + aw ? px - 12 * s - tw : px + 12 * s;
+        const ly = py + fs * 1.3 > y0 + ah ? py - fs * 1.1 : py + fs * 1.1;
+        g2.textAlign = 'left'; g2.fillText(label, lx, ly);
+        g2.font = fs + 'px system-ui, sans-serif';
+      }
+      // 上の文字: 段階と数
+      g2.fillStyle = C.ink;
+      g2.textAlign = 'left';
+      const phase = !v ? '待っている' : v.phase === 'baby' ? '表を作る（赤ちゃんの歩み）' : v.phase === 'giant' ? '照らし合わせる（巨人の歩み）' : v.d ? '見つかった' : 'この範囲には無かった';
+      g2.fillText(phase, x0, top / 2);
+      g2.textAlign = 'right'; g2.fillStyle = C.ink2;
+      const ops = v ? v.ops : 0;
+      g2.fillText('d < ' + (SUPB[v ? v.bits : +$('bits').value] || '') + '　M = ' + fmtCount(plan.M) + '　足し算 ' + fmtCount(ops) + ' 回', x0 + aw, top / 2);
+      // 下の文字: k の目盛り
+      const by = y0 + ah + bot / 2;
+      g2.textAlign = 'left'; g2.fillText('k = −M', x0, by);
+      g2.textAlign = 'center'; g2.fillText('k = 0', x0 + aw / 2, by);
+      g2.textAlign = 'right'; g2.fillText('k = +M', x0 + aw, by);
+      cv.setAttribute('aria-label', '探した範囲の格子: ' + phase + '。' + $('msg').textContent);
+    }
+
+    $('mk').addEventListener('click', () => { makeKey(); });
+    $('crv').addEventListener('change', () => { makeKey(); renderCost(); });
+    $('kind').addEventListener('change', () => { makeKey(); });
+    $('bits').addEventListener('change', () => { if (!st.run) { st.view = null; $('prog').value = 0; draw(); } });
+    $('go').addEventListener('click', () => { search(); });
+    $('halt').addEventListener('click', stopRun);
+    new ResizeObserver(fit).observe(cv);
+    renderCost();
+
+    if (window.THUMB) {
+      document.body.classList.add('thumb');
+      (async () => {
+        for (let r = 0; r < 40; r++) {
+          await makeKey(r === 0 ? 'd4' : '26');
+          await sleep(300);
+          await search(26);
+          await sleep(1800);
+        }
+      })();
+    } else {
+      (async () => { await makeKey(); fit(); await search(); })();
+    }
+  },
+});
