@@ -1,0 +1,15 @@
+{
+  "model": "phasefield-audio/Irodori-TTS-v4.1-Anime",
+  "out_dir": "H:/test/henshu/roughcut/voice",
+  "jobs": [
+    { "name": "s1", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "次回、まちなりフォーリー。", "caption": "明るく芯のある、高校生くらいの女の子の声。予告らしく、はきはきと話す" },
+    { "name": "m3", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "商店街の音を集めていたら、えっと……", "caption": "明るく芯のある、高校生くらいの女の子の声。途中で言葉に詰まり、言いよどむ" },
+    { "name": "m4", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "あ、ごめん、もう一回。", "caption": "明るく芯のある、高校生くらいの女の子の声。素に戻って、照れくさそうに小さく言う" },
+    { "name": "s2", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "商店街の音を集めていたら、聞いたことのない鐘の音が、混じっていた。", "caption": "明るく芯のある、高校生くらいの女の子の声。予告らしく、少し不思議そうに話す" },
+    { "name": "s3", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "鳴らしているのは、だれ？", "caption": "明るく芯のある、高校生くらいの女の子の声。問いかけるように話す" },
+    { "name": "m5", "seed": 8, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "わたしは、録音機を持って、夜の路地へ走る。", "caption": "明るく芯のある、高校生くらいの女の子の声。少し自信なさげに、平たく読む" },
+    { "name": "s4", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "わたしは、録音機を持って、夜の路地へ走る！", "caption": "明るく芯のある、高校生くらいの女の子の声。力強く、わくわくした調子で話す" },
+    { "name": "m6", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "じ、じかい……", "caption": "明るく芯のある、高校生くらいの女の子の声。言い始めでつっかえる" },
+    { "name": "s5", "seed": 7, "ref": "H:/test/henshu/roughcut/voice/ref-b.wav", "text": "次回、消えた鐘と、八時の踏切。お楽しみに！", "caption": "明るく芯のある、高校生くらいの女の子の声。予告の締めくくりを、元気よく話す" }
+  ]
+}
