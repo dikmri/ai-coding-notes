@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カットの試験</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  #stage { position: relative; inline-size: 100vw; block-size: 100vh; }
+  .layer { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+</style>
+</head>
+<body>
+<!-- 試験用。?t=秒 &eye=x,y,z &at=x,y,z &fov=度 &clip=動き &z=キャラの z &yaw=度 &pal=dusk|night &on=1（踏切が鳴る） -->
+<div id="stage"></div>
+<script src="../../../data/vroid-b.js"></script>
+<script src="../../../data/motion-bn1.js"></script>
+<script src="../../../data/motion-bn2.js"></script>
+<script type="module">
+import { createStage } from '../js/film/stage.mjs';
+import { buildCrossingStreet, drawCrossingStreet } from '../js/film/world.mjs';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const vec = (k, d) => (q.get(k) || d).split(',').map(Number);
+const t = num('t', 1);
+const world = buildCrossingStreet();
+const stage = await createStage(document.getElementById('stage'), { width: innerWidth, height: innerHeight, scale: Math.min(2, devicePixelRatio || 1) });
+const cut = {
+  palette: q.get('pal') || 'dusk',
+  camera: () => ({ eye: vec('eye', '1.4,1.0,14'), at: vec('at', '0,1.2,22'), fov: num('fov', 32) }),
+  actors: q.get('clip') === 'none' ? [] : [{ id: 'lab', seq: [{ clip: q.get('clip') || 'walk', at: 0, from: num('from', 0.5) }], place: { x: num('x', 0), z: num('z', 16), yaw: num('yaw', 0) * Math.PI / 180 } }],
+  set: (b, f, cam, tt, hips) => drawCrossingStreet(b, f, cam, world, { t: tt, hips, palette: q.get('pal') || 'dusk', crossingOn: q.has('on') }),
+};
+stage.render(cut, t);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

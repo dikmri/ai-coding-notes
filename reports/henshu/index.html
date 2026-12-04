@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 動画編集の道具 10 個を、オリジナルのアニメで確かめた（『まちなりフォーリー』）― AI コーディングノート</title>
+<meta name="description" content="動画「10 Github Repos To 10x Your AI Video Editing」で紹介された 10 個の道具を手元で動かし、オリジナルの短いアニメ『まちなりフォーリー』（アバン 24 秒・OP 32 秒）を作って確かめた。効果音は MMAudio の代わりに ControlFoley、曲は ACE-Step 1.5 の代わりに楽譜で直せる YuE2 を使った。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="henshu.css">
+<link rel="stylesheet" href="player.css">
+<!-- 人（VRoid AvatarSample_B）と動き（Bandai Namco Research Motiondataset）のデータ。プレーヤーより先に読む -->
+<script src="../../data/vroid-b.js" defer></script>
+<script src="../../data/motion-bn1.js" defer></script>
+<script src="../../data/motion-bn2.js" defer></script>
+<script type="module" src="js/player.mjs"></script>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="masthead">
+  <a class="brand" href="../../" aria-label="AI コーディングノート 表紙へ">
+    <span class="brand-mark"><em>AI</em> コーディングノート</span>
+    <span class="brand-sub">AI に書かせて、動かして確かめる</span>
+  </a>
+  <span class="spacer"></span>
+  <nav class="mainnav" aria-label="主な画面">
+    <a href="../../">図鑑</a>
+    <a href="../" aria-current="true">実験レポート</a>
+    <a href="../../os/">Future OS</a>
+  </nav>
+</header>
+
+<main id="main" class="report">
+<article>
+  <p class="kicker">試せる実験 ・ 2026 年 12 月 4 日 ・ 音が出ます</p>
+  <h1>AI 動画編集の道具 10 個を、オリジナルのアニメで確かめた（『まちなりフォーリー』）</h1>
+  <p class="lede">Matt Penny さんの動画「10 Github Repos To 10x Your AI Video Editing」（2026 年 12 月 3 日公開）は、Claude に動画を編集させるための道具を 10 個紹介しています。このレポートでは、その道具を手元の Windows で実際に動かし、動画の説明どおりに使えるかを確かめました。</p>
+  <p class="lede">動画の題材は、話し手が顔を出す解説動画です。ここでは日本の読者向けに題材を変え、オリジナルの短いアニメ『まちなりフォーリー』（アバン 24 秒・OP 32 秒）を作りました。効果音は、動画の MMAudio の代わりに新しい ControlFoley を使いました。曲は、ACE-Step 1.5 の代わりに、楽譜を書いてから歌にする YuE2 を使いました。楽譜を書き換えて曲を直せるかも試しています。</p>
+  <p class="lede">下のプレーヤーの絵は動画ファイルではありません。書き出しに使ったのと同じコードで、このページの中で 1 コマずつ描いています。</p>
+
+  <section class="wp" id="player" aria-label="再生プレーヤー">
+    <div class="wp-stage">
+      <div class="hs-screen" role="img"
+        aria-label="夕方の住宅地の踏切を舞台にした短い 3D のアニメ。前半 24 秒のアバンで、主人公の千種ナツメが踏切で電車を待ち、電車の向こうで手を挙げる。後半 32 秒の OP は夕方から夜へ移り、歌詞と役名が入る。流れと歌詞は下に書いてある。">
+        <div class="hs-frame" aria-hidden="true">
+          <div class="stage"></div>
+          <div class="hs-ov" id="hs-title">
+            <div class="logo">
+              <div class="main"><span>ま</span><span>ち</span><span>な</span><span>り</span><span class="accent">フ</span><span class="accent">ォ</span><span class="accent">ー</span><span class="accent">リ</span><span class="accent">ー</span></div>
+              <svg width="1100" height="90" viewBox="0 0 1100 90"><path id="wave" fill="none" stroke="#e2604f" stroke-width="6" stroke-linecap="round" d=""/></svg>
+              <div class="sub">MACHINARI FOLEY</div>
+            </div>
+          </div>
+          <div class="hs-ov" id="hs-op">
+            <div id="credit"><div class="role"></div><div class="name"></div></div>
+            <div id="lyric"></div>
+            <div id="oplogo">
+              <div class="logo">
+                <div class="main"><span>ま</span><span>ち</span><span>な</span><span>り</span><span class="accent">フ</span><span class="accent">ォ</span><span class="accent">ー</span><span class="accent">リ</span><span class="accent">ー</span></div>
+                <div class="sub">MACHINARI FOLEY</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wp-bar">
+      <div class="hs-tools" role="toolbar" aria-label="再生の操作" focusgroup="toolbar wrap">
+        <button type="button" id="play" class="wp-play" aria-disabled="true">再生</button>
+        <button type="button" id="ch-avant" aria-disabled="true">アバンから</button>
+        <button type="button" id="ch-op" aria-disabled="true">OP から</button>
+        <button type="button" id="fit" aria-pressed="false">ページいっぱい</button>
+        <button type="button" id="fullscreen" aria-pressed="false" hidden>全画面</button>
+      </div>
+      <label class="wp-seek">
+        <span class="wp-vh">再生位置</span>
+        <input type="range" id="seek" min="0" max="56" step="0.01" value="0" disabled>
+      </label>
+      <span id="time" class="wp-time" aria-hidden="true">0:00 / 0:56</span>
+      <span id="cut" class="hs-cut">アバン a1</span>
+      <label class="wp-vol">
+        <span>音量</span>
+        <input type="range" id="volume" min="0" max="100" step="1" value="80">
+      </label>
+      <span id="status" class="wp-status" role="status">データを読んでいます…</span>
+    </div>
+  </section>
+  <p class="small">「再生」を押すと音が出ます。音（アバンの効果音と OP の曲をつないだ 1 本、0.9 MB）は、再生を押したときに初めて読みます。人と動きのデータ（約 2.4 MB）は、ページを開いたときに読みます。「ページいっぱい」はブラウザの窓いっぱいに、「全画面」はモニター全体に広げます（Esc で戻ります）。広げている間は、スペースで再生と一時停止、← → で 5 秒、Shift を押しながら ← → で 1 カット動きます。</p>
+
+  <details>
+    <summary>OP の歌詞と役名</summary>
+    <p class="lyrics">鳴らせ まちなり 夕焼けのフォーリー
+拾いあつめた音で 世界を描こう
+わたしの足音も ここにいた しるし
+鳴らせ まちなり 星が降るまで</p>
+    <ul>
+      <li>作詞・脚本・絵・編集: Claude（Opus 5.5）</li>
+      <li>作曲・歌: YuE2（m-a-p）</li>
+      <li>人物: VRoid AvatarSample_B（pixiv）</li>
+      <li>動き: Bandai Namco Research Motiondataset</li>
+      <li>効果音（アバン）: ControlFoley（Xiaomi）</li>
+    </ul>
+  </details>
+
+  <h2 id="summary">動画の要約と、確かめた結果</h2>
+  <p>動画の主張は 1 つです。生の動画を Claude に渡して「編集して」と頼むだけでは、よい結果にならない。道具とスキルを足せば、Claude は動画を編集できるようになる。動画はそのための道具を 10 個、章に分けて紹介しています。3:30〜5:31 は作者の編集ソフト Videro の紹介で、7:30 前後と 12:00 以降は作者の有料の会の案内です。</p>
+  <p>下の表の「ここでしたこと」と「結果」が、この実験で確かめた内容です。効果音と曲の道具は、作者（このサイトの作者）の希望で、別の新しい道具に替えました。理由は道具ごとの節に書きました。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>動画の 10 個の道具と、この実験の結果</caption>
+      <thead><tr><th scope="col">章と道具</th><th scope="col">動画の説明</th><th scope="col">ここでしたこと</th><th scope="col">結果</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0:34 rough-cut</th><td data-label="動画の説明">文字起こしから、言い間違い・撮り直し・無音を切る</td><td data-label="ここでしたこと">手順書どおりに、別の Claude に切らせた。書き起こしは、有料の Deepgram の代わりに手元の faster-whisper を使った</td><td data-label="結果">合成した 41.6 秒の声に仕込んだ失敗 7 個を、全部見つけて切った。残すべき声は削らず、20.0 秒になった</td></tr>
+        <tr><th scope="row">1:35 free-b-roll</th><td data-label="動画の説明">無料の素材サイトと YouTube から素材を探して差し込む</td><td data-label="ここでしたこと">コードを読んだ</td><td data-label="結果">Pixabay・Pexels・Unsplash の API を使う。どれも無料のキーの登録が要る。動画に映る YouTube（yt-dlp）から取る処理は、コードに無い</td></tr>
+        <tr><th scope="row">2:41 motion-graphics</th><td data-label="動画の説明">多くの動きの絵の道具から、頼みに合う物を選ぶ</td><td data-label="ここでしたこと">目録を読み、既定の HyperFrames を直接使った</td><td data-label="結果">アニメの書き出しはすべて HyperFrames で行った（下の節）</td></tr>
+        <tr><th scope="row">5:31 storyboard</th><td data-label="動画の説明">動きの絵を作る前に、静止画の絵コンテで確かめる</td><td data-label="ここでしたこと">OP の歌詞で絵コンテを作り、Windows で起動した</td><td data-label="結果">起動と点検は動いた。日本語の合図が歌詞と合っているかを、点検で確かめられない</td></tr>
+        <tr><th scope="row">6:24 Reverse any video</th><td data-label="動画の説明">ほかの動画の作りを分析し、自分の色と字で作り直す</td><td data-label="ここでしたこと">説明書を読んだ</td><td data-label="結果">HyperFrames Pro（月 25 ドル）とサインインが要り、動画を HeyGen へ送る。有料なので動かしていない</td></tr>
+        <tr><th scope="row">7:46 OpenScreen</th><td data-label="動画の説明">画面の録画に、クリックの位置への拡大を付ける</td><td data-label="ここでしたこと">アバンに拡大を 1 か所入れ、コマンドで書き出した</td><td data-label="結果">書き出せた。取り込みの命令が無いので、設定の JSON を手で書いた</td></tr>
+        <tr><th scope="row">8:41 gaze-correction-cam</th><td data-label="動画の説明">台本を読む目線を、カメラ目線に直す</td><td data-label="ここでしたこと">コードを読んだ</td><td data-label="結果">macOS 14 以降の仮想カメラで、入力はライブのウェブカメラだけ。録画したファイルは処理できない</td></tr>
+        <tr><th scope="row">9:24 RobustVideoMatting</th><td data-label="動画の説明">人を切り抜き、人の後ろに文字や図を置く</td><td data-label="ここでしたこと">アバンの 720 コマを、正解の切り抜きと比べた</td><td data-label="結果">正解との重なり（IoU）は平均 0.83（mobilenetv3）と 0.77（resnet50）。髪の毛先を見落とし、踏切の×印を人と判定した。電車の下に足だけが見えるコマでは、resnet50 が人を見失った</td></tr>
+        <tr><th scope="row">9:59 MMAudio → ControlFoley</th><td data-label="動画の説明">映像に合う効果音を、手元のモデルで作る</td><td data-label="ここでしたこと">ControlFoley に替え、アバンの効果音を作った</td><td data-label="結果">電車の音は、電車が見え始める時刻に出た。警報機の寄りの絵からは鐘の音が出ず、文章だけの指示で作った</td></tr>
+        <tr><th scope="row">10:53 ACE-Step 1.5 → YuE2</th><td data-label="動画の説明">場面に合う BGM を、手元のモデルで作る</td><td data-label="ここでしたこと">楽譜を書いてから歌にする YuE2 に替え、OP の曲を作った</td><td data-label="結果">日本語で歌った（聞き取りの誤り 24 %）。サビの和音を楽譜で書き換えると、変えた所の和音が書き換えたとおりに鳴った</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>動画の説明と、公開されているコードや説明書が食い違う所が 3 つありました。free-b-roll の YouTube、録画した動画の目線の補正、Reverse any video が有料であること、の 3 つです。動画の作者が作った 4 つ（rough-cut・free-b-roll・motion-graphics・storyboard）は、動画の前日（2026 年 12 月 2 日）に公開され、ライセンスの記載がありません。手元で読んで試すことはできますが、このレポートにはそのコードを写していません。</p>
+
+  <h2 id="anime">作ったアニメ『まちなりフォーリー』</h2>
+  <p>動画の題材は、話し手が顔を出して話す解説動画です。この実験では、日本の読者向けに題材をアニメに変えました。主人公の千種ナツメは高校生で、再開発で町が変わる前に、町の音を録音して集めています。アバンでは、夕方の踏切で電車を待つナツメが、通り過ぎる電車の向こうで手を挙げます。OP は同じ町が夕方から夜へ移る 32 秒で、楽譜から作った曲に歌詞と役名を載せました。</p>
+  <p>人物は VRoid のサンプルのモデル（AvatarSample_B）で、動きは Bandai Namco Research の動きのデータを使いました。背景の家・電柱・電線・踏切・電車・空は、3D の形をカメラで画面に写してから、2D で塗っています。人物だけを WebGL2 で描き、背景の層・人物の層・手前の層の 3 枚を重ねます。人物と題名の名前は、同じ名前の人物や作品が無いことを検索で確かめました。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>カットの一覧（OP の 1 小節は 240 / 166 ＝ 約 1.45 秒）</caption>
+      <thead><tr><th scope="col">カット</th><th scope="col">時間</th><th scope="col">写るもの</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">アバン a1</th><td data-label="時間" class="num">0〜3.5 秒</td><td data-label="写るもの">夕焼けの空と電線から、道へカメラが下りる</td></tr>
+        <tr><th scope="row">アバン a2</th><td data-label="時間" class="num">3.5〜8.5 秒</td><td data-label="写るもの">歩くナツメの後ろから付いていく</td></tr>
+        <tr><th scope="row">アバン a3</th><td data-label="時間" class="num">8.5〜11 秒</td><td data-label="写るもの">警報機の寄り。灯が交互に光り、遮断棒が下りる</td></tr>
+        <tr><th scope="row">アバン a4</th><td data-label="時間" class="num">11〜17.6 秒</td><td data-label="写るもの">線路の向こうから。待つナツメの前を電車が通り過ぎる</td></tr>
+        <tr><th scope="row">アバン a5</th><td data-label="時間" class="num">17.6〜22 秒</td><td data-label="写るもの">夕日を受けて手を挙げ、笑う</td></tr>
+        <tr><th scope="row">題名</th><td data-label="時間" class="num">22〜24 秒</td><td data-label="写るもの">『まちなりフォーリー』の札</td></tr>
+        <tr><th scope="row">OP o1・o2</th><td data-label="時間" class="num">0〜4 小節</td><td data-label="写るもの">警報機を見上げる。後ろ姿から、カメラが空を見上げる</td></tr>
+        <tr><th scope="row">OP o3</th><td data-label="時間" class="num">4〜8 小節</td><td data-label="写るもの">サビの 1 行目。夕日を背に走ってくる</td></tr>
+        <tr><th scope="row">OP o4</th><td data-label="時間" class="num">8〜12 小節</td><td data-label="写るもの">横から付いて歩く</td></tr>
+        <tr><th scope="row">OP o5・o6</th><td data-label="時間" class="num">12〜16 小節</td><td data-label="写るもの">夜。足もとの寄りと、夜の踏切。後ろを灯りの点いた電車が流れる</td></tr>
+        <tr><th scope="row">OP o7・o8</th><td data-label="時間" class="num">16〜22 小節</td><td data-label="写るもの">星空を背に呼びかけて手を挙げる。カメラが星空へ上がり、題名が 1 字ずつ出る</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="flow">作り方の流れ</h2>
+  <ol class="steps">
+    <li><strong>演出を関数で書く</strong>カットごとに、時刻を渡すとその瞬間のカメラ・人物の位置と動き・光を返す関数を書きます（js/film/avant.mjs と op.mjs）。キーフレームは使いません。</li>
+    <li><strong>ブラウザで描く</strong>背景・人物・手前の 3 枚を重ねて描きます。髪とスカートの揺れは 1/60 秒ごとに計算し、どの時刻から描き始めても同じ絵になるようにしました（試験 6 件）。</li>
+    <li><strong>HyperFrames で書き出す</strong>同じコードを HyperFrames の作品にして、1920×1080・30 コマの MP4 にします。測るために、人物だけを緑の地に描いた版と、歌詞の無い版も書き出します。</li>
+    <li><strong>効果音を作る</strong>書き出したアバンの映像を ControlFoley に渡し、映像と文章から効果音を作ります。鐘と夕方の町の音は文章だけで作り、ffmpeg で 1 本に混ぜます。</li>
+    <li><strong>曲を作る</strong>歌詞と曲の雰囲気を YuE2 に渡すと、楽譜を書いてから歌入りの音にします。楽譜のサビの和音を書き換え、もう一度音にしました。</li>
+    <li><strong>点検して直す</strong>書き出した映像から 16 枚の静止画を抜き、別の Claude（点検係）が絵だけを見て欠点を数えます。指摘を直して書き出し直しました。</li>
+    <li><strong>道具で測る</strong>RVM・rough-cut・storyboard・OpenScreen を、書き出した映像と音で動かして測ります。</li>
+    <li><strong>ページで再生する</strong>このページのプレーヤーは、書き出しと同じコードで絵を描き、効果音と曲をつないだ音を合わせて鳴らします。</li>
+  </ol>
+
+  <h2 id="tools">道具ごとの結果</h2>
+
+  <h3 id="hyperframes">HyperFrames（motion-graphics の既定の道具）</h3>
+  <p>HyperFrames は、HTML で書いた作品を Chrome で 1 コマずつ撮り、MP4 にする道具です（Apache-2.0）。0.10.10 を入れ、使用状況の送信と更新の確認は、環境変数で止めました。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>最後の版の書き出しの時間（1920×1080、30 コマ）</caption>
+      <thead><tr><th scope="col">作品</th><th scope="col">長さ</th><th scope="col">書き出しの時間</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">アバン</th><td class="num">24 秒（720 コマ）</td><td class="num">69 秒</td></tr>
+        <tr><th scope="row">アバン（人物だけ、緑の地）</th><td class="num">24 秒</td><td class="num">53 秒</td></tr>
+        <tr><th scope="row">OP</th><td class="num">32 秒（960 コマ）</td><td class="num">94 秒</td></tr>
+        <tr><th scope="row">OP（歌詞なし）</th><td class="num">32 秒</td><td class="num">80 秒</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>困った点は 2 つありました。</p>
+  <ul>
+    <li>作品のファイルをプロジェクトの外に置くと、エラーを出さずに終わり、MP4 が作られませんでした。詳しい出力に <code>--include-outside-files</code> を付けるよう書かれていて、付けると書き出せました。</li>
+    <li>HyperFrames は作品の場所を根にしてファイルを配るので、図鑑の人物のデータ（<code>../../../data</code>）が 404 になりました。プロジェクトの中にジャンクションを作って読ませました。</li>
+  </ul>
+
+  <h3 id="foley">効果音: MMAudio の代わりに ControlFoley</h3>
+  <p>作者は以前に MMAudio を試し、結果に満足しませんでした。そこで、2026 年 12 月の時点で手元で動く効果音の AI を、調べ物の係（別の Claude）に探させました。候補の上位 3 つは次のとおりです。数字はどれも論文の著者が測った値です。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>効果音の AI の候補（2026 年 12 月）</caption>
+      <thead><tr><th scope="col">候補</th><th scope="col">特徴</th><th scope="col">気になる点</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">ControlFoley（Xiaomi、2026 年 4 月）</th><td data-label="特徴">映像・文章・手本の音を組み合わせて指示できる。著者の聞き比べでは、意味・タイミング・音質の 3 項目とも MMAudio より高い評価（4.29・4.31・3.95 と 3.77・3.95・3.54）</td><td data-label="気になる点">重み 16.7 GB、非営利のみ（CC BY-NC 4.0）。古い torch に固定され、必要な GPU のメモリは書かれていない</td></tr>
+        <tr><th scope="row">HunyuanVideo-Foley（Tencent、2025 年 8 月）</th><td data-label="特徴">48 kHz、最長 15 秒</td><td data-label="気になる点">ライセンスが EU・英国・韓国での利用を除き、作った音への表示も求める。Windows での導入の失敗の報告がある</td></tr>
+        <tr><th scope="row">Woosh（Sony AI、2026 年 3 月）</th><td data-label="特徴">新しい torch で入る。著者の比べでは、音の質の指標が MMAudio より良い</td><td data-label="気になる点">映像とのずれの指標は MMAudio より大きい。非営利のみ</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>ControlFoley を選びました。導入では、指定の torch 2.5.1（CUDA 12.1）が手元の RTX 5060 Ti で動かないため、CUDA 12.8 の torch 2.8.0 に替えました。bf16 で動かすと、モデルの読み込みに約 95 秒、5〜8 秒の音 1 本に 13〜17 秒かかりました。GPU のメモリは、映像つきで 10.1 GB です。fp32 では 23 GB が必要になり、16 GB の GPU からあふれて失敗しました。</p>
+  <p>アバンの映像を切り分けて渡し、効果音を 27 本作りました。分かったことは次のとおりです。</p>
+  <ul>
+    <li><strong>電車</strong>: 映像と文章を渡した 8 秒の音では、電車の音が 11.06 秒から始まりました。絵で電車が見え始めるのは 11.0 秒で、ほぼ合っています。</li>
+    <li><strong>警報機の鐘</strong>: 警報機の寄り（8.5〜11 秒）を渡しても、鐘の音は出ませんでした。文章だけで「日本の踏切の警報機の音」と頼むと、鐘らしい音が出たので、これを 7.4 秒から重ねました。</li>
+    <li><strong>足音</strong>: 足の速さから求めた着地の時刻 8 回と、音の立ち上がりの時刻を比べました。偶然でも合う割合を差し引くと、映像を渡しても、足音が着地に合うとは言えませんでした。乱数の種を変えると、結果も大きく変わりました。</li>
+    <li><strong>電車が去る場面</strong>: 6 秒の音がほぼ無音（平均 −64 dB）になり、使いませんでした。</li>
+  </ul>
+  <p>使った 4 本を ffmpeg で 1 回で混ぜ、音量を −18 LUFS にそろえました。上のプレーヤーのアバン（0〜24 秒）で聞けます。</p>
+
+  <h3 id="music">曲: ACE-Step 1.5 の代わりに YuE2</h3>
+  <p>作者の希望は「楽譜か MIDI から曲を作り、あとで直せる AI」でした。調べ物の係が見つけた YuE2（M-A-P ほか、2026 年 9 月）は、歌詞と曲の雰囲気から、まず楽譜（ABC 記譜）を書き、その楽譜から歌入りの音を作ります。書き換えた楽譜を渡すと、その楽譜で曲全体を作り直します。</p>
+  <p>著者の比べ（WildSongBench）では、YuE2 が 6.73 点、Suno v5 が 6.87 点、ACE-Step 1.5 が 6.01 点です。日本語の歌にも対応すると紹介した日本の記事（GIGAZINE、2026 年 9 月 11 日）がある一方で、モデルの説明に書かれた言語は中国語と英語だけでした。そこで、日本語で歌えるかを確かめることを、この節の中心にしました。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>作った 3 本（RTX 5060 Ti 16 GB、GPU のメモリは最大 10.8 GB）</caption>
+      <thead><tr><th scope="col">版</th><th scope="col">曲の長さ</th><th scope="col">作る時間</th><th scope="col">歌詞の聞き取りの誤り</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">漢字かな交じりの歌詞</th><td class="num">98.3 秒</td><td class="num">175.9 秒</td><td class="num">24.4 %</td></tr>
+        <tr><th scope="row">ひらがなの歌詞</th><td class="num">87.8 秒</td><td class="num">171.0 秒</td><td class="num">30.7 %</td></tr>
+        <tr><th scope="row">1 本目の楽譜のサビの和音を書き換えた版</th><td class="num">98.0 秒</td><td class="num">160.3 秒</td><td class="num">24.4 %</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>聞き取りの誤りは、歌の部分（12.5〜94.8 秒）を faster-whisper で書き起こし、ひらがなにそろえてから、正しい歌詞との文字の違いを数えた割合です。「まちなり」は「間違い」「まじない」、「踏切」は「振り切り」「吹雪」と聞き取られました。前奏まで書き起こすと、歌に無い英文が出てきて測れませんでした。テンポは 168 を頼みましたが、楽譜には 166 と書かれ、音の拍から測っても 166 前後でした。</p>
+  <p>楽譜で直せるかを確かめるため、サビの 3 行の和音を、いわゆる王道進行（キー E♭ で A♭maj7 → B♭7 → Gm7 → Cm7）に書き換えました。書き換えた所は 9 か所で、そのうち 3 か所は 7 の音を足しただけなので、三和音は変わりません。和音の区間ごとに、音の高さの成分（クロマ）を 24 種類の三和音と比べました。</p>
+  <ul>
+    <li>三和音が変わる 6 か所は、書き換えた楽譜の音では 6 か所とも新しい和音に近くなりました。元の楽譜の音では、6 か所とも元の和音のままでした。</li>
+    <li>曲全体で、音が楽譜の和音と合う割合は、元の版で 60 %、書き換えた版で 66 % でした。</li>
+  </ul>
+  <div class="listen">
+    <figure>
+      <figcaption>サビ 8 小節: 元の楽譜</figcaption>
+      <audio controls preload="none" src="media/chorus-before.m4a"></audio>
+      <p class="small">11.6 秒・190 KB</p>
+    </figure>
+    <figure>
+      <figcaption>サビ 8 小節: 和音を王道進行に書き換えた楽譜</figcaption>
+      <audio controls preload="none" src="media/chorus-after.m4a"></audio>
+      <p class="small">11.6 秒・190 KB</p>
+    </figure>
+  </div>
+  <p>OP には、書き換えた版の 43 小節目（62.2 秒）からの 32 秒を使いました。楽譜は <a href="music/op-kanji.abc">元の版</a> と <a href="music/op-oudou.abc">書き換えた版</a> を置いています。</p>
+
+  <h3 id="rvm">RobustVideoMatting（人の切り抜き）</h3>
+  <p>RVM は、実写の人を切り抜くための道具です（GPL-3.0、2021 年）。リポジトリが指定する torch 1.9 ではなく、手元の torch 2.11（CUDA 12.8）で動かしました。アバンの 720 コマで、RVM が人と判定した所と、人物だけを緑の地に描いた正解を比べました（960×540）。</p>
+  <ul>
+    <li>人物が画面の 0.1 % 以上に写るコマでは、正解との重なり（IoU、1 が完全に一致）を数えました。人物が写らないコマでは、誤って人と判定した面積を数えました。</li>
+    <li>電車に隠れた部分は、正解からも除きました。題名の札（22〜24 秒）は、白い札が人物を覆うので数えていません。</li>
+  </ul>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>正解との重なり（最後の版、カットごとの平均と最小）</caption>
+      <thead><tr><th scope="col">カット</th><th scope="col">mobilenetv3（15 MB）</th><th scope="col">resnet50（108 MB）</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">a2 後ろから歩く（150 コマ）</th><td data-label="mobilenetv3" class="num">0.821（最小 0.672）</td><td data-label="resnet50" class="num">0.824（最小 0.764）</td></tr>
+        <tr><th scope="row">a4 電車の向こう（人の写る 122 コマ）</th><td data-label="mobilenetv3" class="num">0.785（最小 0.503）</td><td data-label="resnet50" class="num">0.612（最小 0）</td></tr>
+        <tr><th scope="row">a4 のうち、電車の下に足だけが見える 41 コマ</th><td data-label="mobilenetv3" class="num">0.745</td><td data-label="resnet50" class="num">0.235</td></tr>
+        <tr><th scope="row">a5 手を挙げる（132 コマ）</th><td data-label="mobilenetv3" class="num">0.879（最小 0.802）</td><td data-label="resnet50" class="num">0.850（最小 0.772）</td></tr>
+        <tr><th scope="row">3 カットの重み付きの平均</th><td data-label="mobilenetv3" class="num">0.829</td><td data-label="resnet50" class="num">0.768</td></tr>
+        <tr><th scope="row">人のいない a1 で、人と判定した面積</th><td data-label="mobilenetv3" class="num">画面の 0.94 %</td><td data-label="resnet50" class="num">0 %</td></tr>
+        <tr><th scope="row">速さ（GPU）</th><td data-label="mobilenetv3" class="num">毎秒 33 コマ</td><td data-label="resnet50" class="num">毎秒 37 コマ</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure>
+    <img src="img/rvm-sign.webp" width="960" height="540" alt="後ろから見たナツメの重ね絵。頭の後ろに重なる踏切の×印が赤く塗られ、髪の毛先の一部が青く塗られている。" loading="lazy">
+    <figcaption>6.5 秒（mobilenetv3）。赤は RVM が人と判定したが人でない所、青は人なのに見落とした所。頭の後ろに重なる踏切の×印を、人と判定しています。</figcaption>
+  </figure>
+  <figure>
+    <img src="img/rvm-legs.webp" width="928" height="220" alt="電車の車両の間の下から、膝から下だけが見えるナツメの重ね絵を 2 枚並べたもの。左は足に色が付いていない。右は足が青く塗られている。" loading="lazy">
+    <figcaption>14.0 秒。左が mobilenetv3（重なり 0.711）、右が resnet50（0.286）。人物は画面の 0.3 % です。resnet50 は足を人と判定せず、青（見落とし）になりました。</figcaption>
+  </figure>
+  <p>髪の房とリボンの見落としは、どの版でも出ました。2 つの重みの差は、a4 で電車の下に足だけが見えるコマ（人物が画面の 0.25 % 前後）に集中しました。mobilenetv3 は小さな足も拾いましたが、resnet50 は多くのコマで足を見失いました。電車が来る前の全身のコマでは、resnet50 のほうが少し高い値でした（0.822 と 0.799）。</p>
+  <p>a4 の値は、前の版と比べられません。4 回目の点検の後にカメラを高くし、電車の下から見える部分が変わったためです。前の版では、車輪の明るい縁を人と判定する誤りも出ていました。最後の版で確かめた 13.9 秒と 14.0 秒の重ね絵では、車輪は人と判定されていません。</p>
+
+  <h3 id="roughcut">rough-cut（言い間違いと無音を切る）</h3>
+  <p>アニメには話し手がいないので、試験用の声を作りました。次回予告の台詞を手元の Irodori-TTS で合成し、話し手がよくする失敗を 7 個仕込んだ 41.6 秒の音です。台本は無く、rough-cut の手順書どおりに、別の Claude に切る所を決めさせました。その Claude には、どこに失敗を仕込んだかを見せていません。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>仕込んだ失敗と、切れた割合</caption>
+      <thead><tr><th scope="col">失敗</th><th scope="col">位置</th><th scope="col">切れた割合</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">頭の無音</th><td class="num">0〜2.40 秒</td><td class="num">95.7 %</td></tr>
+        <tr><th scope="row">途中の長い間（1.8 秒）</th><td class="num">4.75〜6.55 秒</td><td class="num">96.3 %</td></tr>
+        <tr><th scope="row">言いかけてやめた文</th><td class="num">6.55〜10.59 秒</td><td class="num">100 %</td></tr>
+        <tr><th scope="row">言い直しの合図「あ、ごめん、もう一回。」</th><td class="num">11.09〜13.52 秒</td><td class="num">100 %</td></tr>
+        <tr><th scope="row">撮り直す前の回</th><td class="num">22.75〜26.94 秒</td><td class="num">100 %</td></tr>
+        <tr><th scope="row">つっかえ「じ、じかい……」</th><td class="num">32.10〜33.68 秒</td><td class="num">100 %</td></tr>
+        <tr><th scope="row">末尾の無音</th><td class="num">39.06〜41.56 秒</td><td class="num">96.4 %</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>残すべき声 5 本は 1 本も削らず、41.6 秒が 20.0 秒になりました。声と声の間には、0.16〜0.30 秒の自然な間が残りました。作業の時間は 4 分 33 秒です。</p>
+  <div class="listen">
+    <figure>
+      <figcaption>切る前（41.6 秒）</figcaption>
+      <audio controls preload="none" src="media/roughcut-raw.m4a"></audio>
+      <p class="small">合成の声に、失敗を 7 個仕込んだもの・340 KB</p>
+    </figure>
+    <figure>
+      <figcaption>rough-cut の手順で切った後（20.0 秒）</figcaption>
+      <audio controls preload="none" src="media/roughcut-cut.m4a"></audio>
+      <p class="small">ffmpeg で 1 回で切ったもの・160 KB</p>
+    </figure>
+  </div>
+  <p>困った点は次のとおりです。</p>
+  <ul>
+    <li>faster-whisper の単語の時刻が、句読点の後で 0.3〜0.5 秒遅れました。手順書のとおり、切る位置の前後だけ無音を調べて合わせることで、この遅れは結果に出ませんでした。</li>
+    <li>仕込んだ小さな環境音（約 −52 dB）のため、無音の判定は −30 dB にする必要がありました。</li>
+    <li>声も失敗も合成なので、実際に撮った声の失敗より見つけやすかった可能性があります。</li>
+  </ul>
+
+  <h3 id="storyboard">storyboard（絵コンテで確かめる）</h3>
+  <p>OP の曲を faster-whisper で書き起こし、歌詞の 4 行・クレジット・題名の 6 つの部品で絵コンテを作りました。Windows で、起動（serve）・点検（check）・自己試験（selftest）は動きました。動画の作者の別の製品の設定ファイル（Video Manifest）が要るので、最小のものを自分で書きました。</p>
+  <figure>
+    <img src="img/storyboard.webp" width="1200" height="1050" alt="storyboard の画面。クレジット、歌詞の 4 行、題名のカードが並び、日本語の台詞は 1 字ずつ間を空けて表示されている。" loading="lazy">
+    <figcaption>storyboard の画面（OP の絵コンテ）。日本語の台詞が 1 字ずつ空いて表示されます。</figcaption>
+  </figure>
+  <p>日本語では 4 つの問題がありました。</p>
+  <ul>
+    <li>Windows の既定の文字コード（cp932）のままだと、設定ファイルを読めずに止まります。UTF-8 のモードで動かしました。</li>
+    <li>点検で、絵の合図の言葉が台詞にあるかを比べるとき、英数字以外の文字を消してから比べます。日本語の合図は空の文字になるので、歌に無い言葉を合図にした案も点検を通りました。</li>
+    <li>話し手の顔を文字で隠さない決まりは、小窓のウェブカメラの範囲だけが対象です。全画面のアニメの人物の顔に歌詞が重なっても、点検では見つかりません。</li>
+    <li>日本語の台詞が、上の絵のように 1 字ずつ空いて表示されます。</li>
+  </ul>
+  <p>コメントから新しい案を作る機能（revise.py は Claude Code を呼ぶ）と、動画の作者の編集ソフトとの連携は、試していません。</p>
+
+  <h3 id="openscreen">OpenScreen（拡大の演出）</h3>
+  <p>OpenScreen は、画面の録画と編集のアプリです（MIT、v2.4.0）。元のリポジトリは止まり、別の開発者が続けています。署名の無い Windows 用の exe（179 MB）を、インストールせずに展開して使いました。コマンドで書き出す機能（export）があります。</p>
+  <p>取り込みの命令が無いので、プロジェクトの JSON を手で書き、アバンの 4.2〜8.2 秒に 1.8 倍の拡大を入れました。既定の設定では、画面録画向けの壁紙・余白・角丸・影が付きます。アプリの中のファイルを調べて設定の名前を見つけ、0 にしました。</p>
+  <figure>
+    <img src="img/openscreen.webp" width="1610" height="450" alt="アバンの 2 コマを左右に並べた図。左は拡大する前の道の全体、右は 1.8 倍に拡大した後で、歩くナツメの頭の上が画面の外に切れている。" loading="lazy">
+    <figcaption>OpenScreen の書き出し。左が 3.0 秒（拡大の前）、右が 6.5 秒（拡大中）。焦点を固定したので、歩く人物の頭が切れます。</figcaption>
+  </figure>
+  <p>拡大の焦点は、固定するか、録画中のマウスの位置を追うかを選べます。アニメにはマウスの記録が無いので固定にしました。その結果、歩いて動く人物の頭が画面の外に出ました。OpenScreen は画面録画のための道具なので、アニメの拡大には、作品の側でカメラを動かすほうが合っていました。</p>
+
+  <h3 id="readonly">コードと説明書を読むだけにした 3 つ</h3>
+  <ul>
+    <li><strong>free-b-roll</strong>: Pixabay・Pexels・Unsplash の 3 つの API のキーを読み、無いキーの取り先は飛ばします。キーは無料ですが、作者の名前での登録が要るので、作っていません。動画に映る YouTube（yt-dlp）から取る処理は、公開されたコードにありません。</li>
+    <li><strong>Reverse any video</strong>: HyperFrames のスキルで、HyperFrames Pro（月 25 ドル）とサインインが必要です。分析のために動画を HeyGen へ送ります。説明書には「使う権利のある動画だけに使う」とあります。有料の契約と外部への送信は、頼まれた範囲を超えるので動かしていません。</li>
+    <li><strong>gaze-correction-cam</strong>: macOS 14 以降で動く仮想カメラです。入力はライブのウェブカメラだけ（<code>cv2.VideoCapture</code> にカメラの番号を渡す）で、録画したファイルを読む処理がありません。macOS の部品にも依存するので、Windows では動きません。</li>
+  </ul>
+
+  <h2 id="critic">点検係との直し</h2>
+  <p>書き出した映像から、アバンと OP の 8 枚ずつを抜き、点検係（別の Claude）に見せました。点検係には作り方を伝えず、絵だけを見て、テレビアニメとして放送できるかの基準で欠点を数えさせました。</p>
+  <div class="table-wrap" tabindex="0">
+    <table class="stack">
+      <caption>点検の回ごとの点数（10 点満点）と、直したこと</caption>
+      <thead><tr><th scope="col">回</th><th scope="col">アバン</th><th scope="col">OP</th><th scope="col">主な指摘と、次の版で直したこと</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1 回目</th><td data-label="アバン" class="num">5</td><td data-label="OP" class="num">4</td><td data-label="主な指摘と直したこと">腕を広げたまま立つ・歌詞が人物に重なる・片腕を前に伸ばしたまま歩く・遮断棒が警報機を突き抜ける・電車の車輪が大きな円盤 1 枚・夕日なのに長い影が無い・同じ形の家が並ぶ。立ち姿の動きを替え、カメラを組み直し、遮断機・電車・影・家の種類を作り直した</td></tr>
+        <tr><th scope="row">2 回目</th><td data-label="アバン" class="num">6</td><td data-label="OP" class="num">5</td><td data-label="主な指摘と直したこと">電車の前で電線が途中で切れる・流れる線が傷に見える・車体の下が空いている・夜なのに人物が明るい・人物に長い影が無い・クレジットが背景に重なって読みにくい。電車に隠れる電線を描かないようにし、流れる線を太く短くし、台車を足し、夜の色を暗くし、人物の影を伸ばし、クレジットの下に帯を敷いた</td></tr>
+        <tr><th scope="row">3 回目</th><td data-label="アバン" class="num">5</td><td data-label="OP" class="num">6</td><td data-label="主な指摘と直したこと">雲が同じ大きさの丸の列で、底が直角に切れる・人物の影が丸だけで周りに明るい輪がある・逆光なのに人物の正面が明るい・車両の間の幌に上半身が隠れる・足回りとレールがおもちゃに見える。雲の丸の大きさを変えて段を付け、底の帯の端を丸めた。明るい輪は自動販売機の足元の明かりだったので、夕方は小さく薄くした。靴の下に濃い影を足した</td></tr>
+        <tr><th scope="row">4 回目</th><td data-label="アバン" class="num">5</td><td data-label="OP" class="num">6.5</td><td data-label="主な指摘と直したこと">車両の間でスカートと手が車体の手前に出て、電車にめり込んで見える（重大）・雲の平らな帯が雲からはみ出す・車輪が多角形に見える・踏切の路面のレールが読めない・逆光なのに正面が明るい・歌詞が「星が降るまで」なのに星が少ない・歌詞の「ここにいたしるし」に区切りが無い。絵を層に分けて調べると、描く順番は正しく、車体の裾の線がナツメの位置でスカートの裾と指先の高さ（0.74 m）を通っていた。カメラを 1.3 m から 1.6 m に上げてこの線を膝の上（0.56 m）へ移し、幌を車体の裾まで下げた。雲は作り直し（下の段落）、車輪を 16 角形から 40 角形にした。夜の小さい星を大きく濃くし、OP のカット 7 の雲を 10 個から 4 個に減らし、歌詞を「ここにいた しるし」と区切った</td></tr>
+        <tr><th scope="row">5 回目</th><td data-label="アバン" class="num">6</td><td data-label="OP" class="num">5</td><td data-label="主な指摘と直したこと">重大は無し。雲の底の帯が雲より左右に長く、空に浮いた板に見える・OP のほとんどのカットが同じ踏切で、アバンの構図を繰り返す・夜の人物が夕方と同じ明るさで背景から浮く・光の輪だけがあり、元の月が見えない・靴の底が歌詞の帯に接する・電車の足回りと奥の家が何か分からない。帯をやめて雲の底の線より下を切り、底を平らにした。夜のカットに月の向きを渡して月を空に出し、夜の人物の色を暗くし、カメラの向きを下げて靴と歌詞の帯の間を空けた（最後の版）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>5 回の点検で、点数は 4〜6.5 点の間にとどまりました。直した所の多くは次の回で言われなくなりましたが、毎回、前の回に無かった指摘が出ました。5 回目の OP の減点は、カットの構成（同じ踏切の繰り返し）によるもので、絵の細部を直しても上がりません。「テレビアニメとして放送に出せるか」の基準で、最後に見せた版は 10 点満点の 5〜6 点です。最後の版（雲の底・月・夜の人物の色を直した版）は、点検係に見せていません。</p>
+  <p>電線が途中で切れる問題は、原因が 2 つありました。カメラのすぐ近くを通る電線を、カメラの後ろの点を捨てて途中で止めていたことと、電線を電車より後に描いていたことです。前者はカメラの手前の面で線を切ってから引くようにし、後者はカメラから見て電車に隠れる部分を描かないようにしました。どちらも試験を足しました（tests/henshu-world.test.mjs）。</p>
+  <p>雲には、点検係が見つけていない不具合もありました。プレーヤーで確かめたとき、アバンの 2.48 秒で「Maximum call stack size exceeded」が出ていました。原因は 2 つです。雲の端がカメラの真横近くに来ると、画面の座標がとても大きくなり、雲 1 つの丸の数が数千に増えていました。また、画面の外の雲を飛ばすときに乱数を引く順番がずれ、後ろの雲の形がコマごとに変わっていました（v5 と v6 の最初のカットで、雲が飛んで見えた所です）。雲ごとに乱数を分け、丸の数をカメラに関係しない数にし、画面の外の丸を捨てるようにしました。「どのコマでも描き終わる」「隣のコマで雲が 40 px 以上飛ばない」の 2 つの試験を足し、直す前のコードで 2 つとも失敗することを確かめてあります。</p>
+  <p>直さなかった指摘もあります。点検係は静止画だけを見るので、動かすと見えない物も数えます。</p>
+  <ul>
+    <li>3 回目の「幌に上半身が隠れる」は、はじめ「幌が彼女の前を通るのは 1 コマだけ」として直しませんでした。この判断は誤りでした。4 回目に層を分けて調べると、幌だけでなく車体の裾の線が、電車が通る間ずっとスカートの裾に重なっていました（上の表の 4 回目）。</li>
+    <li>「遮断棒の線路側に立って見える」（点検係も「不確か」とした）: 足の位置は、手前の遮断機の柱より彼女の側にあり、踏切の外で待っています。</li>
+    <li>3 回目の「足もとの明るい輪」のうち OP の 1 か所は、画素の色を測ると、影の楕円は道より暗く、周りの長い影がさらに暗いために明るく見えていました。</li>
+  </ul>
+
+  <h2 id="cost">かかった時間とトークン</h2>
+  <p>作業は 2026 年 12 月 4 日 20:10 に始め、12 月 5 日 01:15 ごろにこのページを書き終えました（約 5 時間）。数字は 01:13 の時点のものです。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>メインの会話（Claude Opus 5.5）</caption>
+      <thead><tr><th scope="col">項目</th><th scope="col">量</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">応答の回数</th><td class="num">818 回</td></tr>
+        <tr><th scope="row">道具の呼び出し</th><td class="num">1,001 回</td></tr>
+        <tr><th scope="row">出力のトークン</th><td class="num">788,953</td></tr>
+        <tr><th scope="row">キャッシュへの書き込み</th><td class="num">2,430,301</td></tr>
+        <tr><th scope="row">キャッシュからの読み込み</th><td class="num">212,587,089</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>読み込みが桁違いに多いのは、応答のたびに、それまでの会話をまとめて読み直すためです。会話が長くなるほど、1 回の応答で読む量が増えます。</p>
+  <div class="table-wrap" tabindex="0">
+    <table>
+      <caption>別の Claude に任せた作業（合計 1,668,522 トークン）</caption>
+      <thead><tr><th scope="col">作業</th><th scope="col">トークン</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">効果音の道具の調べ</th><td class="num">233,005</td></tr>
+        <tr><th scope="row">曲の道具の調べ</th><td class="num">185,930</td></tr>
+        <tr><th scope="row">動画の 10 個のリポジトリの確かめ</th><td class="num">83,697</td></tr>
+        <tr><th scope="row">rough-cut で切る所を決める（目隠し）</th><td class="num">124,572</td></tr>
+        <tr><th scope="row">記録から事実を抜き出す</th><td class="num">354,202</td></tr>
+        <tr><th scope="row">点検係（5 回）</th><td class="num">687,116</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>ダウンロード: 約 35 GB（ControlFoley の重み 16 GB、YuE2 の重み 約 7 GB、Whisper large-v3 約 3 GB ほか）。MMAudio と ACE-Step は取得していません。</li>
+    <li>重い処理の時間（RTX 5060 Ti 16 GB の PC）: ControlFoley は読み込み 93〜101 秒、1 本 13〜17 秒。YuE2 は 1 曲 160〜176 秒。RVM はアバンの 720 コマで約 20 秒。HyperFrames の書き出しは 4 本で約 5 分。</li>
+  </ul>
+
+  <h2 id="todo">まだできていないこと</h2>
+  <ul>
+    <li>作者がアニメ・効果音・曲を聞いて付ける 5 段階の評価。</li>
+    <li>点検係に言われて、まだ直していないこと。
+      <ul>
+        <li>踏切の路面が肌色の帯 4 本に見え、レールだと読み取りにくい。</li>
+        <li>逆光の場面で、人物の縁に光（リムライト）が無く、正面が明るく見える。</li>
+        <li>OP の靴の寄りで、靴の形の角と布の模様が粗い。</li>
+        <li>OP の 14.0 秒で、手前の柱が画面の右の 2 割をふさぐ。</li>
+        <li>画面の隅に、家の屋根や柱の欠片が写る（OP の 1.4 秒と 31.0 秒）。</li>
+        <li>アバンの 5.5 秒で、踏切の×印が頭のすぐ横に重なり、髪飾りに見える。</li>
+        <li>アバンの 5.5 秒で、人物の影が丸だけに見える。</li>
+        <li>電車の床下の機器が少なく、台車が円盤と箱だけに見える。</li>
+        <li>OP のほとんどのカットが同じ踏切で、アバンの構図（警報灯の寄り、後ろ姿、電車、手を挙げる）を繰り返す。</li>
+        <li>アバンの 9.5 秒で、奥の家の壁が透けて見え、何の建物か分からない。</li>
+        <li>アバンの 16.5 秒と OP の 21.5 秒で、遮断棒の先がちょうど人物の腕の位置で終わる。</li>
+        <li>同じ木・植木鉢・塀が等間隔に並ぶ。</li>
+        <li>人物の輪郭が背景より柔らかく、靴底の模様がぼやける。</li>
+      </ul>
+    </li>
+    <li>アバンの足音は、着地の時刻に合わせていません。ControlFoley が作った歩く音を、そのまま使っています。</li>
+    <li>OP には効果音を入れていません（曲だけです）。</li>
+    <li>MMAudio と ACE-Step 1.5 は、同じ条件で動かしていません。そのため、替えた道具との良し悪しは、この実験では言えません。</li>
+    <li>rough-cut は合成の声だけで試しました。storyboard のコメントから案を作る機能は試していません。free-b-roll・Reverse any video・視線補正は動かしていません。</li>
+    <li>プレーヤーは Chrome（画面なし・音なし）で確かめました。Safari・Firefox・スマートフォンでは、まだ確かめていません。</li>
+  </ul>
+
+  <h2 id="conclusion">まとめ（動画の主張と比べて）</h2>
+  <ul>
+    <li>動画の 10 個のうち、7 個は Windows の手元で動かして確かめました（効果音と曲は別の道具に替えた）。残りの 3 個は、有料、macOS とライブの映像だけ、キーの登録が要る、のどれかで動かしていません。</li>
+    <li>動画の説明と公開されている物が違う所が 3 つありました。YouTube から素材を取る処理、録画した動画の目線の補正、Reverse any video が無料でないこと、です。</li>
+    <li>アニメの編集では、書き出し（HyperFrames）と、無音や言い間違いを切る手順（rough-cut）は、そのまま使えました。人の切り抜き（RVM）は使えましたが、正解との重なりは 0.77〜0.83 で、髪の房の見落としと、×印を人と判定する所がありました。小さく一部だけが見える人は、重みによっては見失いました。</li>
+    <li>効果音は、電車のような大きな出来事の時刻には合いましたが、足音や警報機の寄りには合いませんでした。曲は、楽譜の和音を書き換えて作り直すと、書き換えたとおりの和音で鳴りました。日本語の歌の聞き取りの誤りは 24 % でした。</li>
+    <li>作者の問い「この動画を超えられるか」には、曲の点で 1 つ答えられます。動画の ACE-Step 1.5 の紹介には無い「楽譜を直して作り直す」流れが、手元の GPU（16 GB）で成り立ちました。効果音は、MMAudio と同じ条件で比べていないので、この実験では答えられません。</li>
+  </ul>
+
+  <h2 id="credits">ライセンスとクレジット</h2>
+  <ul>
+    <li>アニメの脚本・作詞・絵・編集のコード: Claude（Opus 5.5）。</li>
+    <li>人物: VRoid AvatarSample_B（pixiv の VRoid Project）。図鑑と同じデータ（data/vroid-b.js）を使っています。</li>
+    <li>動き: Bandai Namco Research Motiondataset（CC BY-NC 4.0）。</li>
+    <li>効果音: ControlFoley（Xiaomi、重みは CC BY-NC 4.0）で作りました。</li>
+    <li>曲と歌: YuE2（M-A-P ほか。コードは Apache-2.0、重みは CC BY-NC 4.0 と個人のクリエイター向けの許諾）で作りました。</li>
+    <li>rough-cut の試験の声: Irodori-TTS v4.1-Anime で合成しました。</li>
+    <li>書き出し: HyperFrames（Apache-2.0）。書き出しに使う実行部品を vendor/hyperframes に、許諾書と一緒に置いています。</li>
+    <li>測る道具: RobustVideoMatting（GPL-3.0、コードは同梱していません）、faster-whisper と Whisper large-v3、OpenScreen（MIT）。</li>
+    <li>このページの音と絵には、非営利だけで使える素材から作った物が含まれます。</li>
+  </ul>
+
+  <p class="foot">2026 年 12 月 4 日。<a href="../">実験レポートの一覧へ戻る</a> ・ <a href="../../">図鑑の表紙へ</a></p>
+</article>
+</main>
+</body>
+</html>
