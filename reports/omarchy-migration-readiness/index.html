@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>個人ファイルを残して Debian から Omarchy に移行する ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 54rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.report h2 { margin-block: 2rem .6rem; }
+.report table { border-collapse: collapse; inline-size: 100%; }
+.report th, .report td { padding: .55rem .65rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.report li + li { margin-block-start: .6rem; }
+.report pre { overflow: auto; padding: .75rem; background: var(--card); border: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 4 日 / 調査</p>
+<h1>個人ファイルを残して Debian から Omarchy に移行する</h1>
+<p><strong>移行は可能。ただし現状の内蔵 SSD を全消去してインストールすると、個人ファイルも消える。</strong> Debian から Omarchy に直接更新するのではなく、別ドライブを使うか、外部にバックアップしてから新規インストールする。</p>
+<h2>この PC で確認したこと</h2>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">実測・観測</th></tr></thead>
+<tbody>
+<tr><th scope="row">現在のシステム</th><td>Debian 13、x86_64、メモリー約 16 GB。UEFI 起動、Secure Boot 無効。</td></tr>
+<tr><th scope="row">内蔵 SSD</th><td><code>/dev/sda</code>、476.9 GiB、GPT。EFI パーティション、ext4 パーティション、swap パーティションの構成。</td></tr>
+<tr><th scope="row">個人データの位置</th><td><code>/</code> と <code>/home</code> は同じ ext4 の <code>/dev/sda2</code>。OS とホームを別々にフォーマットできる構成ではない。</td></tr>
+<tr><th scope="row">空き容量</th><td>ext4 は使用 75 GiB、利用可能 354 GiB。一方、<code>sfdisk --list-free</code> が示すディスクの未割り当て領域は 0 B。</td></tr>
+<tr><th scope="row">実機検証の範囲</th><td>現在の Debian では Intel HD Graphics 520 と Intel Wireless 8260 を認識。Omarchy ISO の起動、Wi-Fi、画面、入力、日本語入力は未検証。</td></tr>
+</tbody>
+</table>
+<h2>三つの移行方法</h2>
+<table>
+<thead><tr><th scope="col">方法</th><th scope="col">Debian と個人データへの影響</th></tr></thead>
+<tbody>
+<tr><th scope="row">別 SSD に新規インストール</th><td>元の SSD を外せるなら外してから、別 SSD だけを対象にする。元の SSD を戻せば Debian に戻りやすく、実機試用に向く。外付け SSD を使う場合は USB からの起動対応と、インストーラーで対象の識別が必要。</td></tr>
+<tr><th scope="row">バックアップ → 内蔵 SSD を入れ替えず新規インストール → 復元</th><td>Omarchy だけを使うならこの方法。外部バックアップから代表ファイルを実際に復元・確認し、バックアップ媒体を外してから、公式 ISO で内蔵 SSD を全消去する。新規起動後に個人ファイルを戻す。</td></tr>
+<tr><th scope="row">同じ SSD にデュアルブート</th><td>バックアップ後、別のライブ環境から Debian の ext4 を縮小し、未割り当て領域を作って公式の <em>Free space install</em> を選ぶ。既存 Debian は残す設計だが、パーティションサイズの変更と起動順の変更を伴う。新しい Omarchy のホームに旧ホームが自動で引き継がれるわけではない。</td></tr>
+</tbody>
+</table>
+<h2>退避しておくもの</h2>
+<p>ホーム全体を退避し、文書・写真・プロジェクト（未コミットの変更も含む）・ブラウザのローカルデータ・SSH/GPG 鍵などが含まれていることを確認する。ホーム外に置いたデータ、個別に設定したシステムサービスや設定も別に控える。鍵を含むバックアップは暗号化する。</p>
+<p>復元時は新しいホームに必要なファイルだけを戻し、アプリや開発環境は Arch 用に入れ直す。特に <code>~/.config/hypr</code> を古い設定で丸ごと上書きしない。日本語入力、バックアップからの復元、Wi-Fi、画面、サスペンド、入力機器を確かめるまでは、Debian 側のディスクかバックアップを手元に残す。</p>
+<p>操作感だけ先に知りたいなら、公式サイトから案内されている <a href="https://tryomarchy.dev/">ブラウザ試用</a>ならローカルディスクを変更しない。実機の互換性はこの方法では確認できない。</p>
+<h2>再確認に使ったコマンド</h2>
+<pre><code>lsblk -e 7 -o NAME,SIZE,TYPE,FSTYPE,PTTYPE,MOUNTPOINTS,TRAN,RM
+findmnt -T /home
+findmnt -T "$HOME"
+df -hT / "$HOME"
+sudo sfdisk --list-free /dev/sda
+mokutil --sb-state</code></pre>
+<p>ディスク、起動設定、パーティションは変更していない。バックアップ、ISO 書き込み、インストールも未実施。</p>
+<p>公式資料：<a href="https://omarchy.org/#install">ISO と試用</a> · <a href="https://omarchy.org/manual/getting-started/">Getting Started</a> · <a href="https://omarchy.org/manual/dual-boot-install/">Dual Boot Install</a></p>
+</main>
+</body>
+</html>
