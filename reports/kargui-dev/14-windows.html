@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>第 14 章 別の窓 ― kargui 開発レポート ― AI コーディングノート</title>
 <meta name="description" content="ドッキングの 3 段目として、パネルを OS の別の窓に出せるようにしました（Windows と X11。Wayland では出さない）。範囲を決めた理由、別の窓の中身をアプリの App::window から同じ ui.dock で描く書き方、窓の場所を OS ごとに読み直す作りと、最小化した窓の場所を覚えない理由を紹介します。後半では、本物の窓での確かめ、検証機で Hyprland が落ちたこと、作者の手の確かめの結果を書きます。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3Ek%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="../../css/site.css">
 <link rel="stylesheet" href="dev.css">
+<link rel="stylesheet" href="../monochrome.css">
 </head>
 <body>
 <a class="skip" href="#main">本文へ移動</a>

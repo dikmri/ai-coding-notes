@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>HTML レポートを 1 か所に — ビューア「栞 / Shiori」 ― AI コーディングノート</title>
 <meta name="description" content="C++20 + GTK4 + WebKitGTK で、HTML レポートをまとめて開くビューア「栞 / Shiori」を作った。catalog.ini の管理ルール、タブ、検索、明暗テーマ、起動・メモリの実測をまとめる。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c23b22'/%3E%3Ctext x='32' y='41' font-size='30' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='800'%3EAI%3C/text%3E%3Cpath d='M15 51H49' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -46,6 +46,7 @@ body { font-size: 0.9375rem; }
 .foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.875rem; }
 @media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
 </style>
+<link rel="stylesheet" href="../monochrome.css">
 </head>
 <body>
 <a class="skip" href="#main">本文へ移動</a>

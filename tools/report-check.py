@@ -5,13 +5,59 @@ from __future__ import annotations
 import configparser
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "reports"
 CATALOG = REPORTS / "catalog.ini"
 INDEX = REPORTS / "index.html"
+THEME = REPORTS / "monochrome.css"
+# These catalog links launch standalone games, not reading surfaces.
+CATALOG_GAMES = {ROOT / "dedama/index.html", ROOT / "kanenaki/index.html"}
+
+
+class ThemeLink(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_head = False
+        self.base_href: str | None = None
+        self.stylesheets: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "head":
+            self.in_head = True
+        if not self.in_head:
+            return
+        values = dict(attrs)
+        href = values.get("href")
+        if tag == "base" and href is not None and self.base_href is None:
+            self.base_href = href
+        if tag == "link" and href:
+            rel = (values.get("rel") or "").lower().split()
+            media = (values.get("media") or "").strip().lower()
+            if (
+                "stylesheet" in rel
+                and "alternate" not in rel
+                and "disabled" not in values
+                and media in ("", "all", "screen")
+            ):
+                self.stylesheets.append(href)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self.in_head = False
+
+
+def check_theme(page: Path, html: str, errors: list[str]) -> None:
+    links = ThemeLink()
+    links.feed(html)
+    links.close()
+    base = urljoin(page.as_uri(), links.base_href or "")
+    if not any(urljoin(base, href) == THEME.as_uri() for href in links.stylesheets):
+        errors.append(f"{page.relative_to(ROOT)}: missing active stylesheet link to reports/monochrome.css")
+
 
 def main() -> int:
     errors: list[str] = []
@@ -21,6 +67,9 @@ def main() -> int:
     cfg = configparser.ConfigParser(interpolation=None)
     cfg.read(CATALOG, encoding="utf-8")
     html = INDEX.read_text(encoding="utf-8")
+    if not THEME.is_file():
+        errors.append(f"missing {THEME}")
+    check_theme(INDEX, html, errors)
     seen: set[str] = set()
     count = 0
     for section in cfg.sections():
@@ -43,8 +92,14 @@ def main() -> int:
             target = (REPORTS / unquote(url)).resolve()
             if url.endswith("/"):
                 target = target / "index.html"
-            if target is not None and not target.exists():
+            if not target.is_file():
                 errors.append(f"{section}: url does not exist: {target}")
+            elif (
+                target.is_relative_to(ROOT)
+                and target not in CATALOG_GAMES
+                and target.suffix.lower() in {".html", ".htm"}
+            ):
+                check_theme(target, target.read_text(encoding="utf-8"), errors)
         if f'href="{url}"' not in html:
             errors.append(f"{section}: reports/index.html has no href=\"{url}\"")
         cover = cfg.get(section, "cover", fallback="")
