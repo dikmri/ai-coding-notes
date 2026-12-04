@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="2026年12月4日のプレイヤー決定を記録した、Rust版 Frontier の全損ループと軽量な2.5D描画の設計・実現性レポート。">
+<title>Rust版 Frontierの遠征全損と2.5D描画</title>
+<style>
+:root{color-scheme:dark;--bg:#151b1b;--panel:#202929;--ink:#f4f3e9;--muted:#c3cfca;--line:#455650;--accent:#b7e2bf;--warm:#f5cb91}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.75 system-ui,sans-serif;overflow-wrap:anywhere}
+main{width:min(100%,70rem);margin:auto;padding:clamp(1rem,4vw,3rem)}
+a{color:var(--accent);text-underline-offset:.2em}
+header{padding:clamp(1.2rem,4vw,3rem);background:var(--panel);border-top:4px solid var(--accent)}
+.meta,figcaption,footer{color:var(--muted)}
+h1,h2,h3{line-height:1.3}h1{font-size:clamp(1.85rem,5vw,3.45rem);margin:.3em 0}.lead{font-size:clamp(1rem,2vw,1.2rem);max-width:52rem}
+section{margin-top:2.6rem}h2{font-size:clamp(1.35rem,3vw,1.85rem);border-bottom:1px solid var(--line);padding-bottom:.45rem}
+nav{display:flex;gap:.3rem 1.2rem;flex-wrap:wrap;margin-top:1rem}nav a{padding:.25rem 0}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:1rem 0}
+th,td{border-bottom:1px solid var(--line);padding:.65rem;text-align:left;vertical-align:top}
+thead th{background:var(--panel);color:var(--accent)}th:first-child{width:28%}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.gallery .capture{grid-column:1 / -1}
+figure{margin:0;background:var(--panel)}img,svg{display:block;max-width:100%;height:auto}img{width:100%;image-rendering:pixelated}figcaption{padding:.8rem}
+.flow{max-width:38rem;margin:1.3rem auto}.flow svg{width:100%}
+.ledger{padding:.75rem 1rem .75rem 2.6rem;background:var(--panel);border-left:3px solid var(--warm)}
+.ledger li+li{margin-top:.35rem}
+code{color:var(--warm);font-family:ui-monospace,monospace}pre{background:var(--panel);padding:1rem;white-space:pre-wrap}
+footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
+@media(max-width:620px){.gallery{grid-template-columns:1fr}th,td{padding:.5rem .4rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a href="../">実験レポート一覧</a>
+<p class="meta">設計・実現性評価 / <time datetime="2026-12-04">2026年12月4日</time></p>
+<h1>Rust版 Frontierの遠征全損と2.5D描画</h1>
+<p class="lead"><strong>結論。純Rustで実現可能と見込む。60 FPSは未計測で、2週間の検証で判定する。</strong> ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 既存の <code>/home/dikmri/soft/frontier-raylib</code> を拡張し、Polished Crawlを参考に、斜め投影の立ち上がった壁、奥行き順の描画、照明、エフェクトをRust側で組み直す。</p>
+<nav aria-label="目次"><a href="#decisions">決定事項</a><a href="#current">現行の画面</a><a href="#loop">遠征と全損</a><a href="#render">描画設計</a><a href="#plan">検証計画</a><a href="#evidence">再現手順</a><a href="#review">査読</a></nav>
+</header>
+
+<section id="decisions">
+<h2>プレイヤーの決定事項</h2>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">2026年12月4日の決定</th></tr></thead>
+<tbody>
+<tr><th scope="row">言語・対応OS</th><td>ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 Linuxを先行し、WindowsとmacOSは後から対応する。</td></tr>
+<tr><th scope="row">公開</th><td>現時点では一般公開を行わず、配布とライセンスの判断を保留する。</td></tr>
+<tr><th scope="row">操作と性能</th><td>接続中の Generic X-Box pad を使う。このPCの Intel Core i5-6300U（2コア・4スレッド）と Intel HD Graphics 520 で60 FPSを目指す。</td></tr>
+<tr><th scope="row">死亡と持ち物</th><td>死亡した遠征は全損し、村へ戻る。インベントリ表示中は空腹とシミュレーションの時間を止める。</td></tr>
+<tr><th scope="row">広さ</th><td>マップそのものを大きくし、回避できる広い床面を設ける。</td></tr>
+</tbody></table>
+<p>既存の戦闘・AI・アイテム・入力・音声・UIを活用し、フィールド描画をGPU向けに差し替える。TypeScript版 Polished Crawl のレンダラーは組み込まない。描画の考え方のみをクリーンルーム方式でRustに移し、AGPLコード再利用の判断をこの工程から外す。素材の利用権は公開する段階で再確認する。</p>
+</section>
+
+<section aria-labelledby="current">
+<h2 id="current">現行プロトタイプの画面</h2>
+<div class="gallery">
+<figure><img src="img/village.png" width="1600" height="900" alt="ドット絵で描かれた村"><figcaption>村。現行Rust版の320×180 CPUキャンバス。完成版の2.5D描画は今後の検証対象。</figcaption></figure>
+<figure><img src="img/dungeon.png" width="1600" height="900" alt="探索中のダンジョン"><figcaption>ダンジョン。現行プロトタイプのフィールド。立体的な壁と照明を含む完成版の2.5D描画は設計段階。</figcaption></figure>
+<figure><img src="img/gameover.png" width="1600" height="900" alt="所持金が半減するゲームオーバー画面"><figcaption>ゲームオーバー。現行プロトタイプでは所持金が半減する。完成版の2.5D描画と全損明細は今後の作業。</figcaption></figure>
+<figure><img src="img/inventory.png" width="1600" height="900" alt="現行のインベントリ画面"><figcaption>インベントリ。現行プロトタイプの画面。完成版の2.5D描画に合わせ、時間停止と失う可能性のある資産の表示を追加する。</figcaption></figure>
+<figure class="capture"><img src="img/fps-village.png" width="1920" height="1080" alt="現行Rust版の村（FPS 59.31表示）"><figcaption>現行版の村。raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> を表示し、<code>grim</code> 等で合成後の画面をキャプチャ（手順は未記録）。59.31 FPSは <code>set_target_fps(60)</code> の上限下でのHUDの単発表示値。p95やVSyncの確認には使えないため、参考画像として掲載する。</figcaption></figure>
+</div>
+</section>
+
+<section id="loop">
+<h2>遠征と全損</h2>
+<table>
+<thead><tr><th scope="col">所属</th><th scope="col">状態と死亡時の扱い</th></tr></thead>
+<tbody>
+<tr><th scope="row">村の記録<br><code>profile</code></th><td>村、建物・施設、繁栄、金庫の金と素材、倉庫、鍛冶の解放と店全体の強化、教会の祝福、祠の記憶、人物情報、物語とルートの到達記録を保持する。村の資産は一切差し引かない。</td></tr>
+<tr><th scope="row">遠征中の資産<br><code>run</code></th><td>装備、持ち物、所持金、携行素材、弾薬、薬や食料などの消耗品を全損する。倉庫から持ち出した品と装備固有の強化も含む。</td></tr>
+<tr><th scope="row">遠征中の状態<br><code>run</code></th><td>XP、レベル、習得スキルと未使用ポイント、一時効果、HP・MP・空腹、未払い報酬、マップの位置・探索・戦闘・宝箱などの状態を破棄する。</td></tr>
+</tbody></table>
+<figure class="flow">
+<svg viewBox="0 0 490 305" role="img" aria-labelledby="flow-title flow-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="flow-title">村の記録と遠征状態の流れ</title>
+<desc id="flow-desc">村を出ると遠征が始まる。生還時は戦利品を村に預け、死亡時は遠征状態を失い、明細を見て村へ戻る。村の資産は保持される。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#b7e2bf"/></marker></defs>
+<g fill="#263430" stroke="#749185"><rect x="90" y="8" width="310" height="56" rx="9"/><rect x="90" y="111" width="310" height="49" rx="9"/><rect x="9" y="211" width="221" height="72" rx="9"/><rect x="260" y="211" width="221" height="72" rx="9"/></g>
+<g stroke="#b7e2bf" stroke-width="2" fill="none" marker-end="url(#arrow)"><path d="M245 65V108"/><path d="M187 161L120 208"/><path d="M303 161L370 208"/></g>
+<g fill="#f4f3e9" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18"><text x="245" y="42">村の記録・資産を保持（profile）</text><text x="329" y="93">出発を保存</text><text x="245" y="142">遠征中の資産と状態（run）</text><text x="119" y="240">徒歩で生還 → 入庫</text><text x="119" y="266">村で次の支度</text><text x="370" y="240">死亡 → 遠征全損</text><text x="370" y="266">明細を見て村へ</text></g>
+</svg>
+<figcaption>遠征は村門で始まり、生還または死亡で終わる。</figcaption>
+</figure>
+<p>戦利品と達成済みの依頼報酬が確定するのは、生きて村門を徒歩でくぐったときだけ。早期撤退でも戦利品は入庫し、達成していない依頼の報酬は発生しない。目標達成後に死亡した場合の報酬はゼロで、初回報酬の受取権は次回に残る。最初の検証範囲では遠征中の預け入れは設けない。初回試作では生還時も遠征のレベルとスキルはリセットする。</p>
+<p>毎回の出発時にコモンの剣と革鎧、HPポーション1個、食料2個を無料で支給し、HP・MP・空腹ゲージを満タンにする。解放済みの武器種で剣を置き換えられる。支給品を荷物に入れる場合は12枠の上限に含める。支給品は遠征に紐づけ、売却・倉庫保管・分解を禁止し、未使用分も精算時に消える。金庫が空でも基本攻撃・照準・回避で攻略を始められる。祠の記憶を金庫の金で一度購入すると、Lv1のまま毎回の開始時にボーナスのスキルポイントを1点得る。</p>
+
+<h3>セーブとインベントリ</h3>
+<p>バージョン付きのオートセーブを1スロットにまとめる。出発時は倉庫からの引き出しと遠征ID、帰還精算時は入庫とIDの解除、死亡時は喪失明細・記録とIDの解除を、それぞれ一括で確定する。書き込みは直列化し、一時ファイルの同期、アトミックな置換、親ディレクトリの同期を行う。失敗時は進行を止め、置換結果が不明な場合は遠征IDを照合してから再試行する。初回試作では再起動時に遠征IDが残っていれば中断として全損。フィールドのチェックポイントは設けない。旧セーブの資産は村の金庫・倉庫へ移し、読み取れないセーブは保持する。</p>
+<p>インベントリ中は空腹・飢餓ダメージ、敵、弾、効果時間、クールダウン、遠征時間をすべて停止する。装備を変更した場合は再開後0.4秒間、攻撃と回避を制限する。メニュー内で消耗品を使用でき、効果は即時に適用する。アイテムのクールダウンはゲーム内時間で進み、消耗品の使用に持ち替え制限はかからない。再開時はメニューを閉じた入力を消費し、停止中の経過時間を捨て、最初の更新の時間刻みを最大1/60秒に抑える。致死ダメージが発生した更新では死亡を先に確定し、メニュー操作・消耗品使用・帰還精算より優先する。持ち物画面には「時間停止中」と、失う可能性のある資産および未払い報酬を表示する。</p>
+
+<h3>死亡明細の5行</h3>
+<ol class="ledger">
+<li><strong>倒れた</strong> ／ 場所・実活動時間・死因</li>
+<li><strong>失った装備と持ち物</strong> ／ 装備品・携行品・消耗品</li>
+<li><strong>失った収益と成長</strong> ／ 所持金・素材・未払い報酬・レベル・スキル</li>
+<li><strong>村に残ったもの</strong> ／ 金庫残高・倉庫点数・繁栄・新しい到達記録</li>
+<li><strong>A / Enterで村へ戻る</strong> ／ 倉庫と無料装備での出発を村門から選べる</li>
+</ol>
+<p>明細表示から0.8秒間は帰村入力を受け付けず、死亡の保存に成功してから帰村操作を有効にする。保存に失敗した場合は「保存失敗 [A] 再試行」画面を表示する。死亡から次のフィールド操作まで60秒未満を目標とする。</p>
+</section>
+
+<section id="render">
+<h2>描画設計と実機の性能予算</h2>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">最初の検証で使う仕様</th></tr></thead>
+<tbody>
+<tr><th scope="row">画面</th><td>raylibの384×216 GPU描画ターゲットへ描き、ポイントサンプリングと整数倍拡大で余白を付ける。UIは出力解像度で描く。Hyprlandの <code>xwayland { force_zero_scaling = true }</code>、GLFWのWaylandバックエンド、または出力倍率1.0を使い、raylibに1920×1080を直接渡す（384×216の5倍）。起動ログの <code>Display size</code> と使用した構成を記録する。</td></tr>
+<tr><th scope="row">描画順</th><td>スプライトとタイルをアトラスにまとめ、床を16×16タイルのチャンク単位で保持して画面外を除外する。床と攻撃予兆の後に、斜めに立ち上がる壁の面・天面、キャラクター、遮蔽物を地面との接点のY座標とIDで整列して描く。</td></tr>
+<tr><th scope="row">照明・効果</th><td>環境光はタイルの色に焼き込み、192×108の照明ターゲットで最大8灯を合成する。簡易な接地影を使い、同時パーティクルは128個以下。</td></tr>
+<tr><th scope="row">広い地形</th><td>タイルは16 px。96×64タイルのマップは1536×1024 pxで、現行の320×180画面に対し横約4.8倍・縦約5.7倍。384×216の表示範囲は24×13.5タイル。障害物のない24×16タイルの戦闘床は384×256 pxで、現行画面の面積の約1.7倍。追従カメラに追従しない範囲（デッドゾーン）を設け、マップ端で止める。現行の回避距離は約27 px、クールダウンは0.8秒。戦闘床の中央から上下左右と斜めの8方向それぞれに、プレイヤーの半径分の余裕を全経路で確保して4回連続で回避できることを、マップ検証テストで確認する。</td></tr>
+<tr><th scope="row">性能合格値</th><td>最繁忙フレームで描画コール40回以下、シミュレーションと描画発行の平均CPU時間6 ms以下。VSync無効・FPS上限なしでフレーム時間のp99が16.0 ms以下、GPU時間のp99が8 ms以下。60 HzのVSync有効時にリフレッシュを逃したフレームが1%未満。</td></tr>
+</tbody></table>
+<p>対象のLinux機でリリースビルドを1920×1080・60 Hzで起動する。Hyprlandの <code>xwayland { force_zero_scaling = true }</code>、GLFWのWaylandバックエンド、または出力倍率1.0を使い、raylibに1920×1080を直接渡す（384×216の5倍）。起動ログの <code>Display size</code> と使用した構成を記録する。 ベンチマークでは <code>set_target_fps(60)</code> による上限を無効にし、ウォームアップ後に同じ5分間の経路を計測する。ピークは敵24体、可視弾64発、照明8灯、パーティクル128個。フレーム時間、CPU時間、GPU時間を分けて記録する。GPU時間のp99はGLタイマークエリ（<code>GL_TIME_ELAPSED</code>）で測り、<code>intel_gpu_top</code> でGPUの稼働状況を補足する。p95では遅い側の最大5%が判定から外れるため、1%未満のリフレッシュ欠落を目指す検証ではp99を使う。</p>
+</section>
+
+<section id="plan">
+<h2>2週間の検証計画</h2>
+<table>
+<thead><tr><th scope="col">日程</th><th scope="col">作業と合格条件</th></tr></thead>
+<tbody>
+<tr><th scope="row">1〜2日目</th><td>現行版のリリースビルドで<code>Display size: 1920 x 1080</code> を確認して基準値を採り、パッドの認識を再確認する。スクロールする試験区画で床面、回避距離、カメラ境界と徒歩帰還の所要時間を確認する。</td></tr>
+<tr><th scope="row">3〜5日目</th><td>アトラス、チャンク、壁の奥行き順、攻撃予兆、照明と粒子を試作する。負荷ルートを固定し、パッドで移動・照準・攻撃・回避・メニュー操作を通す。</td></tr>
+<tr><th scope="row">6〜8日目</th><td>出発・精算・死亡、空腹、セーブ移行を試す。金庫0・空の倉庫から支給品で攻略・生還し、早期帰還と目標達成後の死亡も確認する。飢餓直前かつ弾が近い状態で90秒インベントリを開き、停止・再開、消耗品の即時効果とクールダウン、持ち替え制限、致死更新の優先順位を検証する。</td></tr>
+<tr><th scope="row">9〜10日目</th><td>出発・精算・死亡の各保存で書き込み・置換・同期の障害と前後の再起動を試す。死亡明細の入力ガードと保存失敗からの再試行も確認する。二重払い、持ち出し品の復元、村の預け資産の消失が各0件であることを確認する。テスト、パッドでの死亡から再出発までの計時、VSync有無の性能計測を実施する。</td></tr>
+</tbody></table>
+<p><strong>合否。</strong>既定描画で性能予算を満たし、パッドでの操作、全損からの再出発、保存と障害復旧の条件をすべて通過すれば合格。性能未達なら照明を96×54（384×216の面積の1/16、最大4灯）、パーティクルを64個に下げ、次に320×180と焼き込み環境光へ切り替える。各構成で性能と攻撃予兆の読みやすさを再検証し、結果を個別に記録する。両方の縮小構成でも未達なら2.5D試作は不合格とし、全損ループの検証には現行描画を使う。</p>
+<h3>第2稿の相違点</h3>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">Codex案</th><th scope="col">Claude案</th><th scope="col">初回検証での扱い</th></tr></thead>
+<tbody>
+<tr><th scope="row">照明</th><td>8灯</td><td>16灯</td><td>8灯を採用。16灯は保留。</td></tr>
+<tr><th scope="row">粒子</th><td>128個</td><td>512個</td><td>128個を採用。512個は保留。</td></tr>
+<tr><th scope="row">フレーム時間</th><td>p95 ≤ 16.67 ms、p99 ≤ 20 ms</td><td>p99 ≤ 16.0 ms</td><td>上限なしでp99 ≤ 16.0 msを採用。</td></tr>
+<tr><th scope="row">タイル</th><td>12 px</td><td>16 px</td><td>16 pxを採用。</td></tr>
+<tr><th scope="row">回避</th><td>上下左右に2回</td><td>8方向に4回</td><td>半径分の余裕を確保して8方向に4回を採用。</td></tr>
+<tr><th scope="row">徒歩の近道</th><td>3分以内</td><td>60秒以内</td><td>初回は3分以内。60秒以内への短縮は試遊後に判断。</td></tr>
+<tr><th scope="row">空腹</th><td>満腹12分、食料で6分回復、飢餓時8秒ごとに1 HP減少</td><td>満腹10分、食料で4分回復、飢餓時3秒ごとに1 HP減少</td><td>初回は12分・6分・8秒を採用し、試遊で調整。</td></tr>
+<tr><th scope="row">支給品</th><td>剣を解放済みの武器種に変更可</td><td>解放済みの武器種を選択し、店全体の鍛冶強化も適用</td><td>武器種の選択を採用。支給武器への鍛冶強化の適用は保留。</td></tr>
+<tr><th scope="row">依頼報酬</th><td>初回報酬は生還時に確定し、死亡時は受取権を保持</td><td>初回は全額と繁栄+1、再達成は25%</td><td>初回報酬の確定条件を採用。再達成時の25%支給は保留。</td></tr>
+<tr><th scope="row">祠</th><td>Lv1のまま開始時にスキルポイント+1</td><td>段階購入でLv2またはLv3から開始</td><td>統合時にCodex案（開始時スキルポイント+1、Lv1据え置き）を採用。Claude案（Lv2/Lv3開始の段階購入）は試遊後に再検討。</td></tr>
+<tr><th scope="row">遠征中の預け入れ</th><td>初回試作では保留</td><td>複数地域のルートではMarshでの死亡で40分以上が失われ得るため、後に運び屋が必要</td><td>単一マップの初回試作では保留。複数地域のルートで運び屋を再検討。</td></tr>
+</tbody></table>
+<h3>試遊で残る問い</h3>
+<ul>
+<li>遠征終盤で失った後、祠の1ポイントで育て直す手応えは十分か。</li>
+<li>近道を開いた後の徒歩帰還は、戦利品を持ち帰る緊張につながるか。繰り返しても退屈にならないか。</li>
+<li>立ち上がった壁際でも、回避しながら敵の攻撃予兆を読み取れるか。</li>
+<li>生還した場合も、遠征中に得たレベルとスキルをリセットするか。</li>
+<li>クラッシュや途中終了で遠征を全損とするか。「中断して終了」で再開できるセーブを設けるか。</li>
+</ul>
+</section>
+
+<section id="evidence">
+<h2>確認した事実と再現手順</h2>
+<p>現行版はRustとraylibで動き、アクションフィールドは320×180のCPUキャンバスからテクスチャへ転送する。現行の死亡処理は所持金半減。以下は現行版の確認結果で、60 FPS判定に必要なフレーム時間・GPU時間・リフレッシュ欠落率の実測値はまだない。</p>
+<pre><code>cd /home/dikmri/soft/frontier-raylib
+cargo test
+cargo run --release -- --gamepad</code></pre>
+<p>参考画像の再現例。村を表示してから <code>grim</code> を別端末またはキーバインドで実行する。元のキャプチャに使ったコマンドの引数は記録されていない。</p>
+<pre><code>GALLIUM_HUD=fps cargo run --release
+grim fps-village.png</code></pre>
+<table>
+<thead><tr><th scope="col">確認対象</th><th scope="col">結果</th></tr></thead>
+<tbody>
+<tr><th scope="row">テスト</th><td>103件成功、失敗0件。レポート作成時は <code>cargo test --locked</code> で再確認。</td></tr>
+<tr><th scope="row">実機パッド</th><td>Generic X-Box pad（USB <code>3537:1093</code>）。<code>mapped: 1</code>、15ボタン、6軸。GLFW GUID <code>03000000373500009310000096010000</code>。</td></tr>
+<tr><th scope="row">実機GPU</th><td>Intel Core i5-6300U、Mesa Intel HD Graphics 520（SKL GT2）。パッドの確認コマンドでOpenGL 4.6を確認。</td></tr>
+<tr><th scope="row">現行描画のFPS（参考）</th><td>raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> の59.31 FPSは60 FPS上限下での単発表示値。p95やVSyncの証拠にはならず、性能判定から外す。</td></tr>
+</tbody></table>
+<p>参照するソースは上記プロジェクト内の <code>src/main.rs</code>（パッド）、<code>src/world.rs</code>（戦闘・描画・<code>World::respawn()</code>）、<code>src/pixel.rs</code>（CPU描画）、<code>src/game.rs</code>（画面遷移・持ち物・描画転送）、<code>src/save.rs</code>（保存）、<code>src/economy.rs</code>・<code>src/items.rs</code>（資産と持ち物）。</p>
+<p>設計資料は同プロジェクトの <code>tools/agent-loop/research/</code> にある。</p>
+<ul>
+<li><code>rust-death-brief.md</code>（プレイヤーの決定と設計課題）</li>
+<li><code>codex-rust-death-v1.md</code>、<code>claude-rust-death-v1.md</code>（独立した初稿）</li>
+<li><code>codex-rust-death-v2.md</code>、<code>claude-rust-death-v2.md</code>（相互検討後の設計案）</li>
+</ul>
+</section>
+<section id="review">
+<h2>査読</h2>
+<p>以下は修正前の査読と、修正後の確認。</p>
+<blockquote>
+<p>ゲームコードをRustのみで書き、既存のraylib版を拡張する方針と、村の記録と遠征状態を分けて遠征分を全損させる設計は、二つの第2稿および実機の確認結果（テスト103件、パッドのマッピング、CPU・GPU）と一致している。ただしraylibはC言語のライブラリをFFI経由で使っており、60 FPSの根拠となるp95やGPU時間はまだ測っていない。添付したFPS画像は、XWayland上で倍率1.25の拡大を受けた単発の表示値で、性能の根拠にはならない。検証の前に、タイルの大きさと「広さ」の比較基準を明記し、祠の効果を誰が決めたかを訂正し、二つの第2稿で残った相違点を表にまとめることを求める。</p>
+<p>— Claude Code</p>
+</blockquote>
+<blockquote>
+<p>修正後の本文を確認し、修正前の査読で指摘した必須6件と推奨9件がすべて反映されていることを確かめた。FPS画像はXWayland上で倍率1.25の拡大を受けた参考値として扱われ、性能の判定からは外れた。タイル16 pxと、そこから求めた広さ、祠の採用経緯、第2稿の相違点表、p99とGPU時間の合格条件は、二つの第2稿および計算と一致している。60 FPSの達成は未計測のままで、2週間の検証で判定するという位置づけで公開してよい。</p>
+<p>— Claude Code</p>
+</blockquote>
+<p>査読全文は <code>tools/agent-loop/research/claude-rust-report-review.md</code>、修正後確認は <code>tools/agent-loop/research/claude-rust-postfix-review.md</code> にある。</p>
+</section>
+<footer>執筆はCodex。Claude Codeの査読を受け、指摘に対応する修正を本文に反映した。修正後の確認も受領済み。</footer>
+</main>
+</body>
+</html>
