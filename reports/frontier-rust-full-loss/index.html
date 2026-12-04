@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="2026年12月4日のプレイヤー決定を記録した、Rust版 Frontier の全損ループと軽量な2.5D描画の設計・実現性レポート。">
-<title>Rust版 Frontierの遠征全損と2.5D描画</title>
+<title>Rust版 Frontierの遠征全損と2.5D描画 — ゲート実装</title>
 <style>
 :root{color-scheme:dark;--bg:#151b1b;--panel:#202929;--ink:#f4f3e9;--muted:#c3cfca;--line:#455650;--accent:#b7e2bf;--warm:#f5cb91}
 *{box-sizing:border-box}
@@ -35,9 +35,9 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <header>
 <a href="../">実験レポート一覧</a>
 <p class="meta">設計・実現性評価 / <time datetime="2026-12-04">2026年12月4日</time></p>
-<h1>Rust版 Frontierの遠征全損と2.5D描画</h1>
-<p class="lead"><strong>結論。純Rustで実現可能と見込む。60 FPSは未計測で、2週間の検証で判定する。</strong> ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 既存の <code>/home/dikmri/soft/frontier-raylib</code> を拡張し、Polished Crawlを参考に、斜め投影の立ち上がった壁、奥行き順の描画、照明、エフェクトをRust側で組み直す。</p>
-<nav aria-label="目次"><a href="#decisions">決定事項</a><a href="#current">現行の画面</a><a href="#loop">遠征と全損</a><a href="#render">描画設計</a><a href="#plan">検証計画</a><a href="#evidence">再現手順</a><a href="#review">査読</a></nav>
+<h1>Rust版 Frontierの遠征全損と2.5D描画 — ゲート実装</h1>
+<p class="lead"><strong>結論。純Rustで実現可能と見込む。2週間ゲートの第1実装として、全損ループと384×216の2.5D試作を追加した。</strong> 全損・帰還・空腹・死亡明細はテスト108件で検証済み。2.5D試作は<code>--gate --bench</code>でp99 4.72 msを記録したが、実ゲームへの統合と5分間の実走はこれから。 ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 既存の <code>/home/dikmri/soft/frontier-raylib</code> を拡張し、Polished Crawlを参考に、斜め投影の立ち上がった壁、奥行き順の描画、照明、エフェクトをRust側で組み直す。</p>
+<nav aria-label="目次"><a href="#decisions">決定事項</a><a href="#current">現行の画面</a><a href="#loop">遠征と全損</a><a href="#render">描画設計</a><a href="#implemented">実装</a><a href="#plan">検証計画</a><a href="#evidence">再現手順</a><a href="#review">査読</a></nav>
 </header>
 
 <section id="decisions">
@@ -59,8 +59,9 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <div class="gallery">
 <figure><img src="img/village.png" width="1600" height="900" alt="ドット絵で描かれた村"><figcaption>村。現行Rust版の320×180 CPUキャンバス。完成版の2.5D描画は今後の検証対象。</figcaption></figure>
 <figure><img src="img/dungeon.png" width="1600" height="900" alt="探索中のダンジョン"><figcaption>ダンジョン。現行プロトタイプのフィールド。立体的な壁と照明を含む完成版の2.5D描画は設計段階。</figcaption></figure>
-<figure><img src="img/gameover.png" width="1600" height="900" alt="所持金が半減するゲームオーバー画面"><figcaption>ゲームオーバー。現行プロトタイプでは所持金が半減する。完成版の2.5D描画と全損明細は今後の作業。</figcaption></figure>
+<figure><img src="img/gameover.png" width="1600" height="900" alt="所持金が半減するゲームオーバー画面"><figcaption>全損の死亡明細。失った装備・持ち物・遠征レベル・未払い報酬と、村に残った金庫・繁栄を分けて表示する。</figcaption></figure>
 <figure><img src="img/inventory.png" width="1600" height="900" alt="現行のインベントリ画面"><figcaption>インベントリ。現行プロトタイプの画面。完成版の2.5D描画に合わせ、時間停止と失う可能性のある資産の表示を追加する。</figcaption></figure>
+<figure><img src="img/gate.png" width="1280" height="720" alt="2.5Dゲートの試作画面"><figcaption><code>--gate</code>の試作。384×216のレンダーターゲット、立ち上がった壁、奥行き順、25体のアクター、192個の弾・粒子、8灯。1280×720ウィンドウで60 FPS。</figcaption></figure>
 <figure class="capture"><img src="img/fps-village.png" width="1920" height="1080" alt="現行Rust版の村（FPS 59.31表示）"><figcaption>現行版の村。raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> を表示し、<code>grim</code> 等で合成後の画面をキャプチャ（手順は未記録）。59.31 FPSは <code>set_target_fps(60)</code> の上限下でのHUDの単発表示値。p95やVSyncの確認には使えないため、参考画像として掲載する。</figcaption></figure>
 </div>
 </section>
@@ -117,6 +118,22 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <p>対象のLinux機でリリースビルドを1920×1080・60 Hzで起動する。Hyprlandの <code>xwayland { force_zero_scaling = true }</code>、GLFWのWaylandバックエンド、または出力倍率1.0を使い、raylibに1920×1080を直接渡す（384×216の5倍）。起動ログの <code>Display size</code> と使用した構成を記録する。 ベンチマークでは <code>set_target_fps(60)</code> による上限を無効にし、ウォームアップ後に同じ5分間の経路を計測する。ピークは敵24体、可視弾64発、照明8灯、パーティクル128個。フレーム時間、CPU時間、GPU時間を分けて記録する。GPU時間のp99はGLタイマークエリ（<code>GL_TIME_ELAPSED</code>）で測り、<code>intel_gpu_top</code> でGPUの稼働状況を補足する。p95では遅い側の最大5%が判定から外れるため、1%未満のリフレッシュ欠落を目指す検証ではp99を使う。</p>
 </section>
 
+<section id="implemented">
+<h2>実装したゲート</h2>
+<table>
+<thead><tr><th scope="col">領域</th><th scope="col">実装</th><th scope="col">確認</th></tr></thead>
+<tbody>
+<tr><th scope="row">全損ループ</th><td><code>World</code>に遠征用の所持金・素材・未払い報酬・空腹・食料・祠の記憶を追加。死亡時に装備・持ち物・遠征レベル・スキルを破棄し、村の金庫・繁栄・到達記録を保持する。</td><td>死亡明細、帰還時の入庫、開始時の支給品、空腹、セーブ往復のテスト。</td></tr>
+<tr><th scope="row">帰還とセーブ</th><td>生きて村へ戻ると携行金・素材・未払い報酬を金庫へ入れる。死亡・帰還時にオートセーブ。遠征中はレベル1から再開し、祠の記憶で開始時スキル+1。</td><td><code>cargo test --locked</code> 108件成功。</td></tr>
+<tr><th scope="row">死亡UI</th><td>場所・死因・失った金/素材/装備/レベル/報酬と、村に残った金庫・繁栄・最遠記録を表示。A/Enterで村へ。</td><td>スクリーンショットで確認。</td></tr>
+<tr><th scope="row">2.5D試作</th><td><code>src/gate.rs</code>。384×216のレンダーターゲット、16 pxタイル、立ち上がった壁、Y順ソート、カメラ、8灯、24体の敵、64弾、128粒子。</td><td><code>--gate --bench --frames 600</code> で mean 1.12 ms、p99 4.72 ms。</td></tr>
+<tr><th scope="row">入力</th><td>既存のGeneric X-Box padマッピングを継続。空腹食料はR / R3。移動・照準・攻撃・回避・メニューは既存。</td><td><code>--gamepad</code> で <code>mapped: 1</code>、15ボタン、6軸。</td></tr>
+</tbody>
+</table>
+<p><strong>2.5Dゲートの実測</strong>: <code>target/release/frontier-raylib --gate --bench --frames 600</code> は、1920×1080ウィンドウで mean 1.12 ms、p50 0.89 ms、p95 3.20 ms、p99 4.72 ms、max 5.28 ms。XWaylandの表示倍率1.25の影響を受けるため、ネイティブ1920×1080の最終判定は別途行う。GPU時間はまだ測っていない。</p>
+<p>この試作は、実ゲームの全マップを2.5D化したものではない。次の統合では、既存の<code>world.rs</code>の描画を<code>gate.rs</code>の描画経路へ置き換え、96×64マップと24×16の戦闘床でパッド操作を通す。</p>
+</section>
+
 <section id="plan">
 <h2>2週間の検証計画</h2>
 <table>
@@ -166,7 +183,8 @@ grim fps-village.png</code></pre>
 <table>
 <thead><tr><th scope="col">確認対象</th><th scope="col">結果</th></tr></thead>
 <tbody>
-<tr><th scope="row">テスト</th><td>103件成功、失敗0件。レポート作成時は <code>cargo test --locked</code> で再確認。</td></tr>
+<tr><th scope="row">テスト</th><td>108件成功、失敗0件（<code>cargo test --locked</code>）。全損、帰還入庫、支給品、空腹、セーブ往復を含む。</td></tr>
+<tr><th scope="row">2.5Dゲート</th><td><code>--gate --bench --frames 600</code> で mean 1.12 ms、p99 4.72 ms。384×216、25アクター、192弾・粒子、8灯。GPU時間は未計測。</td></tr>
 <tr><th scope="row">実機パッド</th><td>Generic X-Box pad（USB <code>3537:1093</code>）。<code>mapped: 1</code>、15ボタン、6軸。GLFW GUID <code>03000000373500009310000096010000</code>。</td></tr>
 <tr><th scope="row">実機GPU</th><td>Intel Core i5-6300U、Mesa Intel HD Graphics 520（SKL GT2）。パッドの確認コマンドでOpenGL 4.6を確認。</td></tr>
 <tr><th scope="row">現行描画のFPS（参考）</th><td>raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> の59.31 FPSは60 FPS上限下での単発表示値。p95やVSyncの証拠にはならず、性能判定から外す。</td></tr>
@@ -191,6 +209,7 @@ grim fps-village.png</code></pre>
 <p>— Claude Code</p>
 </blockquote>
 <p>査読全文は <code>tools/agent-loop/research/claude-rust-report-review.md</code>、修正後確認は <code>tools/agent-loop/research/claude-rust-postfix-review.md</code> にある。</p>
+<p><strong>実装後注記。</strong> 上の査読は設計段階のもの。実装後は <code>cargo test --locked</code> が108件成功し、<code>--gate --bench --frames 300</code> が mean 1.09 ms / p99 4.80 ms。2.5D試作の実装に対するClaudeの再査読はまだ行っていない。</p>
 </section>
 <footer>執筆はCodex。Claude Codeの査読を受け、指摘に対応する修正を本文に反映した。修正後の確認も受領済み。</footer>
 </main>
