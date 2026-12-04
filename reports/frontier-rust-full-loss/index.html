@@ -36,7 +36,7 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <a href="../">実験レポート一覧</a>
 <p class="meta">設計・実現性評価 / <time datetime="2026-12-04">2026年12月4日</time></p>
 <h1>Rust版 Frontierの遠征全損と2.5D描画 — ゲート実装</h1>
-<p class="lead"><strong>結論。純Rustで実現可能と見込む。2週間ゲートの第1実装として、全損ループと384×216の2.5D試作を追加した。</strong> 全損・帰還・空腹・死亡明細はテスト108件で検証済み。2.5D試作は<code>--gate --bench</code>でp99 4.72 msを記録したが、実ゲームへの統合と5分間の実走はこれから。 ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 既存の <code>/home/dikmri/soft/frontier-raylib</code> を拡張し、Polished Crawlを参考に、斜め投影の立ち上がった壁、奥行き順の描画、照明、エフェクトをRust側で組み直す。</p>
+<p class="lead"><strong>結論。純Rustで実現可能と見込む。2週間ゲートの第1実装として、全損ループと384×216の2.5D試作を追加した。</strong> 全損・帰還・空腹・死亡明細はテスト110件で検証済み。2.5D試作は<code>--gate --bench --frames 600</code>でp99 4.56 ms、既存ワールドへの統合版はフィールドで59.73 FPSを記録した。96×64の広いマップ、5分間の実走、GPU時間はこれから。 ゲームコードはRustのみ。描画・入力・音声にはCライブラリのraylibを <code>raylib-sys</code> 経由で静的リンクし、FFIで呼び出す。TypeScript実行環境は含まない。 既存の <code>/home/dikmri/soft/frontier-raylib</code> を拡張し、Polished Crawlを参考に、斜め投影の立ち上がった壁、奥行き順の描画、照明、エフェクトをRust側で組み直す。</p>
 <nav aria-label="目次"><a href="#decisions">決定事項</a><a href="#current">現行の画面</a><a href="#loop">遠征と全損</a><a href="#render">描画設計</a><a href="#implemented">実装</a><a href="#plan">検証計画</a><a href="#evidence">再現手順</a><a href="#review">査読</a></nav>
 </header>
 
@@ -55,14 +55,17 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 </section>
 
 <section aria-labelledby="current">
-<h2 id="current">現行プロトタイプの画面</h2>
+<h2 id="current">2.5D統合後の画面</h2>
 <div class="gallery">
-<figure><img src="img/village.png" width="1600" height="900" alt="ドット絵で描かれた村"><figcaption>村。現行Rust版の320×180 CPUキャンバス。完成版の2.5D描画は今後の検証対象。</figcaption></figure>
-<figure><img src="img/dungeon.png" width="1600" height="900" alt="探索中のダンジョン"><figcaption>ダンジョン。現行プロトタイプのフィールド。立体的な壁と照明を含む完成版の2.5D描画は設計段階。</figcaption></figure>
-<figure><img src="img/gameover.png" width="1600" height="900" alt="所持金が半減するゲームオーバー画面"><figcaption>全損の死亡明細。失った装備・持ち物・遠征レベル・未払い報酬と、村に残った金庫・繁栄を分けて表示する。</figcaption></figure>
-<figure><img src="img/inventory.png" width="1600" height="900" alt="現行のインベントリ画面"><figcaption>インベントリ。現行プロトタイプの画面。完成版の2.5D描画に合わせ、時間停止と失う可能性のある資産の表示を追加する。</figcaption></figure>
-<figure><img src="img/gate.png" width="1280" height="720" alt="2.5Dゲートの試作画面"><figcaption><code>--gate</code>の試作。384×216のレンダーターゲット、立ち上がった壁、奥行き順、25体のアクター、192個の弾・粒子、8灯。1280×720ウィンドウで60 FPS。</figcaption></figure>
-<figure class="capture"><img src="img/fps-village.png" width="1920" height="1080" alt="現行Rust版の村（FPS 59.31表示）"><figcaption>現行版の村。raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> を表示し、<code>grim</code> 等で合成後の画面をキャプチャ（手順は未記録）。59.31 FPSは <code>set_target_fps(60)</code> の上限下でのHUDの単発表示値。p95やVSyncの確認には使えないため、参考画像として掲載する。</figcaption></figure>
+<figure><img src="img/village.png" width="1600" height="900" alt="ドット絵で描かれた村"><figcaption>村。既存320×180ワールドを<code>render25</code>で2.5D表示。背景画の上にグリッド、接地影、Y順ソートしたアクター・屋台・洞窟入口を重ねる。ワールド上端はHUDの下（画面y=162）に合わせた。広い96×64マップは次の拡張。</figcaption></figure>
+<figure><img src="img/dungeon.png" width="1600" height="900" alt="探索中のダンジョン"><figcaption>洞窟。既存の背景画、グリッド、接地影、壁面、スライム・プレイヤー・ボス・鬼火のスプライト。攻撃線と被弾の点滅も<code>render25</code>側で描く。</figcaption></figure>
+<figure><img src="img/gameover.png" width="1600" height="900" alt="全損の死亡明細画面"><figcaption>全損の死亡明細。失った装備・持ち物・遠征レベル・未払い報酬と、村に残った金庫・繁栄・最遠到達地を分けて表示する。村へ戻るボタンは0.8秒の入力ガード後、セーブ成功時だけ押せる。</figcaption></figure>
+<figure><img src="img/inventory.png" width="1600" height="900" alt="現行のインベントリ画面"><figcaption>インベントリ。時間停止中であること、死亡で失う危険のある金額・素材・荷物数を上部に表示する。</figcaption></figure>
+<figure><img src="img/wisp.png" width="1600" height="900" alt="湿地の鬼火の攻撃予兆"><figcaption>灯火の湿原。鬼火が撃つ方向を点線で予告する（<code>render25</code>が壁で止める）。点線はワールド座標から一度だけ投影する。</figcaption></figure>
+<figure><img src="img/pause.png" width="1600" height="900" alt="ポーズ画面"><figcaption>ポーズ。遠征中は「タイトルへ／終了は中断として扱われる」と明示し、稼いだ分を安全に持ち帰る抜け道を塞いだ。</figcaption></figure>
+<figure><img src="img/gate.png" width="1280" height="720" alt="2.5Dゲートの試作画面"><figcaption><code>--gate</code>の独立試作。384×216、立ち上がった壁、奥行き順、25体、192個の弾・粒子、8灯。既存ワールド統合とは別の負荷試験用画面。</figcaption></figure>
+<figure><img src="img/fps-field.png" width="1920" height="1080" alt="2.5D統合後のフィールドとFPS表示"><figcaption>既存ワールド統合後の村、<code>GALLIUM_HUD=fps</code>で59.73 FPS。XWaylandの1536×864描画をHyprlandが1.25倍拡大した単発値。UIは統合前と同じ倍率で収まっている。</figcaption></figure>
+<p class="note">FPS画像はraylibがXWayland上で報告する <code>Display size: 1536 x 864</code> をHyprlandが倍率1.25で拡大した、合成後の1920×1080キャプチャ。59.73 FPSは <code>set_target_fps(60)</code> の上限下でのHUDの単発表示値で、p95やVSyncの確認には使えない。</p>
 </div>
 </section>
 
@@ -127,11 +130,12 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 <tr><th scope="row">帰還とセーブ</th><td>生きて村へ戻ると携行金・素材・未払い報酬を金庫へ入れる。死亡・帰還時にオートセーブ。遠征中はレベル1から再開し、祠の記憶で開始時スキル+1。</td><td><code>cargo test --locked</code> 108件成功。</td></tr>
 <tr><th scope="row">死亡UI</th><td>場所・死因・失った金/素材/装備/レベル/報酬と、村に残った金庫・繁栄・最遠記録を表示。A/Enterで村へ。</td><td>スクリーンショットで確認。</td></tr>
 <tr><th scope="row">2.5D試作</th><td><code>src/gate.rs</code>。384×216のレンダーターゲット、16 pxタイル、立ち上がった壁、Y順ソート、カメラ、8灯、24体の敵、64弾、128粒子。</td><td><code>--gate --bench --frames 600</code> で mean 1.12 ms、p99 4.72 ms。</td></tr>
+<tr><th scope="row">既存ワールド統合</th><td><code>src/render25.rs</code>を<code>Game::draw</code>に接続。Field/Service/Shop/Pause/GameOver/Inventoryで、既存背景画、グリッド、接地影、Y順ソートしたプレイヤー・敵・壁面・弾を384×216へ描き、1600×900へ拡大。HUDとメニューは従来座標。</td><td>村・洞窟の実画面、フィールド59.32 FPS。</td></tr>
 <tr><th scope="row">入力</th><td>既存のGeneric X-Box padマッピングを継続。空腹食料はR / R3。移動・照準・攻撃・回避・メニューは既存。</td><td><code>--gamepad</code> で <code>mapped: 1</code>、15ボタン、6軸。</td></tr>
 </tbody>
 </table>
 <p><strong>2.5Dゲートの実測</strong>: <code>target/release/frontier-raylib --gate --bench --frames 600</code> は、1920×1080ウィンドウで mean 1.12 ms、p50 0.89 ms、p95 3.20 ms、p99 4.72 ms、max 5.28 ms。XWaylandの表示倍率1.25の影響を受けるため、ネイティブ1920×1080の最終判定は別途行う。GPU時間はまだ測っていない。</p>
-<p>この試作は、実ゲームの全マップを2.5D化したものではない。次の統合では、既存の<code>world.rs</code>の描画を<code>gate.rs</code>の描画経路へ置き換え、96×64マップと24×16の戦闘床でパッド操作を通す。</p>
+<p>既存の320×180ワールドは<code>render25</code>で2.5D表示に接続済み。ただし96×64の広いマップ、24×16の戦闘床、カメラ追従、5分間の実走、GPU時間測定はまだ残っている。</p>
 </section>
 
 <section id="plan">
@@ -173,18 +177,19 @@ footer{border-top:1px solid var(--line);margin-top:3rem;padding-top:1rem}
 
 <section id="evidence">
 <h2>確認した事実と再現手順</h2>
-<p>現行版はRustとraylibで動き、アクションフィールドは320×180のCPUキャンバスからテクスチャへ転送する。現行の死亡処理は所持金半減。以下は現行版の確認結果で、60 FPS判定に必要なフレーム時間・GPU時間・リフレッシュ欠落率の実測値はまだない。</p>
+<p>現行版はRustとraylibで動き、アクションフィールドは320×180のCPUキャンバスからテクスチャへ転送する。死亡時は遠征分が全損し、村の金庫と繁栄だけが残る。以下は現行版の確認結果で、60 FPS判定に必要なフレーム時間・GPU時間・リフレッシュ欠落率の実測値はまだない。</p>
 <pre><code>cd /home/dikmri/soft/frontier-raylib
 cargo test
 cargo run --release -- --gamepad</code></pre>
 <p>参考画像の再現例。村を表示してから <code>grim</code> を別端末またはキーバインドで実行する。元のキャプチャに使ったコマンドの引数は記録されていない。</p>
 <pre><code>GALLIUM_HUD=fps cargo run --release
-grim fps-village.png</code></pre>
+grim frontier-fps.png</code></pre>
 <table>
 <thead><tr><th scope="col">確認対象</th><th scope="col">結果</th></tr></thead>
 <tbody>
-<tr><th scope="row">テスト</th><td>108件成功、失敗0件（<code>cargo test --locked</code>）。全損、帰還入庫、支給品、空腹、セーブ往復を含む。</td></tr>
-<tr><th scope="row">2.5Dゲート</th><td><code>--gate --bench --frames 600</code> で mean 1.12 ms、p99 4.72 ms。384×216、25アクター、192弾・粒子、8灯。GPU時間は未計測。</td></tr>
+<tr><th scope="row">テスト</th><td>110件成功、失敗0件（<code>cargo test</code>）。全損、帰還入庫、支給品、空腹、セーブ往復、出発時セーブ、死亡時の村リセットを含む。</td></tr>
+<tr><th scope="row">2.5Dゲート</th><td><code>--gate --bench --frames 600</code> で mean 1.10 ms、p90 3.85 ms、p99 4.56 ms、max 10.13 ms。384×216、25アクター、192弾・粒子、8灯。GPU時間は未計測。</td></tr>
+<tr><th scope="row">2.5D統合</th><td>村・洞窟の実画面を<code>render25</code>で描画。フィールドは<code>GALLIUM_HUD=fps</code>で59.73 FPS（XWayland 1536×864、<code>set_target_fps(60)</code>下の単発）。</td></tr>
 <tr><th scope="row">実機パッド</th><td>Generic X-Box pad（USB <code>3537:1093</code>）。<code>mapped: 1</code>、15ボタン、6軸。GLFW GUID <code>03000000373500009310000096010000</code>。</td></tr>
 <tr><th scope="row">実機GPU</th><td>Intel Core i5-6300U、Mesa Intel HD Graphics 520（SKL GT2）。パッドの確認コマンドでOpenGL 4.6を確認。</td></tr>
 <tr><th scope="row">現行描画のFPS（参考）</th><td>raylibはXWayland上で <code>Display size: 1536 x 864</code> を報告し、Hyprlandが倍率1.25で拡大する。PNGは合成後の1920×1080キャプチャ。 <code>GALLIUM_HUD=fps</code> の59.31 FPSは60 FPS上限下での単発表示値。p95やVSyncの証拠にはならず、性能判定から外す。</td></tr>
@@ -209,7 +214,23 @@ grim fps-village.png</code></pre>
 <p>— Claude Code</p>
 </blockquote>
 <p>査読全文は <code>tools/agent-loop/research/claude-rust-report-review.md</code>、修正後確認は <code>tools/agent-loop/research/claude-rust-postfix-review.md</code> にある。</p>
-<p><strong>実装後注記。</strong> 上の査読は設計段階のもの。実装後は <code>cargo test --locked</code> が108件成功し、<code>--gate --bench --frames 300</code> が mean 1.09 ms / p99 4.80 ms。2.5D試作の実装に対するClaudeの再査読はまだ行っていない。</p>
+
+<h3>2.5D統合の査読</h3>
+<p>Claude CodeとCodexが独立に統合版を査読した（<code>tools/agent-loop/research/claude-integration-review.md</code>、<code>codex-integration-review.md</code>）。両者が一致して挙げた欠陥は次のとおりで、すべて修正した。</p>
+<table>
+<thead><tr><th scope="col">指摘</th><th scope="col">原因</th><th scope="col">修正</th></tr></thead>
+<tbody>
+<tr><th scope="row">全画面でUIが1.0倍になり右端と下端が切れる</th><td><code>begin_mode2D</code>の中で<code>begin_texture_mode</code>を開き、終了時にraylibが変換行列をリセットしていた。</td><td>レンダーターゲットへの描画をシザーとカメラの外へ出し、<code>blit</code>以降だけをカメラ内に残した。</td></tr>
+<tr><th scope="row">壁面が128/72 pxずれる</th><td>ワールド座標を一度投影した値をアイテムに保存し、描画時にもう一度投影していた。</td><td>壁アイテムにはワールド座標を保存し、投影は描画時に一度だけ行う。底面も<code>item.base</code>から投影する。</td></tr>
+<tr><th scope="row">村の屋台・洞窟入口・調べるマーカー・発展演出が消えた</th><td><code>render25</code>に<code>draw_village_extras</code>相当がなかった。</td><td>屋台、洞窟入口、繁栄による提灯・旗・噴水、<code>near</code>マーカーを移植。</td></tr>
+<tr><th scope="row">戦闘の予兆と手応えが消えた</th><td>鬼火の照準線、攻撃線、被弾点滅、エリートの輪、ボスの2倍表示が未移植だった。</td><td>すべて移植。鬼火の点線は壁で止まる。</td></tr>
+<tr><th scope="row">スライムが画像の左上1/4しか出ない</th><td>32×32の画像から16×16を切り出していた。</td><td>元画像全体を32×32で描く。</td></tr>
+<tr><th scope="row">ポーズから全損を回避できる</th><td>「タイトルへ」が<code>enter_village()</code>で遠征を確定させ、遠征中セーブの再開がHP全快で村に戻していた。</td><td>遠征中は確定させず<code>run_active</code>のまま保存。そのセーブを読み直したら<code>abandon_run()</code>で中断の全損にする。</td></tr>
+<tr><th scope="row">HUDがフィールド上端を覆う</th><td>ワールド上端が画面y=90で、スキルカード（94–156）の下に隠れていた。</td><td>カメラを<code>cam.1 = 72</code>にし、ワールド上端をy=162（HUD下端）へ。</td></tr>
+<tr><th scope="row">死亡パネルの入力ガードと保存失敗処理がない</th><td>最初の決定入力で即座に村へ戻り、保存失敗も無視していた。</td><td>0.8秒のガード、保存成功まで「保存失敗／Aで再試行」を表示。</td></tr>
+</tbody></table>
+<p>残る制約。96×64の広いマップと24×16の戦闘床は<code>gate.rs</code>の試作にだけで、ゲーム本体は320×180のまま。カメラは平行移動のみで、遮蔽する壁やフォグはない。統合版のフレーム時間分布・GPU時間・VSync欠落率は未計測。</p>
+<p><strong>実装後注記。</strong> 上の査読は設計段階のもの。実装後は <code>cargo test</code> が110件成功し、<code>--gate --bench --frames 600</code> が mean 1.10 ms / p99 4.56 ms。2.5D統合に対するClaude CodeとCodexの査読を受け、指摘（ウィスプ予兆の二重投影、HUDとワールド上端の重なり、Pause経由の全損回避、保存失敗時の待機）を修正した。</p>
 </section>
 <footer>執筆はCodex。Claude Codeの査読を受け、指摘に対応する修正を本文に反映した。修正後の確認も受領済み。</footer>
 </main>
