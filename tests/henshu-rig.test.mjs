@@ -72,3 +72,27 @@ test('まばたきの時刻は、同じカットなら毎回同じで、表情�
   assert.ok(m.size > 0);
   for (const v of m.values()) assert.ok(v >= 0 && v <= 1);
 });
+
+// プレーヤーは、人が初めて出るカットの最初のコマで刻みをまとめて計算しないよう、前のコマの空き時間に少しずつ進めておく（prepare）
+test('前もって細かく分けて刻みを進めてから描いても、evaluate だけで進めた姿勢と同じになる', () => {
+  const a = rig(), b = rig(), sa = walkThenBow(), sbx = walkThenBow();
+  let calls = 0;
+  while (!b.prepare(sbx, 3.5, performance.now() + 0.05).done) calls++;
+  assert.ok(calls > 1, `分けて進めた回数 ${calls}`);
+  for (const t of [3.5, 3.52, 4.1]) assert.deepEqual([...b.evaluate(sbx, t, EYE).joints], [...a.evaluate(sa, t, EYE).joints], `${t} 秒`);
+});
+
+test('期限を過ぎていれば 1 刻みも進めず、済んだあとは 0 刻みで済んだと返す', () => {
+  const a = rig(), s = walkThenBow();
+  assert.deepEqual(a.prepare(s, 2, 0), { done: false, steps: 0 });
+  const r = a.prepare(s, 2, Infinity);
+  assert.equal(r.done, true);
+  assert.equal(r.steps, Math.round((2 + 0.8) * 60) + 1);
+  assert.deepEqual(a.prepare(s, 2, Infinity), { done: true, steps: 0 });
+});
+
+test('先へ進んだ揺れものに前の時刻を頼むと、最初から進め直す', () => {
+  const a = rig(), s = walkThenBow();
+  a.prepare(s, 3, Infinity);
+  assert.deepEqual(a.prepare(s, 1, Infinity), { done: true, steps: Math.round((1 + 0.8) * 60) + 1 });
+});

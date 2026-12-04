@@ -134,6 +134,22 @@ export function createRig(D, MO, bytes, mbytes) {
     return w;
   }
 
+  // ---- 時刻 t の最初のコマを描く前に、揺れものの刻みを期限（performance.now() の値）まで前もって進める ----
+  // evaluate は、そのカットで初めて描くときに 0 秒から t までの刻みをまとめて計算する（アバンの a2 では 258 刻み、約 45 ms）。
+  // カメラ（目線）は刻みの中で揺れものに効かず、evaluate の最後で向け直すので、ここで進めても描く姿勢は変わらない
+  function prepare(spec, t, deadline) {
+    let sim = sims.get(spec);
+    const g = Math.max(0, Math.round((t + WARM) / STEP));
+    if (!sim || sim.g > g) { sim = newSim(); sims.set(spec, sim); }
+    let steps = 0;
+    while (sim.g < g && performance.now() < deadline) {
+      sim.g++; steps++;
+      fk(sim, seqPose(spec.seq, Math.max(0, sim.g * STEP - WARM)), STEP, null);
+      sim.last = null;
+    }
+    return { done: sim.g >= g, steps };
+  }
+
   // ---- 外へ出す: 時刻 t の骨の行列・腰と足と頭の位置（世界）・表情の重み ----
   function evaluate(spec, t, eyeWorld) {
     let sim = sims.get(spec);
@@ -169,5 +185,5 @@ export function createRig(D, MO, bytes, mbytes) {
     return { ...sim.last, morph: morphWeights(spec, t) };
   }
 
-  return { evaluate, clipNames: Object.keys(clips), clipLen: (name) => clips[name].len, jointCount: skin.joints.length };
+  return { evaluate, prepare, clipNames: Object.keys(clips), clipLen: (name) => clips[name].len, jointCount: skin.joints.length };
 }
