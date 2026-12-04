@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Synaptics タッチパッドの反応を切り分ける ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 52rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.report h2 { margin-block: 2rem .6rem; }
+.report li + li { margin-block-start: .6rem; }
+.report pre { overflow: auto; padding: .75rem; background: var(--card); border: 1px solid var(--rule); }
+.report code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 4 日 / 調査</p>
+<h1>Synaptics タッチパッドの反応を切り分ける</h1>
+<p><strong>Linux、libinput、Hyprland はタッチパッドを認識している。接触が途切れるかどうかは未確認で、故障は断定も除外もできない。</strong> 実セッションの設定は変更していない。</p>
+<h2>読み取りで分かったこと</h2>
+<ul>
+<li><code>/proc/bus/input/devices</code> に <code>SynPS/2 Synaptics TouchPad</code>（調査時は <code>/dev/input/event3</code>）が登録され、<code>sudo libinput list-devices</code> が同じデバイスをポインターとして表示した。</li>
+<li><code>sudo journalctl -k -b --no-pager -g 'psmouse|i8042|serio2|Synaptics'</code> では、今回の起動で <code>psmouse</code> が座標範囲を問い合わせ、デバイスを登録していた。この抽出範囲には通信エラーや再接続の記録はなかった。</li>
+<li><code>hyprctl -j devices</code> にもタッチパッドが存在する。<code>hyprctl getoption</code> で確認した実効値は <code>input:touchpad:disable_while_typing = true</code>、<code>input:touchpad:tap-to-click = false</code>、<code>input:touchpad:scroll_factor = 0.5</code>。ポインターの <code>input:sensitivity</code> は既定値の <code>0</code>。</li>
+</ul>
+<h2>症状別に試すこと</h2>
+<ul>
+<li><strong>入力直後だけ動かない:</strong> キーボードから手を離してから試す。直後に限って再現するなら <code>hyprctl keyword input:touchpad:disable_while_typing false</code> で一時比較し、<code>true</code> に戻す。</li>
+<li><strong>指で軽く叩いてもクリックしない:</strong> 今はタップクリックが無効。<code>hyprctl keyword input:touchpad:tap-to-click true</code> で一時比較し、<code>false</code> に戻す。物理クリックの不調とは別。</li>
+<li><strong>二本指スクロールだけ遅い:</strong> 倍率が基準の半分。<code>hyprctl keyword input:touchpad:scroll_factor 1.0</code> で一時比較し、<code>0.5</code> に戻す。ポインター移動の設定ではない。</li>
+<li><strong>入力していないのに指の動きが途切れる:</strong> 表面と指を乾いた状態にして、中央と端で指を一定速度で動かす。USB マウスも途切れるなら、タッチパッド単体の故障とは限らない。</li>
+</ul>
+<h2>まだ途切れる場合</h2>
+<p>対象デバイスだけを開き、キーボードに触れず指を動かす。デバイス番号は再起動後に変わり得るので、先に <code>sudo libinput list-devices</code> で確認する。終了は Ctrl+C。</p>
+<pre><code>sudo libinput debug-events --device /dev/input/event3
+sudo libinput record /dev/input/event3</code></pre>
+<p>ポインターイベントが連続しているのに画面だけ止まるなら、デスクトップ側を調べる。libinput のポインターイベントが途切れる場合は、次の記録でカーネルから座標イベントが届き続けているかを見る。生イベントも同じ場所で抜け、別の Linux 環境（インストールしないライブ起動など）でも再現するなら、センサーや接続の点検・交換の判断材料になる。指を動かした状態での計測やライブ起動は今回未実施。</p>
+<p>パッドが浮く、筐体に隙間ができるなどの変形があれば、バッテリー膨張の可能性がある。電源を切り、充電を外して点検を依頼する。</p>
+</main>
+</body>
+</html>
