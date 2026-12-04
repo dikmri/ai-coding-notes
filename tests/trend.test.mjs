@@ -5872,3 +5872,109 @@ test('時計の指紋: 小さな実験でも、順番どおり > 順番を混ぜ
   assert.ok(steps > 10);
   assert.deepEqual([...x.value.rows.map((q) => q.top1)], [...r.rows.map((q) => q.top1)]);
 });
+
+// 小さすぎる秘密鍵（eMudhra の d = 4 と baby-step giant-step）
+const SMALLEC = 'tr-20261204-small-ec-key';
+const smallEc = () => trendCore(SMALLEC, ['ecCurve', 'ecMul', 'ecOnCurve', 'ecBytes', 'b64u', 'unB64u', 'jwkOf', 'bsgs', 'bsgsPlan', 'bsgsCost', 'fmtDur', 'fmtBytes', 'fmtCount']);
+
+test('小さな秘密鍵: G は曲線の上にあり、n × G は無限遠点になる', () => {
+  const E = smallEc();
+  for (const name of ['P-384', 'P-256']) {
+    const c = E.ecCurve(name);
+    assert.ok(E.ecOnCurve(c, c.gx, c.gy), name);
+    assert.equal(E.ecMul(c, c.n), null, name);
+    const A = E.ecMul(c, c.n - 1n);
+    assert.equal(A[0], c.gx, name);
+    assert.equal(A[1], c.p - c.gy, name);
+  }
+  assert.throws(() => E.ecCurve('P-521'));
+});
+
+test('小さな秘密鍵: d × G が node:crypto の公開鍵と 1 ビットも違わない', async () => {
+  const crypto = await import('node:crypto');
+  const E = smallEc();
+  for (const [name, nodeName] of [['P-384', 'secp384r1'], ['P-256', 'prime256v1']]) {
+    const c = E.ecCurve(name);
+    const ds = [1n, 2n, 3n, 4n, 255n, 4294967295n, c.n - 2n];
+    for (let i = 0; i < 4; i++) ds.push(BigInt('0x' + crypto.randomBytes(c.bytes).toString('hex')) % (c.n - 1n) + 1n);
+    for (const d of ds) {
+      const e = crypto.createECDH(nodeName);
+      e.setPrivateKey(Buffer.from(E.ecBytes(d, c.bytes)));
+      const pub = e.getPublicKey();
+      const A = E.ecMul(c, d);
+      assert.equal(A[0].toString(16), pub.subarray(1, 1 + c.bytes).toString('hex').replace(/^0+/, ''), name + ' d=' + d);
+      assert.equal(A[1].toString(16), pub.subarray(1 + c.bytes).toString('hex').replace(/^0+/, ''), name + ' d=' + d);
+    }
+  }
+});
+
+test('小さな秘密鍵: d = 4 の JWK を node:crypto が受け取り、署名と検証が通る', async () => {
+  const crypto = await import('node:crypto');
+  const E = smallEc();
+  for (const name of ['P-384', 'P-256']) {
+    const c = E.ecCurve(name);
+    const [x, y] = E.ecMul(c, 4n);
+    const j = E.jwkOf(c, x, y, 4n);
+    assert.equal(E.unB64u(j.d), 4n);
+    assert.equal(E.unB64u(j.x), x);
+    assert.equal(j.d.length, Math.ceil(c.bytes * 4 / 3));
+    const priv = crypto.createPrivateKey({ key: { kty: j.kty, crv: j.crv, x: j.x, y: j.y, d: j.d }, format: 'jwk' });
+    const pub = crypto.createPublicKey({ key: { kty: j.kty, crv: j.crv, x: j.x, y: j.y }, format: 'jwk' });
+    const sig = crypto.sign(name === 'P-384' ? 'sha384' : 'sha256', Buffer.from('見本'), priv);
+    assert.ok(crypto.verify(name === 'P-384' ? 'sha384' : 'sha256', Buffer.from('見本'), pub, sig), name);
+  }
+  // base64url は Buffer と同じ
+  for (const len of [1, 2, 3, 4, 32, 48]) {
+    const b = crypto.randomBytes(len);
+    assert.equal(E.b64u(new Uint8Array(b)), b.toString('base64url'));
+  }
+});
+
+test('小さな秘密鍵: baby-step giant-step が範囲の中の d を当て、範囲の外は「無い」と答える', () => {
+  const E = smallEc();
+  const run = (c, d, bits) => {
+    const [x, y] = E.ecMul(c, d);
+    let last = null;
+    for (const s of E.bsgs(c, x, y, bits, 64)) last = s;
+    return last;
+  };
+  const c = E.ecCurve('P-384');
+  const plan = E.bsgsPlan(16);
+  // 表の端（k = ±M）、段の継ぎ目（i × S）、範囲の最後を含める
+  const ds = [1n, 2n, 4n, 200n, BigInt(plan.M), BigInt(plan.M + 1), BigInt(plan.S), BigInt(plan.S - 1), BigInt(plan.S + 1), BigInt(3 * plan.S), BigInt(2 ** 16 - 1), 12345n];
+  for (const d of ds) {
+    const r = run(c, d, 16);
+    assert.equal(r.phase, 'done');
+    assert.equal(r.d, d, 'd=' + d);
+    assert.equal(BigInt(r.at.i) * BigInt(plan.S) + BigInt(r.at.k), d);
+    assert.ok(Math.abs(r.at.k) <= plan.M);
+  }
+  assert.equal(run(c, 4n, 8).d, 4n);
+  assert.equal(run(c, 2n ** 16n + 3n, 12).d, null);
+  const p256 = E.ecCurve('P-256');
+  assert.equal(run(p256, 987654n, 20).d, 987654n);
+  // 足し算の回数は約 √(2 × 2^m)
+  const r = run(c, 3n, 20);
+  assert.ok(r.ops <= Math.sqrt(2 * 2 ** 20) + 4, String(r.ops));
+});
+
+test('小さな秘密鍵: 調べ切る回数と時間の見積もりと、数の書き方', () => {
+  const E = smallEc();
+  const k = E.bsgsCost(32, 80000);
+  assert.ok(Math.abs(k.steps - 2 * Math.sqrt(2 ** 31)) < 1e-6);
+  assert.ok(Math.abs(k.seconds - k.steps / 80000) < 1e-9);
+  assert.equal(E.fmtDur(0.5), '500 ms');
+  assert.equal(E.fmtDur(1.25), '1.3 秒');
+  assert.equal(E.fmtDur(90), '1.5 分');
+  assert.equal(E.fmtDur(7200), '2.0 時間');
+  assert.equal(E.fmtDur(31557600 * 5), '5.0 年');
+  assert.equal(E.fmtDur(31557600 * 9.96e45), '1.0 × 10⁴⁶ 年');
+  assert.equal(E.fmtBytes(512), '512 バイト');
+  assert.equal(E.fmtBytes(1536), '1.5 KB');
+  assert.equal(E.fmtBytes(3 * 1024 ** 2), '3.0 MB');
+  assert.equal(E.fmtBytes(2 ** 100), '1.3 × 10³⁰ バイト');
+  assert.equal(E.fmtCount(9999), '9,999');
+  assert.equal(E.fmtCount(92683), '9.3 万');
+  assert.equal(E.fmtCount(3e9), '30 億');
+  assert.equal(E.fmtCount(1.2e58), '1.2 × 10⁵⁸');
+});
