@@ -44,5 +44,16 @@ export async function createStage(root, { width, height, scale = 1, maskFront = 
     else if (cut.grade) cut.grade(fx, cam, t);
     return { cam, poses };
   }
-  return { render, rig, layers: { back, chara: glc, front }, size: [W, H] };
+  // カットの最初のコマの前に、そのカットの人の揺れものを期限まで進めておく（rig.prepare）。
+  // busy（いま描いているカットの人）には触らない。全員が済んだら done: true
+  function prepare(cut, deadline, busy = []) {
+    let done = true, steps = 0;
+    for (const a of cut.actors || []) {
+      if (busy.includes(a)) continue;
+      const r = rig.prepare(a, cut.local ? 0 : cut.start, deadline);
+      steps += r.steps; done = done && r.done;
+    }
+    return { done, steps };
+  }
+  return { render, prepare, rig, layers: { back, chara: glc, front }, size: [W, H] };
 }

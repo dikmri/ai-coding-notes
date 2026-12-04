@@ -72,6 +72,12 @@ function drawAt(t) {
   }
 }
 const cutAtTime = (t) => { let i = 0; while (i + 1 < CUTS.length && CUTS[i + 1].start <= t + 1e-6) i++; return i; };
+// 人が出るカット（start は全体の時刻）。次に来るカットの人の揺れものを、前のコマの空き時間に進めておく（stage.prepare）
+const PREP = [
+  ...AVANT.map((cut) => ({ cut, start: cut.start })),
+  ...OP.map((cut) => ({ cut, start: AV_LEN + cut.start })),
+].filter((p) => p.cut.actors?.length);
+const filmCutAt = (t) => (t < AV_LEN ? pickCut(AVANT, t) : pickCut(OP, Math.min(t - AV_LEN, OP_LEN)));
 
 window.__henshu = { ready: ready.then(() => ({ duration: DURATION, cuts: CUTS })), renderAt: (t) => drawAt(t) };
 
@@ -133,6 +139,7 @@ function setupPlayer() {
     setStatus('');
     draw(offset);
     layoutLog('layout');
+    prepareIdle();
   }).catch(() => {});
 
   // プレーヤーが画面の外にあるあいだは描かない（音は鳴らし続ける）
@@ -210,13 +217,14 @@ function setupPlayer() {
     log('pause', { pos: +offset.toFixed(2), via });
     updateButtons();
     loop();
+    prepareIdle();
   }
   async function seekTo(t, via) {
     const from = position(), was = playing;
     if (playing) { playing = false; stopAudio(); }
     offset = Math.max(0, Math.min(t, DURATION - 0.01));
     log('seek', { from: +from.toFixed(2), to: +offset.toFixed(2), via, wasPlaying: was });
-    if (was) await play('seek'); else loop();
+    if (was) await play('seek'); else { loop(); prepareIdle(); }
   }
   function stepCut(dir, via) {
     const t = position(), i = cutAtTime(t);
@@ -262,9 +270,47 @@ function setupPlayer() {
       log('ended', { pos: +t.toFixed(2) });
       updateButtons();
       draw(DURATION);
-    } else loop();
+      prepareIdle();
+    } else {
+      prepareNext(t, 2, 'frame');   // 描いたあとの 2 ms だけ使う（描く時間の記録 cpuMs には入れない）
+      loop();
+    }
   }
   function loop() { if (!raf && stage) raf = requestAnimationFrame(frame); }
+
+  // ---------------- 次に人が出るカットの準備
+  // 人の髪やスカートの揺れは 0 秒から一定の刻みで計算する。準備しないと、カットの最初のコマで
+  // それまでの刻みをまとめて計算し、画面が止まる（アバンの a2 で 258 刻み、約 45 ms）
+  let prepAcc = null;
+  function prepareNext(t, budgetMs, via) {
+    const next = stage && PREP.find((p) => p.start > t + 1e-6);
+    if (!next) return true;
+    const t0 = performance.now();
+    const r = stage.prepare(next.cut, t0 + budgetMs, filmCutAt(t).actors || []);
+    if (r.steps) {
+      if (prepAcc?.id !== next.cut.id) prepAcc = { id: next.cut.id, steps: 0, ms: 0, calls: 0, via };
+      prepAcc.steps += r.steps; prepAcc.ms += performance.now() - t0; prepAcc.calls++;
+      if (!prepAcc.via.includes(via)) prepAcc.via += '+' + via;
+    }
+    if (r.done && prepAcc?.id === next.cut.id) {
+      log('prepare', { cut: next.cut.id, steps: prepAcc.steps, ms: +prepAcc.ms.toFixed(1), calls: prepAcc.calls, via: prepAcc.via, pos: +t.toFixed(2) });
+      prepAcc = null;
+    }
+    return r.done;
+  }
+  // 止まっている間は、background の処理で 8 ms ずつ準備する。scheduler.postTask が無いブラウザは setTimeout で代える
+  let idleCtl = null;
+  const postBackground = (fn, signal) => {
+    if ('scheduler' in window && 'postTask' in window.scheduler) window.scheduler.postTask(fn, { priority: 'background', signal }).catch(() => {});
+    else setTimeout(() => { if (!signal.aborted) fn(); }, 0);
+  };
+  function prepareIdle() {
+    idleCtl?.abort();
+    const ctl = idleCtl = new AbortController();
+    // 終わりで止まっているときは、次の再生が頭から始まる（play と同じ決まり）
+    const step = () => { if (!ctl.signal.aborted && !playing && !prepareNext(offset >= DURATION - 0.05 ? 0 : offset, 8, 'idle')) postBackground(step, ctl.signal); };
+    postBackground(step, ctl.signal);
+  }
 
   // ---------------- ページいっぱい・全画面
   let inerted = [];
