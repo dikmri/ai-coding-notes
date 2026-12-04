@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>L3afpad を導入し、端末を Foot に切り替える ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 54rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.25 var(--serif); }
+.report h2 { margin-block: 2rem .6rem; }
+.report li + li { margin-block-start: .5rem; }
+.report pre { overflow: auto; padding: .75rem; background: var(--card); border: 1px solid var(--rule); }
+.previews { display: grid; gap: 1rem; }
+.report figure { margin: 0; padding: .7rem; border: 1px solid var(--rule); background: var(--card); }
+.report figure img { display: block; max-width: 100%; height: auto; }
+.report figcaption { margin-top: .5rem; color: var(--ink-2); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 5 日 / 設定</p>
+<h1>L3afpad を導入し、端末を Foot に切り替える</h1>
+<p><a href="../lightweight-editors-terminals/">軽量アプリの実測結果</a>を踏まえ、L3afpad を導入し、普段の端末を Foot に変更した。Kitty と既に開いている端末は残している。</p>
+<h2>使い方と変更内容</h2>
+<ul>
+<li><strong>メモ帳:</strong> <kbd>Super</kbd> + <kbd>Space</kbd> で <code>L3afpad</code> を検索して起動。Debian の <code>l3afpad 0.8.18.1.11-4+b1</code> が追加された。既定のテキスト関連付けには触れていない。</li>
+<li><strong>端末:</strong> <kbd>Super</kbd> + <kbd>Enter</kbd> と、fuzzel から開く端末アプリは Foot を使う。Debian の <code>x-terminal-emulator</code> は既に Foot を指していた。Hyprland はログアウトせずに再読み込みした。</li>
+<li><strong>配色:</strong> <code>~/.config/foot/foot.ini</code> に黒地・白文字・JetBrains Mono・日本語フォールバックの Noto Sans CJK JP を指定。差分や警告の ANSI 色は維持した。</li>
+<li><strong>履歴:</strong> <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> で Foot の表示履歴を検索できる。</li>
+</ul>
+<h2>検証</h2>
+<ul>
+<li><code>foot --check-config</code> と <code>Hyprland --verify-config</code> が成功。<code>hyprctl reload</code> 後の <code>hyprctl configerrors</code> は空。</li>
+<li>Xvfb と labwc の隔離した Wayland セッションで、実際に導入した L3afpad に日本語を追記し、保存した UTF-8 の内容を <code>cmp</code> で確認した。</li>
+<li>同じ隔離環境で fcitx5 と Mozc を起動。Foot に <code>nihongo</code> を打ち込み、変換・確定してシェルが受け取った <code>日本語</code> を照合した。仮想ホイールの上下で表示が移ることも確認した。実機タッチパッドの操作感は未測定。</li>
+<li>fuzzel から実行した検証用の <code>Terminal=true</code> エントリーで <code>TERM=foot</code> を確認した。</li>
+</ul>
+<div class="previews">
+<figure><img src="img/l3afpad.png" alt="日本語のメニューと保存した日本語メモを表示した L3afpad"><figcaption>L3afpad：日本語を追記して保存</figcaption></figure>
+<figure><img src="img/foot-mozc.png" alt="Foot の入力欄に Mozc で変換した日本語が表示されている"><figcaption>Foot：Mozc で「日本語」に変換</figcaption></figure>
+<figure><img src="img/launcher-foot.png" alt="fuzzel の端末アプリから起動した黒地の Foot"><figcaption>fuzzel：端末を必要とするエントリーを Foot で実行</figcaption></figure>
+</div>
+<h2>保守</h2>
+<p><code>~/dotfiles</code> のローカルコミット <code>120cfa9d11</code> に <code>foot/foot.ini</code>、<code>hypr/hyprland.lua</code>、<code>fuzzel/fuzzel.ini</code> を記録した。コミット済みの 3 ファイルは稼働側とバイト単位で一致し、リモートは未登録。</p>
+<pre><code>sudo apt-get install --no-install-recommends --no-remove l3afpad
+foot --check-config
+Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
+git -C ~/dotfiles show --stat 120cfa9d11</code></pre>
+</main>
+</body>
+</html>
