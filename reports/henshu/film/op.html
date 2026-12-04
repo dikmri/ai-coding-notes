@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まちなりフォーリー（OP）</title>
+<!-- HyperFrames の runtime（Apache-2.0）。これがあると書き出しと再生で時間が進む。外からは読み込まない -->
+<script src="../vendor/hyperframes/hyperframe.runtime.iife.js"></script>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  #main { position: absolute; inset: 0; font-family: "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  .stage, .layer { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; }
+  #lyric { position: absolute; left: 0; right: 0; bottom: 74px; text-align: center; color: #fff; font-size: 54px; font-weight: 700; letter-spacing: 0.08em;
+    text-shadow: 0 0 3px #2b2341, 0 0 3px #2b2341, 0 2px 10px rgba(20, 10, 40, 0.75); opacity: 0; }
+  #credit { position: absolute; left: 78px; top: 72px; padding: 12px 40px 14px 18px; border-radius: 4px; background: linear-gradient(90deg, rgba(24, 14, 42, 0.55), rgba(24, 14, 42, 0.35) 75%, rgba(24, 14, 42, 0)); color: #fff; text-shadow: 0 1px 6px rgba(20, 10, 40, 0.8); opacity: 0; }
+  #credit .role { font-size: 26px; letter-spacing: 0.3em; opacity: 0.85; }
+  #credit .name { margin-top: 8px; font-size: 40px; font-weight: 700; letter-spacing: 0.06em; }
+  #oplogo { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+  #oplogo .logo { text-align: center; color: #fffaf0; text-shadow: 0 0 18px rgba(255, 220, 160, 0.55), 0 0 4px rgba(40, 30, 80, 0.8); }
+  #oplogo .main { font-size: 150px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; }
+  #oplogo .main span { display: inline-block; }
+  #oplogo .main .accent { color: #ffb4a2; }
+  #oplogo .sub { margin-top: 30px; font-size: 36px; letter-spacing: 0.55em; color: #d9d2ff; }
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="op" data-start="0" data-duration="32" data-width="1920" data-height="1080">
+  <div class="stage"></div>
+  <div class="overlay">
+    <div id="credit"><div class="role"></div><div class="name"></div></div>
+    <div id="lyric"></div>
+    <div id="oplogo">
+      <div class="logo">
+        <div class="main"><span>ま</span><span>ち</span><span>な</span><span>り</span><span class="accent">フ</span><span class="accent">ォ</span><span class="accent">ー</span><span class="accent">リ</span><span class="accent">ー</span></div>
+        <div class="sub">MACHINARI FOLEY</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../../../data/vroid-b.js"></script>
+<script src="../../../data/motion-bn1.js"></script>
+<script src="../../../data/motion-bn2.js"></script>
+<script type="module">
+  import { startFilm } from '../js/film/film.mjs';
+  import { OP } from '../js/film/op.mjs';
+  import { opOverlay } from '../js/film/op-overlay.mjs';
+  const root = document.getElementById('main');
+  startFilm(root, { cuts: OP, duration: 32, overlay: opOverlay(root) });
+</script>
+</body>
+</html>

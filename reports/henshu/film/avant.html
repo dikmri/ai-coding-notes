@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まちなりフォーリー（アバン）</title>
+<!-- HyperFrames の runtime（Apache-2.0）。これがあると書き出しと再生で時間が進む。外からは読み込まない -->
+<script src="../vendor/hyperframes/hyperframe.runtime.iife.js"></script>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  #main { position: absolute; inset: 0; }
+  .stage, .layer { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  .overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #title { background: #fffaf4; opacity: 0; }
+  #title .logo { text-align: center; color: #2b2341; font-family: "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  #title .main { font-size: 168px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; }
+  #title .main span { display: inline-block; }
+  #title .main .accent { color: #e2604f; }
+  #title .sub { margin-top: 34px; font-size: 40px; letter-spacing: 0.55em; color: #5a4b70; font-weight: 700; }
+  #title svg { display: block; margin: 26px auto 0; }
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="avant" data-start="0" data-duration="24" data-width="1920" data-height="1080">
+  <div class="stage"></div>
+  <div class="overlay" id="title">
+    <div class="logo">
+      <div class="main"><span>ま</span><span>ち</span><span>な</span><span>り</span><span class="accent">フ</span><span class="accent">ォ</span><span class="accent">ー</span><span class="accent">リ</span><span class="accent">ー</span></div>
+      <svg width="1100" height="90" viewBox="0 0 1100 90" aria-hidden="true"><path id="wave" fill="none" stroke="#e2604f" stroke-width="6" stroke-linecap="round" d=""/></svg>
+      <div class="sub">MACHINARI FOLEY</div>
+    </div>
+  </div>
+</div>
+<script src="../../../data/vroid-b.js"></script>
+<script src="../../../data/motion-bn1.js"></script>
+<script src="../../../data/motion-bn2.js"></script>
+<script type="module">
+  import { startFilm } from '../js/film/film.mjs';
+  import { AVANT } from '../js/film/avant.mjs';
+  import { titleOverlay } from '../js/film/title.mjs';
+  const root = document.getElementById('main');
+  startFilm(root, { cuts: AVANT, duration: 24, overlay: titleOverlay(root.querySelector('#title'), 22) });
+</script>
+</body>
+</html>
