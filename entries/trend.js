@@ -44255,3 +44255,725 @@ body.thumb #cv { aspect-ratio: auto; block-size: 100vh; border: 0; border-radius
     start();
   },
 });
+dekiru.add({
+  id: 'tr-20261206-force-chains', c: 'trend', lv: 3, date: '2026-12-06',
+  t: '円板を積んで上から押し、偏光板を通したときの虹色の縞で、力の通り道（力の鎖）を見せる（Force Chains）',
+  y: 'えんばんを つんで うえから おし へんこうばんを とおしたときの にじいろの しまで ちからの とおりみち ちからの くさりを みせる ふぉーす ちぇいんず',
+  tags: ['Force Chains', '光弾性', '力の鎖', '粒の力学（DEM）', 'Canvas 2D', 'ImageData'],
+  d: '2026-12-04（日本時間では 12-05 の朝）、qtk8 さんが Hacker News に「Show HN: Plastic disk force chain simulator」を投稿した（12-06 朝の時点で 29 点・コメント 9 件）。'
+    + 'Steve Mould さんの動画「We Can See Forces Now」で、透明なプラスチックの円板を積んで偏光板を通して見ると、力の掛かった所に虹色の縞が出るのを見て、Codex と Gemini を使って作った Web アプリだという。'
+    + '円板を積んだ山を押すと、力は山の中に均等には広がらず、円板から円板へ何本かの筋になって伝わる。この筋を力の鎖（force chain）と呼ぶ。'
+    + 'アプリのコード（GitHub の johanneskool/forcechains）は依存なしの JavaScript で、別のスレッドで回す物理の計算、WebGL 2 で描く偏光の絵（円偏光と直線偏光、Michel–Lévy の干渉色）、Web Audio の音、パズルの面がある。\n\n'
+    + 'この見本は、その中心の「押された円板の山の中の力を、偏光板の縞として見せる」部分を、Canvas 2D と ImageData だけで作り直した。'
+    + '箱の中の円板（大小 2 種類か 1 種類、150〜350 枚）は重力で積もり、上の押し板が「押す力」のつまみの強さで押す。'
+    + '見え方は、偏光板なし・円偏光・直線偏光（偏光板の角度を変えられる）から、光は白い光と緑の光（546 nm）から選べる。'
+    + '偏光板なしにすると、同じ山なのに力の筋は見えない。'
+    + '円板をクリックするとその円板を抜き、まわりの円板に力が移る様子が見える。「いちばん力の掛かった円板を抜く」はキーボードでも押せる。'
+    + '「力の通り道を線で重ねる」は、平均より強い接触を、力に比例した太さの線で描く。'
+    + '右の数字と図は、接触の数、いちばん強い接触、強い方から 1 割の接触が運ぶ力の割合、力の大きさの分布である。\n\n'
+    + '確かめたこと（テストと、画面を出さない Chrome で測った値）: 直径の両端を同じ力 P で押した円板では、中心の主応力の差が 4P/(πR) になり、水平の直径の上の値も教科書の式と 10⁻¹² まで合う。120° ずつの 3 つの同じ力では、中心の主応力の差が 0 になる。落ち着いた山では、床が支える力が「押し板の力＋円板の重さ」と 1% 以内で一致する（画面の「床の力の比」は 1.000）。円板どうしの重なりは、押す力 40% で半径の 2%、350 枚を押す力 100% で押したときに半径の 5.3% だった。250 枚を押す力 40% で押すと、接触は 530 か所（1 枚に 4.0）、いちばん強い接触は平均の 3.5 倍で、強い方から 1 割の接触が力の合計の 24% を運んだ。押す力 0（重さだけ）では、この割合は 31% に上がり、下の円板ほど明るく光る。色の表は、位相差 0 で黒、250 nm で白、550 nm で赤紫（1 次の赤）になる。偏光の絵 1 枚（624 × 364 画素）を描くのに約 4.6 ms、1 コマ分（50 刻み）の計算に約 1.4 ms かかった。\n\n'
+    + '再現できていない所: 円板どうしや壁との摩擦（接線の力）と、円板の回転は入れていない。'
+    + 'そのため、円板どうしが横にずれるのを止める力が無く、実物の円板より崩れやすい。押す力を 0 にすると、止まるまでに時間がかかる。'
+    + '横から押す板、床を開ける仕掛け、円板をつまんで動かす操作、ガラスの裏板の摩擦、音、パズルは無い。'
+    + '偏光の絵は、接触の点に垂直に掛かる力だけから応力を求めたもので、摩擦の力や、接触の面が広がることは入れていない（接触の点のすぐ近くは、縞が細かすぎて画素より細くなる）。'
+    + '円板は完全に硬い物ではなく、重なった深さに比例して押し返すばねで表した。'
+    + '位相差を決める数（円板の厚さと材料の決まった値）は、押す力 40% で強い筋が明るく見え、100% で筋に色の縞が出るように選んだもので、実際の樹脂の値ではない。',
+  p: '光弾性: 透明な樹脂は、押されると向きによって光の進む速さが変わる（複屈折）。'
+    + '2 枚の偏光板の間に置くと、主応力の差 σ1 − σ2 に比例した位相差 Γ が生まれ、波長 λ の光の明るさは sin²(πΓ/λ) になる（円偏光で、背景が黒い見え方）。'
+    + '直線偏光ではさらに sin²(2(φ − α)) が掛かる（φ は主応力の向き、α は偏光板の向き）。'
+    + '円板の中の応力は、縁の接触の点ごとに Flamant の解（点の力の下の応力 σ_rr = −2F cosθ / (π r)）を足して求め、画素ごとに位相差を出して色の表を引く。'
+    + 'どの力にも共通の等方の項は主応力の差を変えないので省ける。'
+    + '白い光の色は、400〜700 nm を 10 nm ごとに 31 本の波長で明るさを出し、CIE 1931 の等色関数（Wyman らのガウス関数の和による近似）で XYZ から sRGB にした表（1025 段）を、先に作っておく。'
+    + '円板の動きは、重なりに比例するばねと減衰の力で 1 刻み 0.0008 ずつ進め、近くの円板は格子のます目で探す。'
+    + '1 コマで 50 刻み進め、どの円板もほぼ止まったら計算も止める。',
+  refs: [
+    { title: 'Force Chains（Web アプリ）', url: 'https://forcechains.jkool.dev/' },
+    { title: 'Show HN: Plastic disk force chain simulator（Hacker News、2026-12-04）', url: 'https://news.ycombinator.com/item?id=50765469' },
+    { title: 'johanneskool/forcechains（GitHub）', url: 'https://github.com/johanneskool/forcechains' },
+    { title: 'We Can See Forces Now（Steve Mould、YouTube）', url: 'https://www.youtube.com/watch?v=FaxbxdI64UM' },
+    { title: 'Photoelastic force measurements in granular materials（Daniels・Kollmer・Puckett、arXiv 1612.03525）', url: 'https://arxiv.org/abs/1612.03525' },
+  ],
+  html: `<div class="wrap">
+  <div class="main">
+    <figure class="stage">
+      <canvas id="cv" role="img" aria-label="押し板で上から押された円板の山を、偏光板を通して見た絵"></canvas>
+      <figcaption class="note">円板をクリックすると、その円板を抜きます。抜いた後、まわりの円板に力が移ります。</figcaption>
+    </figure>
+    <div class="side">
+      <div class="row"><label for="press">押す力</label><input type="range" id="press" min="0" max="100" step="1" value="40"><output id="pressOut" for="press">40%</output></div>
+      <fieldset class="view">
+        <legend>見え方</legend>
+        <label><input type="radio" name="view" value="none">偏光板なし</label>
+        <label><input type="radio" name="view" value="circ" checked>円偏光</label>
+        <label><input type="radio" name="view" value="plane">直線偏光</label>
+      </fieldset>
+      <div class="row"><label for="ang">偏光板の角度</label><input type="range" id="ang" min="0" max="90" step="1" value="0" disabled><output id="angOut" for="ang">0°</output></div>
+      <div class="row2"><label for="light">光</label><select id="light"><option value="white" selected>白い光</option><option value="mono">緑の光（546 nm）</option></select></div>
+      <div class="row2"><label for="count">円板の数</label><select id="count"><option value="150">150 枚</option><option value="250" selected>250 枚</option><option value="350">350 枚</option></select></div>
+      <div class="row2"><label for="size">大きさ</label><select id="size"><option value="mixed" selected>大小を混ぜる</option><option value="uni">そろえる</option></select></div>
+      <label class="chk"><input type="checkbox" id="chain">力の通り道を線で重ねる</label>
+      <div class="btns">
+        <button id="pull" type="button">いちばん力の掛かった円板を抜く</button>
+        <button id="reset" type="button">詰め直す</button>
+      </div>
+      <dl class="meas">
+        <dt>円板</dt><dd id="mN">—</dd>
+        <dt>接触</dt><dd id="mC">—</dd>
+        <dt>最も強い接触</dt><dd id="mMax">—</dd>
+        <dt>上位 1 割の接触</dt><dd id="mTop">—</dd>
+        <dt>床の力の比</dt><dd id="mBal">—</dd>
+      </dl>
+      <canvas id="hist" role="img" aria-label="接触の力の分布"></canvas>
+      <p class="note">上の図は接触の力の分布です。横は平均の何倍か（0〜5）、縦はその割合（対数の目盛り）です。
+        床の力の比は「床が支える力 ÷（押す力＋円板の重さ）」で、つり合っていれば 1 になります。</p>
+    </div>
+  </div>
+  <p class="note">円偏光では、力の掛かっていない所は黒く、押しつぶされ方の偏り（主応力の差）が大きいほど縞が増えます。
+    直線偏光では、主応力の向きが偏光板の向きとそろった所も黒くなるので、力が掛かっていても暗く見える円板があります。</p>
+  <p id="say" class="vh" aria-live="polite"></p>
+</div>`,
+  css: `:root { color-scheme: light dark; --bg: light-dark(#fbfbfc, #16181d); --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#adb5bd, #4a515c); --plate: light-dark(#868e96, #868e96); --field: light-dark(#e9ecef, #24272d); --disk: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.08)); --chain: light-dark(#e8590c, #ff922b); --bar: light-dark(#1971c2, #74c0fc); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+.wrap { display: grid; gap: 8px; padding: 10px; grid-template-columns: minmax(0, 1fr); }
+.main { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .main { grid-template-columns: minmax(0, 1fr) 17em; } }
+.stage { margin: 0; display: grid; gap: 4px; align-content: start; }
+#cv { inline-size: 100%; aspect-ratio: 480 / 280; display: block; border-radius: 6px; background: #000; cursor: crosshair; touch-action: manipulation; }
+.side { display: grid; align-content: start; gap: 8px; min-inline-size: 0; font-size: 13px; }
+.row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 3em; gap: 6px; align-items: center; }
+.row input[type="range"] { inline-size: 100%; margin: 0; }
+.row output { font-variant-numeric: tabular-nums; text-align: end; }
+.row2 { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 6px; align-items: center; }
+select, button { font: inherit; max-inline-size: 100%; }
+button { padding: 2px 10px; }
+.view { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 4px 8px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.view legend { font-size: 12px; color: var(--ink2); padding: 0 4px; }
+.view label, .chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.meas { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; margin: 0; font-variant-numeric: tabular-nums; }
+.meas dt { color: var(--ink2); }
+.meas dd { margin: 0; text-align: end; }
+#hist { inline-size: 100%; block-size: 110px; display: block; border: 1px solid var(--line); border-radius: 6px; }
+.note { margin: 0; font-size: 12px; color: var(--ink2); }
+.vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.thumb { margin: 0; }
+body.thumb .wrap { padding: 0; }
+body.thumb .side, body.thumb .note { display: none; }
+body.thumb .main { grid-template-columns: minmax(0, 1fr); }
+body.thumb #cv { aspect-ratio: auto; block-size: 100vh; border-radius: 0; }`,
+  core() {
+    // ---- 決まった値（長さ・力・時間は、箱の幅を 480 とした単位） ----
+    const FC_W = 480, FC_H = 480;   // 箱の幅と高さ（最初に並べる高さが要るので高め。画面には下の部分だけを写す）
+    const FC_K = 60000;             // 接触のばね（重なり 1 あたりの力）
+    const FC_G = 100;               // 重力の加速度
+    const FC_DT = 0.0008;           // 1 刻みの時間
+    const FC_FMAX = 200000;         // 押し板の力の最大（板全体）
+    const FC_ZETA = 0.3;            // 接触の減衰（臨界減衰に対する割合）
+    const FC_DAMP = 8;              // 円板の速さが減る割合（時間 1 あたり）
+    const FC_MP = 30;               // 押し板の重さ
+    const FC_VPMAX = 150;           // 押し板の速さの上限
+    const FC_VMAX = 400;            // 円板の速さの上限
+    const FC_GMAX = 4000;           // 色の表に入れる位相差の上限（nm）
+
+    // 種から決まる乱数（mulberry32）
+    function fcRand(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // 円板を箱の下から行ごとに、少しずつ隙間を空けて並べる（どれも重ならない）
+    function fcInit(o) {
+      const W = o.w || FC_W, H = o.h || FC_H, n = o.n | 0;
+      const rand = fcRand(o.seed == null ? 1 : o.seed);
+      const radii = [];
+      for (let i = 0; i < n; i++) radii.push(o.mixed === false ? 9.5 : (i % 2 ? 11 : 8));
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const t = radii[i]; radii[i] = radii[j]; radii[j] = t;
+      }
+      const N = Math.max(1, n);
+      const f64 = () => new Float64Array(N);
+      const S = {
+        W, H, n, x: f64(), y: f64(), vx: f64(), vy: f64(), fx: f64(), fy: f64(), r: f64(), m: f64(), alive: new Uint8Array(N),
+        P: o.P == null ? 0.4 : o.P, fmax: o.fmax || FC_FMAX, g: o.g == null ? FC_G : o.g, k: FC_K, dt: FC_DT,
+        py: H, vpy: 0, piston: 0, floor: 0, vmax: 0, steps: 0,
+      };
+      const gap = 0.6;
+      let cx = 0, cy = 0, rowH = 0;
+      for (let i = 0; i < n; i++) {
+        const r = radii[i];
+        if (cx + 2 * r + gap > W) { cx = 0; cy += rowH + gap; rowH = 0; }
+        S.r[i] = r;
+        S.m[i] = (r / 10) * (r / 10);
+        S.x[i] = cx + r + gap * 0.5 * rand();
+        S.y[i] = cy + r + gap * 0.5 * rand();
+        S.alive[i] = 1;
+        cx += 2 * r + gap;
+        if (2 * r > rowH) rowH = 2 * r;
+      }
+      if (cy + rowH > H) throw new Error('円板が箱に入りきりません');
+      let rmax = 1;
+      for (let i = 0; i < n; i++) if (S.r[i] > rmax) rmax = S.r[i];
+      S.cell = 2 * rmax;
+      S.gw = Math.max(1, Math.ceil(W / S.cell));
+      S.gh = Math.max(1, Math.ceil(H / S.cell));
+      S.head = new Int32Array(S.gw * S.gh);
+      S.next = new Int32Array(N);
+      const cap = Math.max(16, 8 * n);
+      // 接触の記録。cj が負なら壁（-1 左・-2 右・-3 床・-4 押し板）。
+      // (nx, ny) は円板 ci の中心から接触の点へ向かう向き（相手が円板なら ci から cj へ）
+      S.cs = { n: 0, ci: new Int32Array(cap), cj: new Int32Array(cap), nx: new Float64Array(cap), ny: new Float64Array(cap), f: new Float64Array(cap) };
+      return S;
+    }
+
+    // 1 刻み進める。rec が true なら、この刻みの接触の力を S.cs に残す
+    function fcStep(S, rec) {
+      const sqrt = Math.sqrt;
+      const n = S.n, x = S.x, y = S.y, vx = S.vx, vy = S.vy, fx = S.fx, fy = S.fy, r = S.r, m = S.m, alive = S.alive;
+      const W = S.W, k = S.k, dt = S.dt, g = S.g, cell = S.cell, gw = S.gw, gh = S.gh, head = S.head, next = S.next;
+      const z2 = 2 * FC_ZETA, py = S.py, vpy = S.vpy, vmaxSq = FC_VMAX * FC_VMAX, keep = 1 - FC_DAMP * dt;
+      const cs = S.cs, cap = cs.f.length, ci = cs.ci, cj = cs.cj, cnx = cs.nx, cny = cs.ny, cf = cs.f;
+      let cn = 0;
+      head.fill(-1);
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        fx[i] = 0; fy[i] = -m[i] * g;
+        let gx = (x[i] / cell) | 0, gy = (y[i] / cell) | 0;
+        if (gx < 0) gx = 0; else if (gx >= gw) gx = gw - 1;
+        if (gy < 0) gy = 0; else if (gy >= gh) gy = gh - 1;
+        const c = gy * gw + gx;
+        next[i] = head[c]; head[c] = i;
+      }
+      let pist = 0, floor = 0;
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        const xi = x[i], yi = y[i], ri = r[i], mi = m[i];
+        let gx = (xi / cell) | 0, gy = (yi / cell) | 0;
+        if (gx < 0) gx = 0; else if (gx >= gw) gx = gw - 1;
+        if (gy < 0) gy = 0; else if (gy >= gh) gy = gh - 1;
+        for (let oy = -1; oy <= 1; oy++) {
+          const qy = gy + oy;
+          if (qy < 0 || qy >= gh) continue;
+          for (let ox = -1; ox <= 1; ox++) {
+            const qx = gx + ox;
+            if (qx < 0 || qx >= gw) continue;
+            for (let j = head[qy * gw + qx]; j >= 0; j = next[j]) {
+              if (j <= i) continue;
+              const dx = x[j] - xi, dy = y[j] - yi, R = ri + r[j], d2 = dx * dx + dy * dy;
+              if (d2 >= R * R || d2 === 0) continue;
+              const d = sqrt(d2), nx = dx / d, ny = dy / d;
+              const vn = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny;   // 正なら離れていく
+              const me = mi * m[j] / (mi + m[j]);
+              const f = k * (R - d) - z2 * sqrt(k * me) * vn;
+              if (f <= 0) continue;
+              fx[i] -= f * nx; fy[i] -= f * ny; fx[j] += f * nx; fy[j] += f * ny;
+              if (rec && cn < cap) { ci[cn] = i; cj[cn] = j; cnx[cn] = nx; cny[cn] = ny; cf[cn] = f; cn++; }
+            }
+          }
+        }
+        // 壁・床・押し板（どれも摩擦なしで、面に垂直な力だけ）
+        const cd = z2 * sqrt(k * mi);
+        let ov = ri - xi;
+        if (ov > 0) {
+          const f = k * ov - cd * vx[i];
+          if (f > 0) { fx[i] += f; if (rec && cn < cap) { ci[cn] = i; cj[cn] = -1; cnx[cn] = -1; cny[cn] = 0; cf[cn] = f; cn++; } }
+        }
+        ov = xi + ri - W;
+        if (ov > 0) {
+          const f = k * ov + cd * vx[i];
+          if (f > 0) { fx[i] -= f; if (rec && cn < cap) { ci[cn] = i; cj[cn] = -2; cnx[cn] = 1; cny[cn] = 0; cf[cn] = f; cn++; } }
+        }
+        ov = ri - yi;
+        if (ov > 0) {
+          const f = k * ov - cd * vy[i];
+          if (f > 0) { fy[i] += f; floor += f; if (rec && cn < cap) { ci[cn] = i; cj[cn] = -3; cnx[cn] = 0; cny[cn] = -1; cf[cn] = f; cn++; } }
+        }
+        ov = yi + ri - py;
+        if (ov > 0) {
+          const f = k * ov + cd * (vy[i] - vpy);
+          if (f > 0) { fy[i] -= f; pist += f; if (rec && cn < cap) { ci[cn] = i; cj[cn] = -4; cnx[cn] = 0; cny[cn] = 1; cf[cn] = f; cn++; } }
+        }
+      }
+      if (rec) cs.n = cn;
+      let vmax2 = 0;
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        const im = dt / m[i];
+        let a = (vx[i] + fx[i] * im) * keep, b = (vy[i] + fy[i] * im) * keep;
+        const v2 = a * a + b * b;
+        if (v2 > vmaxSq) { const s = FC_VMAX / sqrt(v2); a *= s; b *= s; }
+        vx[i] = a; vy[i] = b;
+        x[i] += a * dt; y[i] += b * dt;
+        if (v2 > vmax2) vmax2 = v2;
+      }
+      // 押し板: 下向きに P × fmax の力で押し、円板から押し返される
+      let vp = (vpy + (pist - S.P * S.fmax) * dt / FC_MP) * (1 - 2 * FC_DAMP * dt);
+      if (vp > FC_VPMAX) vp = FC_VPMAX; else if (vp < -FC_VPMAX) vp = -FC_VPMAX;
+      let np = py + vp * dt;
+      if (np > S.H) { np = S.H; if (vp > 0) vp = 0; }
+      S.py = np; S.vpy = vp; S.piston = pist; S.floor = floor; S.vmax = sqrt(vmax2); S.steps++;
+    }
+
+    // 点 (wx, wy) を含む円板の番号（無ければ -1）
+    function fcPick(S, wx, wy) {
+      for (let i = 0; i < S.n; i++) {
+        if (!S.alive[i]) continue;
+        const dx = wx - S.x[i], dy = wy - S.y[i];
+        if (dx * dx + dy * dy <= S.r[i] * S.r[i]) return i;
+      }
+      return -1;
+    }
+    function fcRemove(S, i) {
+      if (i < 0 || i >= S.n) return false;
+      if (!S.alive[i]) return false;
+      S.alive[i] = 0; S.vx[i] = 0; S.vy[i] = 0;
+      return true;
+    }
+    // 円板ごとに、受けている接触の力の合計
+    function fcDiskLoad(S) {
+      const load = new Float64Array(Math.max(1, S.n)), cs = S.cs;
+      for (let c = 0; c < cs.n; c++) {
+        load[cs.ci[c]] += cs.f[c];
+        if (cs.cj[c] >= 0) load[cs.cj[c]] += cs.f[c];
+      }
+      return load;
+    }
+
+    // 円板の縁に掛かる点の力から、円板の中の点 (px, py) の応力を足し合わせる。
+    // 1 つの力は Flamant の解（半無限の板に垂直に掛かる点の力）: σ_rr = −2F cosθ / (π r)。
+    // (bx, by) は力の掛かる縁の点、(ux, uy) は円板の中心から外へ向かう向き（力は −u の向きに押す）。
+    // どの力にも共通の等方の項（Σ F / 2πR）は、主応力の差を変えないので入れない。
+    function fcStressAt(out, px, py, bx, by, ux, uy, f, from, to) {
+      let sxx = 0, syy = 0, sxy = 0;
+      for (let c = from; c < to; c++) {
+        const dx = px - bx[c], dy = py - by[c];
+        const dot = -(dx * ux[c] + dy * uy[c]);
+        if (dot <= 0) continue;
+        let r2 = dx * dx + dy * dy;
+        if (r2 < 1e-9) r2 = 1e-9;
+        const a = f[c] * dot / (r2 * r2);
+        sxx += a * dx * dx; syy += a * dy * dy; sxy += a * dx * dy;
+      }
+      const s = -2 / Math.PI;
+      out[0] = s * sxx; out[1] = s * syy; out[2] = s * sxy;
+      return out;
+    }
+    // 主応力の差 σ1 − σ2
+    function fcDiff(sxx, syy, sxy) { const d = sxx - syy; return Math.sqrt(d * d + 4 * sxy * sxy); }
+
+    // CIE 1931 の等色関数の近似（Wyman・Sloan・Shirley 2013 の、左右で幅の違うガウス関数の和）
+    function fcCmf(l) {
+      const g = (mu, s1, s2) => { const t = (l - mu) / (l < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+      return [
+        1.056 * g(599.8, 37.9, 31.0) + 0.362 * g(442.0, 16.0, 26.7) - 0.065 * g(501.1, 20.4, 26.2),
+        0.821 * g(568.8, 46.9, 40.5) + 0.286 * g(530.9, 16.3, 31.1),
+        1.217 * g(437.0, 11.8, 36.0) + 0.681 * g(459.0, 26.0, 13.8),
+      ];
+    }
+    // 位相差（nm）→ 暗い視野の偏光板を通った光の色の表。
+    // 波長 λ の光の明るさは sin²(π × 位相差 / λ)。白い光は 400〜700 nm を 10 nm ごとに 31 本足して色にする。
+    // 表の番号 n（最後）は、位相差が十分に大きくて波長ごとの明暗が混ざった色（明るさ 1/2）。
+    function fcColorTable(mono, n, gmax) {
+      n = Math.max(2, n | 0);
+      const R = new Uint8Array(n + 1), G = new Uint8Array(n + 1), B = new Uint8Array(n + 1);
+      const enc = (c) => {
+        c = c < 0 ? 0 : c > 1 ? 1 : c;
+        return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
+      };
+      if (mono) {
+        const lam = 546, tint = [0.6, 1, 0.45];
+        for (let i = 0; i <= n; i++) {
+          const s = i === n ? 0.5 : Math.sin(Math.PI * (i / (n - 1)) * gmax / lam) ** 2;
+          R[i] = enc(tint[0] * s); G[i] = enc(tint[1] * s); B[i] = enc(tint[2] * s);
+        }
+        return { r: R, g: G, b: B, n, gmax };
+      }
+      const L = [], X = [], Y = [], Z = [];
+      for (let l = 400; l <= 700; l += 10) { const c = fcCmf(l); L.push(l); X.push(c[0]); Y.push(c[1]); Z.push(c[2]); }
+      const toRgb = (a, b, c) => [3.2406 * a - 1.5372 * b - 0.4986 * c, -0.9689 * a + 1.8758 * b + 0.0415 * c, 0.0557 * a - 0.2040 * b + 1.0570 * c];
+      let xw = 0, yw = 0, zw = 0;
+      for (let k = 0; k < L.length; k++) { xw += X[k]; yw += Y[k]; zw += Z[k]; }
+      const wr = toRgb(xw, yw, zw);   // どの波長も同じ強さの光。これが白に見えるように色ごとに割る
+      const gain = 1.2;               // 混ざった色（明るさ 1/2）が明るめの灰色に見えるように
+      for (let i = 0; i <= n; i++) {
+        const gam = (i / (n - 1)) * gmax;
+        let xs = 0, ys = 0, zs = 0;
+        for (let k = 0; k < L.length; k++) {
+          const s = i === n ? 0.5 : Math.sin(Math.PI * gam / L[k]) ** 2;
+          xs += s * X[k]; ys += s * Y[k]; zs += s * Z[k];
+        }
+        const c = toRgb(xs, ys, zs);
+        R[i] = enc(gain * c[0] / wr[0]); G[i] = enc(gain * c[1] / wr[1]); B[i] = enc(gain * c[2] / wr[2]);
+      }
+      return { r: R, g: G, b: B, n, gmax };
+    }
+
+    // 偏光板を通した絵を、色の番号を引いて img（Uint32 の画素、ABGR）に描く。
+    // bs は 1 単位あたりの画素の数。画素の y は下向きなので、世界の y を裏返す。
+    // opt: { plane: 直線偏光なら true, alpha: 偏光板の角度（ラジアン）, kopt: 位相差（nm）÷ 主応力の差 }
+    function fcRender(S, img, bw, bh, bs, T, opt) {
+      const sqrt = Math.sqrt, floor = Math.floor, ceil = Math.ceil;
+      img.fill(0xff000000);
+      const n = S.n, cs = S.cs, m = cs.n, x = S.x, y = S.y, r = S.r, alive = S.alive;
+      if (!S._start || S._start.length < n + 1) { S._start = new Int32Array(n + 1); S._fill = new Int32Array(n + 1); }
+      const start = S._start, fillAt = S._fill;
+      start.fill(0);
+      for (let c = 0; c < m; c++) { start[cs.ci[c] + 1]++; if (cs.cj[c] >= 0) start[cs.cj[c] + 1]++; }
+      for (let i = 0; i < n; i++) start[i + 1] += start[i];
+      const tot = start[n];
+      if (!S._bx || S._bx.length < tot) {
+        const L = Math.max(16, tot * 2);
+        S._bx = new Float64Array(L); S._by = new Float64Array(L); S._ux = new Float64Array(L); S._uy = new Float64Array(L); S._f = new Float64Array(L);
+      }
+      const BX = S._bx, BY = S._by, UX = S._ux, UY = S._uy, FF = S._f;
+      fillAt.set(start);
+      const put = (i, ux, uy, f) => {
+        const p = fillAt[i]++;
+        BX[p] = (x[i] + r[i] * ux) * bs; BY[p] = bh - (y[i] + r[i] * uy) * bs;
+        UX[p] = ux; UY[p] = -uy; FF[p] = f;
+      };
+      for (let c = 0; c < m; c++) {
+        put(cs.ci[c], cs.nx[c], cs.ny[c], cs.f[c]);
+        if (cs.cj[c] >= 0) put(cs.cj[c], -cs.nx[c], -cs.ny[c], cs.f[c]);
+      }
+      // 位相差 = kopt × (2/π) × √((sxx−syy)² + 4sxy²) × bs（画素の長さで割った分を戻す）
+      const tn = T.n, toIdx = opt.kopt * (2 / Math.PI) * bs * (tn - 1) / T.gmax, TR = T.r, TG = T.g, TB = T.b;
+      const plane = !!opt.plane, c2a = Math.cos(2 * (opt.alpha || 0)), s2a = Math.sin(2 * (opt.alpha || 0));
+      for (let i = 0; i < n; i++) {
+        if (!alive[i]) continue;
+        const cx = x[i] * bs, cy = bh - y[i] * bs, R = r[i] * bs, R2 = R * R, a0 = start[i], a1 = start[i + 1];
+        const x0 = Math.max(0, floor(cx - R)), x1 = Math.min(bw - 1, ceil(cx + R));
+        const y0 = Math.max(0, floor(cy - R)), y1 = Math.min(bh - 1, ceil(cy + R));
+        for (let iy = y0; iy <= y1; iy++) {
+          const py = iy + 0.5, ey = py - cy, row = iy * bw;
+          for (let ix = x0; ix <= x1; ix++) {
+            const px = ix + 0.5, ex = px - cx;
+            if (ex * ex + ey * ey > R2) continue;
+            let sxx = 0, syy = 0, sxy = 0;
+            for (let c = a0; c < a1; c++) {
+              const dx = px - BX[c], dy = py - BY[c];
+              const dot = -(dx * UX[c] + dy * UY[c]);
+              if (dot <= 0) continue;
+              let r2 = dx * dx + dy * dy;
+              if (r2 < 1e-9) r2 = 1e-9;
+              const a = FF[c] * dot / (r2 * r2);
+              sxx += a * dx * dx; syy += a * dy * dy; sxy += a * dx * dy;
+            }
+            const d = sxx - syy, q = sqrt(d * d + 4 * sxy * sxy);
+            let idx = q * toIdx;
+            idx = idx > tn - 1 ? tn : idx | 0;
+            let rr = TR[idx], gg = TG[idx], bb = TB[idx];
+            if (plane) {
+              // 直線偏光では、主応力の向きが偏光板の向きにそろう所も暗い: × sin²(2(φ − α))
+              let t = 0;
+              if (q > 0) { t = (2 * sxy / q) * c2a - (d / q) * s2a; t = sqrt(t * t); }   // 明るさの 1/2 乗 ≒ 画面の値の比
+              rr = (rr * t) | 0; gg = (gg * t) | 0; bb = (bb * t) | 0;
+            }
+            img[row + ix] = 0xff000000 | (bb << 16) | (gg << 8) | rr;
+          }
+        }
+      }
+    }
+
+    // 接触の力の大きさの並び: 平均・最大・上位 1 割が運ぶ割合・平均の何倍かの分布（0〜5 を 0.25 ごと）
+    function fcStats(f, m) {
+      const out = { n: m, mean: 0, max: 0, top10: 0, over2: 0, over3: 0, beyond: 0, hist: new Float64Array(20) };
+      if (!(m > 0)) return out;
+      let sum = 0, max = 0;
+      for (let c = 0; c < m; c++) { sum += f[c]; if (f[c] > max) max = f[c]; }
+      const mean = sum / m;
+      const s = Array.prototype.slice.call(f, 0, m).sort((a, b) => b - a);
+      const k = Math.max(1, Math.ceil(m * 0.1));
+      let top = 0;
+      for (let i = 0; i < k; i++) top += s[i];
+      let o2 = 0, o3 = 0, beyond = 0;
+      for (let c = 0; c < m; c++) {
+        const u = f[c] / mean;
+        if (u > 2) o2++;
+        if (u > 3) o3++;
+        const b = Math.floor(u / 0.25);
+        if (b >= 20) beyond++; else out.hist[b]++;
+      }
+      for (let b = 0; b < 20; b++) out.hist[b] /= m * 0.25;
+      out.mean = mean; out.max = max; out.top10 = sum > 0 ? top / sum : 0;
+      out.over2 = o2 / m; out.over3 = o3 / m; out.beyond = beyond / m;
+      return out;
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const cv = $('cv'), ctx = cv.getContext('2d');
+    const hc = $('hist'), hx = hc.getContext('2d');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const KOPT = 0.25;     // 位相差（nm）＝ KOPT × 主応力の差。円板の厚さと材料の決まった値をまとめた数
+    const STEPS = 50;      // 1 コマで進める刻みの数
+    const VIEW = 280;      // 画面に写す高さ（箱の下から。350 枚を押しても押し板と矢印まで入る）
+    const tables = { white: fcColorTable(false, 1024, FC_GMAX), mono: fcColorTable(true, 1024, FC_GMAX) };
+
+    // ---- 状態 ----
+    let S = null, seed = 1, view = 'circ', light = 'white', alpha = 0, chain = false;
+    let raf = 0, visible = true, quiet = 0, dirty = true, lastStat = 0;
+    const t0 = performance.now();
+    let cw = 1, ch = 1, sc = 1, ox = 0, bw = 1, bh = 1, bs = 1;
+    const buf = document.createElement('canvas'), bctx = buf.getContext('2d');
+    let img = null, img32 = null;
+
+    // ---- 色（light-dark() の値は隠した要素の計算済みの色から読む） ----
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    let C = {};
+    function readColors() {
+      const get = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+      C = { ink: get('--ink'), ink2: get('--ink2'), line: get('--line'), plate: get('--plate'), field: get('--field'), disk: get('--disk'), chain: get('--chain'), bar: get('--bar') };
+    }
+    readColors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); stats(); wake(false); });
+
+    const say = (t) => { $('say').textContent = t; };
+    const aliveCount = () => { let a = 0; for (let i = 0; i < S.n; i++) a += S.alive[i]; return a; };
+    const toX = (wx) => (wx - ox) * sc;
+    const toY = (wy) => ch - wy * sc;
+
+    function reset() {
+      S = fcInit({ n: +$('count').value, mixed: $('size').value === 'mixed', P: +$('press').value / 100, seed: seed++ });
+      wake(true);
+    }
+
+    function resize() {
+      const rc = cv.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cw = Math.max(1, Math.round(rc.width * dpr));
+      ch = Math.max(1, Math.round(rc.height * dpr));
+      if (cv.width !== cw) cv.width = cw;
+      if (cv.height !== ch) cv.height = ch;
+      const tw = THUMB ? 400 : FC_W;   // 小窓では箱の左右を少し切って大きく写す
+      sc = cw / tw; ox = (FC_W - tw) / 2;
+      // 偏光の絵は画素ごとに計算するので、細かさに上限を設ける（1 単位 1.3 画素まで）
+      const nbw = Math.max(1, Math.round(FC_W * Math.min(1.3, Math.max(0.1, sc))));
+      if (nbw !== bw || !img) {
+        bw = nbw; bs = bw / FC_W; bh = Math.max(1, Math.round(VIEW * bs));
+        buf.width = bw; buf.height = bh;
+        img = bctx.createImageData(bw, bh);
+        img32 = new Uint32Array(img.data.buffer);
+      }
+      const hr = hc.getBoundingClientRect();
+      hc.width = Math.max(1, Math.round(hr.width * dpr));
+      hc.height = Math.max(1, Math.round(hr.height * dpr));
+      stats();
+      wake(false);
+    }
+
+    function diskPath() {
+      ctx.beginPath();
+      for (let i = 0; i < S.n; i++) {
+        if (!S.alive[i]) continue;
+        const X = toX(S.x[i]), Y = toY(S.y[i]), R = S.r[i] * sc;
+        ctx.moveTo(X + R, Y);
+        ctx.arc(X, Y, R, 0, 2 * Math.PI);
+      }
+    }
+
+    function draw() {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const vh = bh / bs * sc;   // 偏光の絵の高さ（画面の下に合わせる）
+      if (view === 'none') {
+        ctx.fillStyle = C.field;
+        ctx.fillRect(0, 0, cw, ch);
+        diskPath();
+        ctx.fillStyle = C.disk;
+        ctx.fill();
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = Math.max(1, sc * 0.8);
+        ctx.stroke();
+      } else {
+        fcRender(S, img32, bw, bh, bs, tables[light], { plane: view === 'plane', alpha, kopt: KOPT });
+        bctx.putImageData(img, 0, 0);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(buf, 0, 0, bw, bh, -ox * sc, ch - vh, FC_W * sc, vh);
+        // 円板の縁（力の掛かっていない円板も形が分かるように）
+        diskPath();
+        ctx.strokeStyle = 'rgb(255 255 255 / 0.16)';
+        ctx.lineWidth = Math.max(1, sc * 0.6);
+        ctx.stroke();
+      }
+      if (chain) drawChains();
+      // 押し板と、押す力の矢印
+      const pyc = toY(S.py), ph = 8 * sc;
+      ctx.fillStyle = C.plate;
+      ctx.fillRect(0, pyc - ph, cw, ph);
+      if (S.P > 0.005) {
+        const len = (6 + 16 * S.P) * sc, head = 4 * sc;
+        ctx.strokeStyle = C.plate; ctx.fillStyle = C.plate;
+        ctx.lineWidth = Math.max(1, 1.6 * sc);
+        for (let k = 1; k <= 6; k++) {
+          const ax = cw * k / 7, y1 = pyc - ph, y0 = y1 - len;
+          ctx.beginPath(); ctx.moveTo(ax, y0); ctx.lineTo(ax, y1 - head); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ax - head * 0.8, y1 - head); ctx.lineTo(ax + head * 0.8, y1 - head); ctx.lineTo(ax, y1); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = C.plate;
+      ctx.lineWidth = Math.max(1, 2 * sc);
+      ctx.beginPath();
+      ctx.moveTo(toX(0) + 1, 0); ctx.lineTo(toX(0) + 1, ch - 1); ctx.lineTo(toX(FC_W) - 1, ch - 1); ctx.lineTo(toX(FC_W) - 1, 0);
+      ctx.stroke();
+    }
+
+    // 平均より強い接触を、中心どうしを結ぶ線で描く（太さは力に比例）
+    function drawChains() {
+      const cs = S.cs, m = cs.n;
+      if (!m) return;
+      let sum = 0;
+      for (let c = 0; c < m; c++) sum += cs.f[c];
+      const mean = sum / m;
+      ctx.strokeStyle = C.chain;
+      ctx.lineCap = 'round';
+      for (let c = 0; c < m; c++) {
+        const f = cs.f[c];
+        if (f < mean) continue;
+        const i = cs.ci[c], j = cs.cj[c];
+        const x1 = toX(S.x[i]), y1 = toY(S.y[i]);
+        const x2 = j >= 0 ? toX(S.x[j]) : toX(S.x[i] + S.r[i] * cs.nx[c]);
+        const y2 = j >= 0 ? toY(S.y[j]) : toY(S.y[i] + S.r[i] * cs.ny[c]);
+        ctx.lineWidth = Math.max(1, Math.min(8, 1.4 * f / mean) * sc);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+    }
+
+    function pct(v) { return (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%'; }
+    function stats() {
+      if (!S) return;
+      const cs = S.cs, st = fcStats(cs.f, cs.n);
+      let pairs = 0;
+      for (let c = 0; c < cs.n; c++) if (cs.cj[c] >= 0) pairs++;
+      const alive = aliveCount();
+      let weight = 0;
+      for (let i = 0; i < S.n; i++) if (S.alive[i]) weight += S.m[i] * S.g;
+      $('mN').textContent = alive + ' 枚';
+      $('mC').textContent = cs.n + ' か所（1 枚に ' + (alive ? (pairs * 2 + (cs.n - pairs)) / alive : 0).toFixed(1) + '）';
+      $('mMax').textContent = st.n ? '平均の ' + (st.max / st.mean).toFixed(1) + ' 倍' : '—';
+      $('mTop').textContent = st.n ? '力の ' + pct(st.top10) + ' を運ぶ' : '—';
+      $('mBal').textContent = (S.floor / Math.max(1e-9, S.P * S.fmax + weight)).toFixed(3);
+      drawHist(st);
+      hc.setAttribute('aria-label', '接触の力の分布。平均の 2 倍を超える接触は ' + pct(st.over2) + '、3 倍を超える接触は ' + pct(st.over3) + '。');
+    }
+    function drawHist(st) {
+      const W = hc.width, H = hc.height, dpr = Math.min(2, window.devicePixelRatio || 1);
+      hx.setTransform(1, 0, 0, 1, 0, 0);
+      hx.clearRect(0, 0, W, H);
+      const L = 26 * dpr, Rm = 6 * dpr, T = 6 * dpr, B = 16 * dpr;
+      const pw = Math.max(1, W - L - Rm), ph = Math.max(1, H - T - B);
+      const lo = -3, hi = 0.3;   // 縦は log10 で 0.001〜2
+      const Y = (v) => T + ph * (1 - (Math.log10(Math.max(v, 1e-6)) - lo) / (hi - lo));
+      hx.font = (10 * dpr) + 'px system-ui, sans-serif';
+      hx.fillStyle = C.ink2; hx.strokeStyle = C.line; hx.lineWidth = 1;
+      hx.textAlign = 'right'; hx.textBaseline = 'middle';
+      for (const [v, t] of [[1, '1'], [0.1, '0.1'], [0.01, '0.01'], [0.001, '0.001']]) {
+        const y = Y(v);
+        hx.beginPath(); hx.moveTo(L, y); hx.lineTo(L + pw, y); hx.stroke();
+        hx.fillText(t, L - 3 * dpr, y);
+      }
+      hx.textAlign = 'center'; hx.textBaseline = 'top';
+      for (let u = 0; u <= 5; u++) hx.fillText(String(u), L + pw * u / 5, T + ph + 3 * dpr);
+      hx.fillStyle = C.bar;
+      for (let b = 0; b < 20; b++) {
+        const v = st.hist[b];
+        if (!(v > 0)) continue;
+        const x0 = L + pw * b / 20, y = Math.max(T, Y(v));
+        hx.fillRect(x0 + 0.5 * dpr, y, pw / 20 - dpr, T + ph - y);
+      }
+      // 平均（1 倍）の位置
+      hx.strokeStyle = C.ink; hx.setLineDash([3 * dpr, 3 * dpr]);
+      hx.beginPath(); hx.moveTo(L + pw / 5, T); hx.lineTo(L + pw / 5, T + ph); hx.stroke();
+      hx.setLineDash([]);
+    }
+
+    function frame(now) {
+      raf = 0;
+      if (THUMB && !reduce.matches) {
+        // 小窓では押す力をゆっくり上げ下げして、縞が増えたり減ったりするのを見せる
+        S.P = 0.12 + 0.68 * (0.5 - 0.5 * Math.cos((now - t0) / 7000 * 2 * Math.PI));
+        quiet = 0;
+      }
+      if (quiet < 30) {
+        for (let k = 0; k < STEPS; k++) fcStep(S, k === STEPS - 1);
+        dirty = true;
+        if (S.vmax < 0.05 && Math.abs(S.vpy) < 0.05) quiet++; else quiet = 0;
+      }
+      if (dirty) { draw(); dirty = false; }
+      const going = visible && quiet < 30;
+      if (now - lastStat > 300 || !going) { lastStat = now; stats(); }
+      if (going) raf = requestAnimationFrame(frame);
+    }
+    function wake(phys) {
+      if (phys) quiet = 0;
+      dirty = true;
+      if (!raf && visible && S) raf = requestAnimationFrame(frame);
+    }
+
+    // ---- 操作 ----
+    cv.addEventListener('pointerdown', (e) => {
+      const rc = cv.getBoundingClientRect();
+      const px = (e.clientX - rc.left) * cw / Math.max(1, rc.width);
+      const py = (e.clientY - rc.top) * ch / Math.max(1, rc.height);
+      const i = fcPick(S, px / sc + ox, (ch - py) / sc);
+      if (i < 0) return;
+      fcRemove(S, i);
+      say('円板を 1 枚抜きました。残りは ' + aliveCount() + ' 枚です。');
+      wake(true);
+    });
+    $('press').addEventListener('input', () => {
+      S.P = +$('press').value / 100;
+      $('pressOut').textContent = $('press').value + '%';
+      wake(true);
+    });
+    for (const el of document.querySelectorAll('input[name="view"]')) {
+      el.addEventListener('change', () => {
+        if (!el.checked) return;
+        view = el.value;
+        $('ang').disabled = view !== 'plane';
+        wake(false);
+      });
+    }
+    $('ang').addEventListener('input', () => {
+      alpha = +$('ang').value * Math.PI / 180;
+      $('angOut').textContent = $('ang').value + '°';
+      wake(false);
+    });
+    $('light').addEventListener('change', () => { light = $('light').value; wake(false); });
+    $('chain').addEventListener('change', () => { chain = $('chain').checked; wake(false); });
+    $('count').addEventListener('change', reset);
+    $('size').addEventListener('change', reset);
+    $('reset').addEventListener('click', () => { reset(); say('円板を詰め直しました。'); });
+    $('pull').addEventListener('click', () => {
+      const load = fcDiskLoad(S);
+      let best = -1;
+      for (let i = 0; i < S.n; i++) if (S.alive[i] && (best < 0 || load[i] > load[best])) best = i;
+      if (best < 0) return;
+      fcRemove(S, best);
+      say('いちばん力の掛かっていた円板を抜きました。残りは ' + aliveCount() + ' 枚です。');
+      wake(true);
+    });
+
+    // 画面の外にある間は計算を止める
+    new IntersectionObserver((es) => {
+      visible = es[es.length - 1].isIntersecting;
+      if (visible) wake(false);
+      else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }).observe(cv);
+    new ResizeObserver(resize).observe(cv);
+
+    reset();
+    resize();
+  },
+});
