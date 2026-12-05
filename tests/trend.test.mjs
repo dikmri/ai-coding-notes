@@ -6074,3 +6074,247 @@ test('楕円曲線の描き方: secp256k1 のフロベニウスは六角形の�
   assert.equal(2n * S.a + S.b, S.t);
   assert.equal(S.p + 1n - S.t, S.n);
 });
+
+const CWC = 'tr-20261205-cwc-swap';
+const cwc = () => trendCore(CWC, ['CWC_SEED', 'CWC_PATCH', 'cwcParse', 'cwcHex', 'cwcPop', 'cwcCheck', 'cwcSpan', 'cwcApply', 'cwcSameSet', 'cwcClique', 'cwcUnion', 'cwcRun']);
+
+test('定重み符号: ビットの数・16 進・小さな符号の距離を数える', () => {
+  const X = cwc();
+  let seed = 12345;
+  for (let i = 0; i < 2000; i++) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const x = (seed ^ (seed << 7)) >>> 0;
+    let c = 0;
+    for (let b = 0; b < 32; b++) c += (x >>> b) & 1;
+    assert.equal(X.cwcPop(x), c);
+    assert.equal(X.cwcPop(x | 0), c);
+  }
+  assert.equal(X.cwcPop(0xFFFFFFFF), 32);
+  assert.equal(X.cwcHex(0x351CFB2), '0351CFB2');
+  // 長さ 6・重さ 3 の 4 語（どの 2 語も 4 か所違う）
+  const toy = [0b111000, 0b100110, 0b010101, 0b001011];
+  const c = X.cwcCheck(toy, 3, 4);
+  assert.equal([c.n, c.pairs, c.minDist, c.atMin, c.wOk, c.below, c.ok].join(','), '4,6,4,6,4,0,true');
+  const c2 = X.cwcCheck(toy.concat([0b110100]), 3, 4);
+  assert.equal([c2.minDist, c2.ok].join(','), '2,false');
+  assert.equal(X.cwcUnion([1, 4], [2, 4, 9], 5).join(','), '1,2,4,9');
+  assert.equal(X.cwcUnion([1, 4], [2, 5, 9], 3), null);
+  assert.equal(X.cwcClique([0, 1, 2, 3], Uint32Array.from(toy), 4, 4).join(','), '0,1,2,3');
+});
+
+test('定重み符号: Brouwer の表の 630 語は重さ 15・最小距離 12 で、20 次元のアフィン空間に乗る', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  assert.equal(seed.length, 630);
+  assert.equal(new Set(seed).size, 630);
+  const c = X.cwcCheck(seed, 15, 12);
+  assert.equal([c.pairs, c.minDist, c.wOk, c.below, c.ok].join(','), '198135,12,630,0,true');
+  const sp = X.cwcSpan(seed);
+  assert.equal(sp.rank, 20);
+  // 基底は 1 次独立で、どの語も base と基底の XOR で書ける
+  const piv = new Set();
+  for (const b of sp.basis) piv.add(31 - Math.clz32(b));
+  assert.equal(piv.size, 20);
+  for (const w of seed) {
+    let v = (w ^ sp.base) >>> 0;
+    for (const b of [...sp.basis].sort((p, q) => q - p)) if ((v ^ b) >>> 0 < v) v = (v ^ b) >>> 0;
+    assert.equal(v, 0);
+  }
+});
+
+test('定重み符号: 記事の差分を当てると 633 語・200,028 組の最小距離 12 になる', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  const code = X.cwcApply(seed, X.CWC_PATCH.out, X.CWC_PATCH.add);
+  assert.equal(code.length, 633);
+  const c = X.cwcCheck(code, 15, 12);
+  assert.equal([c.pairs, c.minDist, c.wOk, c.below, c.ok].join(','), '200028,12,633,0,true');
+  // 1 語でも距離 10 の語に替えると壊れる
+  const bad = code.slice();
+  const w = bad[0];
+  let flip = 0;
+  for (let b = 0, one = -1, zero = -1; b < 32 && flip === 0; b++) {
+    if ((w >>> b) & 1) { if (one < 0) one = b; } else if (zero < 0) zero = b;
+    if (one >= 0 && zero >= 0) flip = ((1 << one) | (1 << zero)) >>> 0;
+  }
+  bad.push((w ^ flip) >>> 0);
+  assert.equal(X.cwcCheck(bad, 15, 12).ok, false);
+});
+
+test('定重み符号: 入れ替えの探索は 630 → 631 → 632 → 633 と増え、抜いた 6 語と入れた 9 語が記事と同じになる', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  const evs = [];
+  for (const ev of X.cwcRun(seed, { maxRounds: 3 })) if (ev.type !== 'enum' && ev.type !== 'conf' && ev.type !== 'look') evs.push(ev);
+  const en = evs.find((e) => e.type === 'enumDone');
+  assert.equal([en.total, en.n].join(','), '1048576,285139');
+  const r0 = evs.find((e) => e.type === 'round' && e.round === 0);
+  assert.equal(r0.hist.slice(0, 4).join(','), '0,55,725,3831');
+  const sw = evs.filter((e) => e.type === 'swap');
+  assert.equal(sw.map((e) => e.out.length + ':' + e.inn.length + ':' + e.size).join(' '), '1:2:631 2:3:632 3:4:633');
+  const done = evs.find((e) => e.type === 'done');
+  assert.equal(done.check.ok, true);
+  assert.equal(done.code.length, 633);
+  assert.equal(X.cwcSameSet(done.outNet, X.CWC_PATCH.out), true);
+  assert.equal(X.cwcSameSet(done.inNet, X.CWC_PATCH.add), true);
+});
+
+// ---- BetterSPICE（描いている間も回る回路シミュレーター） ----
+const SPICE = 'tr-20261205-live-spice';
+const spice = () => trendCore(SPICE, ['CK_NX', 'CK_NY', 'CK_LIST', 'ckFmt', 'ckEdge', 'ckWave', 'ckNew', 'ckPresets', 'ckMake', 'ckBuild', 'ckSim', 'ckRebuild', 'ckAdvance', 'ckAutoDt', 'ckWireCurrents']);
+// 電源 5 V・抵抗・コンデンサを 1 周つないだ回路（接地は左下）
+const rcLoop = (X, val = 5) => X.ckMake({ gnd: [1, 3], parts: [['V', 'v1,2', { dir: -1, val }], ['w', 'v1,1'], ['R', 'h1,1', { val: 1000 }], ['C', 'v2,1', { val: 1e-4 }], ['w', 'v2,2'], ['w', 'h1,3']] });
+
+test('回路: 数を SI 接頭辞つきで書き、つまみの値は E6 系列', () => {
+  const X = spice();
+  assert.equal(X.ckFmt(1000, 'Ω'), '1 kΩ');
+  assert.equal(X.ckFmt(2.2e-4, 'F'), '220 µF');
+  assert.equal(X.ckFmt(-0.0032, 'A'), '−3.2 mA');
+  assert.equal(X.ckFmt(0, 'V'), '0 V');
+  assert.equal(X.ckFmt(999.6, 'Ω'), '1 kΩ');
+  assert.equal(X.ckFmt(4.7e6, 'Ω'), '4.7 MΩ');
+  assert.equal(X.ckFmt(NaN, 'V'), '—');
+  assert.equal(X.CK_LIST.R.length, 37);
+  assert.equal(X.CK_LIST.R[0], 1);
+  assert.equal(X.CK_LIST.R[36], 1e6);
+  assert.ok(X.CK_LIST.R.includes(470) && X.CK_LIST.C.includes(2.2e-4) && X.CK_LIST.C.includes(2.2e-3) && X.CK_LIST.L.includes(0.1));
+  assert.equal(X.ckEdge('h3,1').join(), '3,1,4,1');
+  assert.equal(X.ckEdge('v6,2').join(), '6,2,6,3');
+  const sq = X.ckNew('V', 'v1,2', [], { wave: 'square', val: 5, f: 2 });
+  assert.equal(X.ckWave(sq, 0.1), 5);
+  assert.equal(X.ckWave(sq, 0.3), 0);
+});
+
+test('回路: 部品の名前は種類ごとの通し番号', () => {
+  const X = spice();
+  const c = X.ckMake(X.ckPresets().find((p) => p.id === 'bridge'));
+  assert.equal(c.parts.filter((p) => p.k === 'D').map((p) => p.name).join(), 'D1,D2,D3,D4');
+  assert.equal(X.ckNew('E', 'h0,0', [X.ckNew('E', 'h1,0', [])]).name, 'LED2');
+  assert.equal(X.ckNew('R', 'h0,0', c.parts).name, 'R2');
+});
+
+test('回路: 導線と入れたスイッチは格子点を 1 つの節点にまとめ、切ったスイッチはまとめない', () => {
+  const X = spice();
+  const id = (x, y) => y * X.CK_NX + x;
+  const c = X.ckMake({ gnd: [1, 3], parts: [['V', 'v1,2', { dir: -1, val: 5 }], ['w', 'v1,1'], ['S', 'h1,1', { on: true }], ['R', 'h2,1'], ['w', 'v3,1'], ['w', 'v3,2'], ['w', 'h1,3'], ['w', 'h2,3']] });
+  let T = X.ckBuild(c);
+  assert.equal(T.netOf[id(1, 1)], T.netOf[id(2, 1)]);
+  assert.equal(T.netOf[id(3, 1)], -1);
+  assert.equal(T.netOf[id(7, 0)], -2);
+  assert.equal(T.n, 1);
+  c.parts.find((p) => p.k === 'S').on = false;
+  T = X.ckBuild(c);
+  assert.notEqual(T.netOf[id(1, 1)], T.netOf[id(2, 1)]);
+  assert.equal(T.n, 2);
+});
+
+test('回路: RC の充電は E(1 − e^(−t/RC)) と 0.5 mV 以内で合う', () => {
+  const X = spice();
+  const c = rcLoop(X);
+  const S = X.ckSim(c);
+  assert.equal(S.dt, 1e-3);
+  const C = c.parts.find((p) => p.k === 'C');
+  const tau = (1000 + 0.01) * 1e-4;
+  let worst = 0;
+  X.ckAdvance(S, 500, (s) => { worst = Math.max(worst, Math.abs(C.v - 5 * (1 - Math.exp(-s.t / tau)))); });
+  assert.ok(worst < 5e-4, 'worst ' + worst);
+  // 導線の電流は、直列の回路ならどれも抵抗の電流と同じ大きさ
+  const R = c.parts.find((p) => p.k === 'R');
+  const w = X.ckWireCurrents(S.T);
+  assert.equal(w.length, 3);
+  for (const x of w) assert.ok(Math.abs(Math.abs(x) - Math.abs(R.i)) < 1e-8, x + ' ' + R.i);  // 差は各節点の 1 nS の漏れの分
+});
+
+test('回路: RLC の振動の周期と減り方が式と合う', () => {
+  const X = spice();
+  const c = X.ckMake(X.ckPresets().find((p) => p.id === 'rlc'));
+  const S = X.ckSim(c);
+  const C = c.parts.find((p) => p.name === 'C1');
+  const cross = [], peaks = [];
+  let h0 = 0, h1 = 0;
+  X.ckAdvance(S, Math.round(0.09 / S.dt), (s) => {
+    const v = C.v - 5;
+    if (s.t > 1e-3 && h1 < 0 && v >= 0) cross.push(s.t);
+    if (s.t > 1e-3 && h1 > h0 && h1 > v && h1 > 0) peaks.push(h1);
+    h0 = h1; h1 = v;
+  });
+  const R = 10.01, L = 0.1, Cc = 1e-5, a = R / (2 * L), Td = 2 * Math.PI / Math.sqrt(1 / (L * Cc) - a * a);
+  const T = (cross[cross.length - 1] - cross[0]) / (cross.length - 1);
+  assert.ok(Math.abs(T / Td - 1) < 2e-4, 'T ' + T + ' Td ' + Td);
+  assert.ok(peaks.length >= 5);
+  for (let j = 1; j < 5; j++) assert.ok(Math.abs(peaks[j] / peaks[j - 1] - Math.exp(-a * Td)) < 1e-3, 'ratio ' + peaks[j] / peaks[j - 1]);
+});
+
+test('回路: ダイオードは Shockley の式と電流の保存の両方を満たす', () => {
+  const X = spice();
+  const c = X.ckMake({ gnd: [1, 3], parts: [['V', 'v1,2', { dir: -1, val: 5 }], ['w', 'v1,1'], ['R', 'h1,1', { val: 1000 }], ['D', 'v2,1', { dir: 1 }], ['w', 'v2,2'], ['w', 'h1,3']] });
+  const S = X.ckSim(c);
+  X.ckAdvance(S, 5);
+  const D = c.parts.find((p) => p.k === 'D'), R = c.parts.find((p) => p.k === 'R');
+  assert.equal(S.fails, 0);
+  assert.ok(D.v > 0.6 && D.v < 0.72, 'vd ' + D.v);
+  assert.ok(Math.abs(D.i - R.i) < 1e-9);
+  assert.ok(Math.abs(D.i - 2.52e-9 * (Math.exp(D.v / (1.752 * 0.025852)) - 1)) < 1e-7);
+  assert.ok(Math.abs(5 - D.v - R.i * (1000 + 0.01)) < 1e-6);
+  // 逆向きにするとほとんど流れない
+  c.parts.find((p) => p.k === 'D').dir = -1;
+  X.ckRebuild(S);
+  X.ckAdvance(S, 5);
+  assert.ok(Math.abs(R.i) < 1e-7, 'rev ' + R.i);
+});
+
+test('回路: ブリッジの全波整流は 4 つのダイオードが交代で流し、出力は約 12 − 2·0.75 V', () => {
+  const X = spice();
+  const c = X.ckMake(X.ckPresets().find((p) => p.id === 'bridge'));
+  const S = X.ckSim(c);
+  const C = c.parts.find((p) => p.name === 'C1');
+  X.ckAdvance(S, Math.round(0.2 / S.dt));
+  let mx = -1e9, mn = 1e9;
+  const peak = {};
+  X.ckAdvance(S, Math.round(0.02 / S.dt), () => {
+    mx = Math.max(mx, C.v); mn = Math.min(mn, C.v);
+    for (const p of c.parts) if (p.k === 'D') peak[p.name] = Math.max(peak[p.name] || 0, p.i);
+  });
+  assert.equal(S.fails, 0);
+  assert.ok(mx > 10.3 && mx < 10.7, 'max ' + mx);
+  assert.ok(mx - mn > 0.3 && mx - mn < 0.47, 'ripple ' + (mx - mn));
+  for (const k of ['D1', 'D2', 'D3', 'D4']) assert.ok(peak[k] > 0.05, k + ' ' + peak[k]);
+  // どの格子点でも、導線と部品の電流の出入りが釣り合う
+  const T = S.T, w = X.ckWireCurrents(T), out = new Float64Array(T.N);
+  for (const el of T.elems) { out[el.fa] += el.p.i; out[el.qa] -= el.p.i; }
+  T.wires.forEach((x, j) => { out[x.a] += w[j]; out[x.b] -= w[j]; });
+  for (const v of out) assert.ok(Math.abs(v) < 1e-6, 'kcl ' + v);
+});
+
+test('回路: 値を変えたりスイッチを切ったりしても、コンデンサの電圧は続きから', () => {
+  const X = spice();
+  const c = X.ckMake(X.ckPresets().find((p) => p.id === 'led'));
+  const S = X.ckSim(c);
+  const E = c.parts.find((p) => p.name === 'LED1'), C = c.parts.find((p) => p.name === 'C1');
+  X.ckAdvance(S, 2000);
+  assert.ok(E.i > 0.014 && E.i < 0.016, 'led ' + E.i);
+  assert.ok(E.v > 1.95 && E.v < 2.15, 'vled ' + E.v);
+  const before = C.v;
+  c.parts.find((p) => p.k === 'S').on = false;
+  X.ckRebuild(S);
+  assert.equal(C.v, before);
+  X.ckAdvance(S, 1);
+  assert.ok(Math.abs(C.v - before) < 0.02, 'jump ' + (C.v - before));
+  X.ckAdvance(S, 499);
+  assert.ok(E.i > 0.007 && E.i < 0.012, 'after 0.5 s ' + E.i);
+  // 抵抗の値を変えても作り直さずに続く
+  const R = c.parts.find((p) => p.name === 'R1');
+  const v0 = C.v;
+  R.val = 4700; S.dt = X.ckAutoDt(c.parts); S.be = true;
+  X.ckAdvance(S, 1);
+  assert.ok(Math.abs(C.v - v0) < 0.01);
+});
+
+test('回路: 電源を導線で短絡すると知らせ、電流は E / 0.01 Ω', () => {
+  const X = spice();
+  const c = X.ckMake({ gnd: [1, 3], parts: [['V', 'v1,2', { dir: -1, val: 5 }], ['w', 'v1,1'], ['w', 'h1,1'], ['w', 'v2,1'], ['w', 'v2,2'], ['w', 'h1,3']] });
+  const S = X.ckSim(c);
+  assert.equal(S.T.shorts.length, 1);
+  X.ckAdvance(S, 1);
+  assert.ok(Math.abs(c.parts[0].i - 500) < 1e-6, 'i ' + c.parts[0].i);
+});
