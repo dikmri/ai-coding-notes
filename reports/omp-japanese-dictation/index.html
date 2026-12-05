@@ -26,7 +26,10 @@
 <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> を押す。録音が始まってから日本語で話す。もう一度押すと録音が止まる。</li>
 <li>下書きを確認・修正してから <kbd>Enter</kbd> で送信する。</li>
 </ol>
-<p>このPCで Linux が検出したアナログ端子は外部マイク用で、未接続と報告されていた。物理マイクへの発話は未確認。別の入力先が選ばれている場合は、<code>wpctl status -n</code> の <code>Sources</code> で接続したマイクを識別し、<code>wpctl set-default &lt;ID&gt;</code> で選べる。スピーカーのモニターはマイクではない。</p>
+<h2>この PC のマイク</h2>
+<p><code>/sys/class/dmi/id/product_name</code> の <code>FMVA16005</code> は、<a href="https://www.fmworld.net/biz/common/info/201805sca/note.html">富士通の型名一覧</a>では LIFEBOOK A576/P。<a href="https://www.fmworld.net/biz/fmv/support/fmvmanual/pdf/B5FK/B5FK7941.pdf#page=174">製品ガイド §8.1.3（p.174、注13）</a>では内蔵マイクと Web カメラはカスタムメイドの選択項目で、標準装備ではない。</p>
+<p>Debian からは Web カメラも内蔵マイクも確認できず、検出したアナログ入力は未接続の外部マイク端子だけだった。この個体は内蔵マイク非搭載の可能性が高いが、現物や出荷時の構成までは未確認。画面上部にカメラのレンズがなければ、非搭載と判断する手掛かりになる（同ガイド p.14）。</p>
+<p>外部マイクを使うとき、別の入力先が選ばれている場合は、<code>wpctl status -n</code> の <code>Sources</code> で接続したマイクを識別し、<code>wpctl set-default &lt;ID&gt;</code> で選べる。スピーカーのモニターはマイクではない。</p>
 <h2>確認したこと</h2>
 <ul>
 <li><code>omp config list --scope global --json</code> で <code>stt.enabled: true</code>、<code>stt.language: ja</code>、<code>stt.submitTrigger: never</code>、<code>modelRoles.dictation: local/whisper-base</code> と空のクラウド代替リストを確認した。<code>omp setup speech --check --json</code> で文字起こしモデルが <code>ready: true</code>。読み上げモデルは入れていないため、この確認コマンド全体は非ゼロで終了する。</li>
