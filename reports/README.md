@@ -18,6 +18,7 @@
 [report.example]
 title=例のレポート
 date=2026-12-03
+time=21:16
 kind=実験レポート
 summary=1 行の説明。
 url=example/
@@ -28,6 +29,8 @@ tags=C++;GTK4
 ```
 
 `url` は `catalog.ini` からの相対パス。`cover` は任意。`repo` / `project` / `tags` も任意。
+`time` は任意（`HH:MM` か `HH:MM:SS`）。栞は `date` と `time` の新しい順に並べるので、
+レポートを更新したら両方を直す。`time` が無いものは 00:00 として扱う。
 
 ## ルール
 

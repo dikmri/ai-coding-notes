@@ -86,6 +86,9 @@ def main() -> int:
         url = cfg.get(section, "url", fallback="")
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cfg.get(section, "date", fallback="")):
             errors.append(f"{section}: date is not YYYY-MM-DD")
+        time = cfg.get(section, "time", fallback="")
+        if time and not re.fullmatch(r"\d{2}:\d{2}(:\d{2})?", time):
+            errors.append(f"{section}: time is not HH:MM or HH:MM:SS")
         if url.startswith(("http://", "https://", "file://")):
             target = None
         else:
