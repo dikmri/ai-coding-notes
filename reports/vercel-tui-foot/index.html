@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Vercel Labs の tui は Foot で動くか ― AI コーディングノート</title>
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 54rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.25 var(--serif); }
+.report h2 { margin-block: 2rem .6rem; }
+.report pre { overflow: auto; padding: .75rem; border: 1px solid var(--rule); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 6 日 / 調査</p>
+<h1>Vercel Labs の tui は Foot で動くか</h1>
+<p><strong>今の Foot のまま試せる構成。</strong> Debian 13 (amd64) に入っている Foot 1.21.0 は True Color に対応する。この PC には <a href="../riemann/">Node.js 24 を使った記録</a>がある。現在のシェルで <code>node --version</code> が v24 以上なら、その Node で公式のサンプルを起動できる見込み。</p>
+<h2>端末そのものではなく、端末で動くアプリのための道具</h2>
+<p><a href="https://github.com/vercel-labs/tui">vercel-labs/tui</a> は TypeScript で端末 UI を作るライブラリ。入力欄や表、マウス操作を扱う。<code>runApp</code> に状態から画面を描く関数を渡すと、ライブラリは前のフレームとの差分だけを端末に送る。<a href="https://tui-sdk.dev/docs/guides/graphics">花火などの描画</a>では、1 文字セルの上下を別の色にして 2 画素に見せる。Kitty の画像プロトコルや SIXEL がなくても、この方法で描ける。配布パッケージは調査時点で <a href="https://www.npmjs.com/package/tui/v/0.2.1">0.2.1</a>。実験段階で API は変わり得る。</p>
+<h2>まず見る。次に端末で動かす</h2>
+<p><a href="https://tui-sdk.dev/docs/examples">公式のデモ集</a>ならインストール不要。花火、クリックすると鯉が寄ってくる池、ドラッグできる小さなデスクトップなどをブラウザで試せる。</p>
+<p>同じ花火を Foot で見るには、Node.js 24 以上を使えるシェルで次を実行する。<a href="https://github.com/vercel-labs/tui/blob/main/examples/fireworks.ts">このサンプル</a>はチェックアウト内の TypeScript を直接参照するので、npm やネイティブビルドは不要。<kbd>q</kbd> または <kbd>Ctrl</kbd>+<kbd>C</kbd> で終了。</p>
+<pre><code>node --version
+git clone --depth 1 https://github.com/vercel-labs/tui.git
+cd tui
+node examples/fireworks.ts</code></pre>
+<p>自作アプリに組み込むなら <code>npm install tui</code>。Node.js のない環境へ実行ファイルを配りたいときだけ、<a href="https://tui-sdk.dev/docs/installation">公式のネイティブビルド手順</a>に沿って <code>scriptc</code> と clang・リンカを使う。</p>
+<h2>何を確認したか</h2>
+<ul>
+<li><code>/etc/os-release</code> と <code>/var/lib/dpkg/status</code> を読み、Debian 13 と Foot 1.21.0-2 の導入を確認。<a href="https://codeberg.org/dnkl/foot/src/tag/1.21.0/README.md">Foot の同版 README</a> で True Color と同期更新の対応を確認した。</li>
+<li>npm の <a href="https://registry.npmjs.org/tui/latest">公開マニフェスト</a>で Node.js 24 以上が必要と確認。apt の <code>nodejs</code> は導入記録にないが、apt 以外の導入方法はあり、同じ PC の過去のレポートには Node.js 24 での実行記録がある。</li>
+<li>今回は資料と導入記録の照合のみ。アプリはインストール・起動していない。今のシェルでの Node.js の版、Foot 上での見た目・フレームレート、ネイティブビルドは未確認。</li>
+</ul>
+</main>
+</body>
+</html>
