@@ -6318,3 +6318,157 @@ test('回路: 電源を導線で短絡すると知らせ、電流は E / 0.01 Ω
   X.ckAdvance(S, 1);
   assert.ok(Math.abs(c.parts[0].i - 500) < 1e-6, 'i ' + c.parts[0].i);
 });
+
+// ---- 力の鎖（tr-20261206-force-chains） ----
+const FORCE = 'tr-20261206-force-chains';
+const fcX = () => trendCore(FORCE, ['fcInit', 'fcStep', 'fcPick', 'fcRemove', 'fcDiskLoad', 'fcStressAt', 'fcDiff', 'fcColorTable', 'fcRender', 'fcStats', 'FC_GMAX']);
+function fcSettle(X, S, maxSteps) {
+  for (let s = 0; s < maxSteps; s += 50) {
+    for (let k = 0; k < 50; k++) X.fcStep(S, k === 49);
+    if (S.vmax < 0.05 && Math.abs(S.vpy) < 0.05) return s + 50;
+  }
+  return -1;
+}
+
+test('力の鎖: 並べた直後はどの円板も重ならず、箱の中に入っている', () => {
+  const X = fcX();
+  for (const mixed of [true, false]) {
+    const S = X.fcInit({ n: 350, mixed, seed: 9 });
+    for (let i = 0; i < S.n; i++) {
+      assert.ok(S.x[i] - S.r[i] >= 0 && S.x[i] + S.r[i] <= S.W && S.y[i] - S.r[i] >= 0 && S.y[i] + S.r[i] <= S.H, 'box ' + i);
+      for (let j = i + 1; j < S.n; j++) {
+        const d = Math.hypot(S.x[j] - S.x[i], S.y[j] - S.y[i]);
+        assert.ok(d >= S.r[i] + S.r[j], 'overlap ' + i + ' ' + j);
+      }
+    }
+  }
+  assert.throws(() => X.fcInit({ n: 2000 }));
+});
+
+test('力の鎖: 落ち着くと、床の力は押す力と円板の重さの和につり合い、重なりは小さい', () => {
+  const X = fcX();
+  const S = X.fcInit({ n: 60, w: 200, h: 200, P: 0.5, fmax: 40000, seed: 5 });
+  let weight = 0;
+  for (let i = 0; i < S.n; i++) weight += S.m[i] * S.g;
+  const steps = fcSettle(X, S, 8000);
+  assert.ok(steps > 0, '落ち着かない');
+  assert.ok(Math.abs(S.piston / (0.5 * 40000) - 1) < 0.01, 'piston ' + S.piston);
+  assert.ok(Math.abs(S.floor / (0.5 * 40000 + weight) - 1) < 0.01, 'floor ' + S.floor);
+  for (let c = 0; c < S.cs.n; c++) {
+    const i = S.cs.ci[c], j = S.cs.cj[c];
+    const ov = j >= 0 ? S.r[i] + S.r[j] - Math.hypot(S.x[j] - S.x[i], S.y[j] - S.y[i]) : S.cs.f[c] / S.k;
+    assert.ok(ov < 0.05 * S.r[i], 'overlap ' + ov);
+  }
+  // 押す力を 0 にすると、押し板は円板から離れて力が 0 になる
+  S.P = 0;
+  fcSettle(X, S, 8000);
+  assert.equal(S.piston, 0);
+  assert.ok(Math.abs(S.floor / weight - 1) < 0.01, 'floor only weight ' + S.floor);
+});
+
+test('力の鎖: 同じ種なら同じ動きになる', () => {
+  const X = fcX();
+  const a = X.fcInit({ n: 40, w: 160, h: 160, seed: 3 }), b = X.fcInit({ n: 40, w: 160, h: 160, seed: 3 });
+  for (let k = 0; k < 300; k++) { X.fcStep(a, false); X.fcStep(b, false); }
+  assert.deepEqual(Array.from(a.x), Array.from(b.x));
+  assert.deepEqual(Array.from(a.y), Array.from(b.y));
+  const c = X.fcInit({ n: 40, w: 160, h: 160, seed: 4 });
+  assert.notDeepEqual(Array.from(a.r), Array.from(c.r));
+});
+
+test('力の鎖: 円板を選んで抜くと、接触の力の合計からも消える', () => {
+  const X = fcX();
+  const S = X.fcInit({ n: 40, w: 160, h: 160, P: 0.3, fmax: 20000, seed: 2 });
+  fcSettle(X, S, 4000);
+  const i = X.fcPick(S, S.x[7] + 0.5 * S.r[7], S.y[7]);
+  assert.equal(i, 7);
+  assert.equal(X.fcPick(S, -50, -50), -1);
+  const load = X.fcDiskLoad(S);
+  let sum = 0, twice = 0;
+  for (let c = 0; c < S.cs.n; c++) { sum += S.cs.f[c]; twice += S.cs.cj[c] >= 0 ? 2 * S.cs.f[c] : S.cs.f[c]; }
+  assert.ok(Math.abs(load.reduce((a, b) => a + b, 0) - twice) < 1e-6 * twice);
+  assert.ok(sum > 0);
+  assert.equal(X.fcRemove(S, 7), true);
+  assert.equal(X.fcRemove(S, 7), false);
+  assert.equal(X.fcRemove(S, 99), false);
+  for (let k = 0; k < 50; k++) X.fcStep(S, k === 49);
+  for (let c = 0; c < S.cs.n; c++) assert.ok(S.cs.ci[c] !== 7 && S.cs.cj[c] !== 7);
+  assert.equal(X.fcPick(S, S.x[7], S.y[7]) === 7, false);
+});
+
+test('力の鎖: 直径の両端を押した円板の応力は、教科書の式と同じ', () => {
+  const X = fcX();
+  // 半径 R の円板の上と下の縁に、同じ大きさ P の力
+  const R = 2, P = 5, bx = [0, 0], by = [R, -R], ux = [0, 0], uy = [1, -1], f = [P, P];
+  const out = [0, 0, 0];
+  X.fcStressAt(out, 0, 0, bx, by, ux, uy, f, 0, 2);
+  assert.ok(Math.abs(X.fcDiff(out[0], out[1], out[2]) - 4 * P / (Math.PI * R)) < 1e-12);
+  // 水平の直径の上: σx − σy = 4P/(πR) × R²(R² − x²) / (R² + x²)²（D = 2R の教科書の式を書き直したもの）
+  for (const x of [0.3, 0.9, 1.5, 1.9]) {
+    X.fcStressAt(out, x, 0, bx, by, ux, uy, f, 0, 2);
+    const want = 4 * P / (Math.PI * R) * R * R * (R * R - x * x) / ((R * R + x * x) ** 2);
+    assert.ok(Math.abs(X.fcDiff(out[0], out[1], out[2]) - want) < 1e-12 * Math.max(1, want), 'x ' + x);
+    assert.ok(Math.abs(out[2]) < 1e-12);
+  }
+  // 120° ずつの 3 つの同じ力では、中心の応力は等方になり、主応力の差は 0
+  const a3 = [90, 210, 330].map((d) => d * Math.PI / 180);
+  X.fcStressAt(out, 0, 0, a3.map((a) => R * Math.cos(a)), a3.map((a) => R * Math.sin(a)), a3.map(Math.cos), a3.map(Math.sin), [P, P, P], 0, 3);
+  assert.ok(X.fcDiff(out[0], out[1], out[2]) < 1e-12);
+  assert.ok(out[0] < 0 && Math.abs(out[0] - out[1]) < 1e-12);
+});
+
+test('力の鎖: 色の表は 0 で黒、550 nm ほどで赤紫、546 nm の光は半波長で最も明るい', () => {
+  const X = fcX();
+  const T = X.fcColorTable(false, 1024, X.FC_GMAX);
+  const at = (t, g) => { const i = Math.round(g * (t.n - 1) / t.gmax); return [t.r[i], t.g[i], t.b[i]]; };
+  assert.deepEqual(at(T, 0), [0, 0, 0]);
+  const [r1, g1, b1] = at(T, 250);
+  assert.ok(r1 > 220 && g1 > 220 && b1 > 220, '1 次の白 ' + [r1, g1, b1]);
+  const [r2, g2, b2] = at(T, 550);
+  assert.ok(g2 + 40 < r2 && g2 + 40 < b2, '1 次の赤紫 ' + [r2, g2, b2]);
+  const w = [T.r[T.n], T.g[T.n], T.b[T.n]];
+  assert.ok(Math.max(...w) - Math.min(...w) <= 3 && w[0] > 200, '混ざった色 ' + w);
+  const M = X.fcColorTable(true, 4096, 1092);
+  assert.equal(at(M, 273)[1], 255);
+  assert.ok(at(M, 546)[1] <= 2 && at(M, 1092)[1] <= 2);
+});
+
+test('力の鎖: 偏光の絵は、円板の中心で表の色になり、外は黒。直線偏光は角度で明暗が変わる', () => {
+  const X = fcX();
+  const T = X.fcColorTable(false, 1024, X.FC_GMAX);
+  const P = 300;
+  // 1 枚の円板（中心は画素 (50, 50) の真ん中）を床と押し板で上下から押す
+  const S = { n: 1, x: [50.5], y: [49.5], r: [20], alive: [1], cs: { n: 2, ci: [0, 0], cj: [-3, -4], nx: [0, 0], ny: [-1, 1], f: [P, P] } };
+  const img = new Uint32Array(100 * 100);
+  const px = (k) => [img[k] & 255, (img[k] >>> 8) & 255, (img[k] >>> 16) & 255];
+  const kopt = 2;
+  X.fcRender(S, img, 100, 100, 1, T, { plane: false, alpha: 0, kopt });
+  const gam = kopt * 4 * P / (Math.PI * 20);
+  const idx = Math.floor(gam * (T.n - 1) / T.gmax);
+  assert.deepEqual(px(50 * 100 + 50), [T.r[idx], T.g[idx], T.b[idx]]);
+  assert.equal(img[5 * 100 + 5] >>> 0, 0xff000000);
+  // 中心の主応力の向きは縦と横。偏光板が 0° なら暗く、45° なら円偏光と同じ明るさ
+  X.fcRender(S, img, 100, 100, 1, T, { plane: true, alpha: 0, kopt });
+  assert.deepEqual(px(50 * 100 + 50), [0, 0, 0]);
+  X.fcRender(S, img, 100, 100, 1, T, { plane: true, alpha: Math.PI / 4, kopt });
+  const c = px(50 * 100 + 50);
+  assert.ok(Math.abs(c[0] - T.r[idx]) <= 1 && Math.abs(c[1] - T.g[idx]) <= 1 && Math.abs(c[2] - T.b[idx]) <= 1, String(c));
+});
+
+test('力の鎖: 力の並びから、平均・上位 1 割の割合・分布を出す', () => {
+  const X = fcX();
+  const f = new Float64Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const st = X.fcStats(f, 10);
+  assert.equal(st.mean, 5.5);
+  assert.equal(st.max, 10);
+  assert.ok(Math.abs(st.top10 - 10 / 55) < 1e-12);
+  assert.equal(st.over2, 0);
+  let area = 0;
+  for (let b = 0; b < 20; b++) area += st.hist[b] * 0.25;
+  assert.ok(Math.abs(area - 1) < 1e-12);
+  // 平均の 0.25 倍ごとの区切り: 1/5.5 = 0.18 は 0 番、10/5.5 = 1.82 は 7 番
+  assert.ok(st.hist[0] > 0 && st.hist[7] > 0);
+  const g = X.fcStats(new Float64Array([1, 1, 1, 1, 30]), 5);
+  assert.ok(Math.abs(g.over2 - 0.2) < 1e-12 && Math.abs(g.over3 - 0.2) < 1e-12 && Math.abs(g.beyond - 0) < 1e-12);
+  assert.equal(X.fcStats(new Float64Array(0), 0).n, 0);
+});
