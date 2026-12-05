@@ -43193,3 +43193,1065 @@ body.thumb { overflow: hidden; }
     cwcStart();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261205-live-spice', c: 'trend', lv: 3, date: '2026-12-05',
+  t: '格子に部品を置くそばから回路を解き続け、導線を電圧の色で塗り、電流を流れる点で見せる回路シミュレーター（BetterSPICE）',
+  y: 'こうしに ぶひんを おく そばから かいろを とき つづけ どうせんを でんあつの いろで ぬり でんりゅうを ながれる てんで みせる かいろ しみゅれーたー',
+  tags: ['BetterSPICE', 'SPICE', '修正節点解析', 'ニュートン法', 'Canvas 2D'],
+  d: 'BetterSPICE は Arwid Vasilev さんが作っている回路シミュレーターで、2026-11-28 に 1.0.0 が GitHub で公開された。'
+    + '12-04 に Hackaday が紹介し、12-05 の Hacker News で上位に入った（日本時間 12-05 21 時の時点で 133 点・コメント 38 件）。'
+    + '売りは「描いている間も回り続ける」画面である。電源と接地がそろうとすぐに計算が始まり、導線は 1 mV〜1 kV を 1 本の目盛りにした電圧の色になり、電流は部品の中を動く点で見える。'
+    + '動いている間に値を変えても、コンデンサは電圧を、コイルは電流を持ったまま続く。'
+    + 'ほかに、ngspice と同じ答えになるかを 455 の回路で確かめた解析、マイコンのプログラムを回路の中で動かす機能、16 万あまりのメーカーのモデルがある。\n\n'
+    + 'この見本は、その「描いている間も回る」画面を、ブラウザの JavaScript だけで作った。'
+    + '横 8 × 縦 5 の格子の線に、導線・抵抗・コンデンサ・コイル・ダイオード・LED・電源（直流・正弦波・方形波）・スイッチを置き、接地の点を決める。'
+    + '置く・消す・向きを変えるたびに節点を数え直し、時刻は止めずに続きから計算する。'
+    + '導線の色は節点の電圧（対数の目盛り、正は黄から赤、負は青緑から紫）、点の速さと大きさは電流の大きさ、下の波形は選んだ部品の電圧と電流である。'
+    + '回路の見本は、ブリッジの全波整流と平滑、RC の充電と放電、RLC の振動、LED とスイッチとコンデンサ（スイッチを切っても LED がしばらく光る）、白紙の 5 つ。\n\n'
+    + '答えの確かさ（テストで式と比べた値）: RC の充電（1 kΩ・100 µF、刻み 1 ms）は 0.5 s の間で式との差が最大 0.25 mV。RLC の振動（10 Ω・100 mH・10 µF、刻み 10 µs）は周期の差が 0.006% で、山の高さが 1 周期ごとに何倍になるかは 0.72989 と式に 5 桁まで合う。ブリッジの全波整流（12 V・50 Hz、1 kΩ と 220 µF）は出力の山が 10.50 V、脈動が 0.39 V（半周期ずっと放電するとみなす概算の式 I/2fC では 0.47 V）。LED の見本でスイッチを切ると、LED の電流は 14.8 mA から 0.5 s 後に 9.2 mA、3 s 後に 0.9 mA へ減る。\n\n'
+    + '再現できていない所: 部品は格子の隣どうしの点の間にしか置けず、トランジスタ・オペアンプ・変圧器・マイコンは無い。'
+    + 'AC 解析・DC スイープなどの解析、ngspice との突き合わせ、メーカーのモデルも無い。'
+    + 'ダイオードは Shockley の式だけで、直列の抵抗・接合の容量・逆方向の降伏は入れていない。'
+    + '電源には 0.01 Ω の抵抗を入れてある（導線で短絡しても式が解けるように）。'
+    + '刻み幅は部品の値から決める固定の値で、SPICE のように誤差を見て刻みを変えることはしない。'
+    + '刻みが細かい回路を速く回すと計算が追いつかず、時計の横にそのことを出す。',
+  p: '修正節点解析: 導線とスイッチでつながった格子点を union-find で 1 つの節点にまとめ、接地以外の節点の電圧を未知数にする。'
+    + '各部品は 1 刻みごとに「コンダクタンス g と電流源 i0（i = g·v + i0）」に置き換えて行列に足す。'
+    + 'コンデンサは台形則で g = 2C/Δt・i0 = −(g·vₙ + iₙ)、コイルは g = Δt/2L・i0 = iₙ + g·vₙ。'
+    + '方形波の段差をまたぐ刻みと、回路を作り直した直後の 1 刻みだけは後退オイラー法にして、台形則の振動を出さない。'
+    + 'ダイオードは今の推定電圧のまわりで直線にしてニュートン法で解き直し、SPICE の pnjlim と同じ方法で 1 回に動かす電圧を抑えて exp のあふれを防ぐ。'
+    + '導線 1 本ずつの電流は節点の式からは出ないので、描くたびに、導線を同じ小さな抵抗とみなした小さな連立方程式（グラフのラプラシアン）を解いて分ける。',
+  refs: [
+    { title: 'BetterSPICE（公式サイト）', url: 'https://bspicesim.com/' },
+    { title: 'arwidcool/BetterSPICE（GitHub。1.0.0 は 2026-11-28 公開）', url: 'https://github.com/arwidcool/BetterSPICE' },
+    { title: 'A Better Spice（Hackaday、2026-12-04）', url: 'https://hackaday.com/2026/12/04/a-better-spice/' },
+    { title: 'Hacker News の話題（2026-12-05）', url: 'https://news.ycombinator.com/item?id=50770393' },
+  ],
+  html: `<div class="wrap">
+  <div class="bar">
+    <label>回路 <select id="preset"></select></label>
+    <label>速さ <select id="speed" aria-describedby="speedNote"></select></label>
+    <button id="pause" type="button" aria-pressed="false">止める</button>
+    <button id="reset" type="button">最初から</button>
+    <output id="clock" aria-live="off">0 s</output>
+  </div>
+  <fieldset class="tools">
+    <legend>道具（格子の線をクリックして置く）</legend>
+    <label><input type="radio" name="tool" value="sel" checked>選ぶ</label>
+    <label><input type="radio" name="tool" value="w">導線</label>
+    <label><input type="radio" name="tool" value="R">抵抗</label>
+    <label><input type="radio" name="tool" value="C">コンデンサ</label>
+    <label><input type="radio" name="tool" value="L">コイル</label>
+    <label><input type="radio" name="tool" value="D">ダイオード</label>
+    <label><input type="radio" name="tool" value="E">LED</label>
+    <label><input type="radio" name="tool" value="V">電源</label>
+    <label><input type="radio" name="tool" value="S">スイッチ</label>
+    <label><input type="radio" name="tool" value="gnd">接地</label>
+    <label><input type="radio" name="tool" value="del">消す</label>
+  </fieldset>
+  <div class="main">
+    <canvas id="cv" tabindex="0" role="application" aria-roledescription="回路の編集面" aria-label="回路" aria-describedby="help"></canvas>
+    <aside class="side" aria-labelledby="insH">
+      <h3 id="insH">選んだ部品</h3>
+      <p id="none">部品を選ぶと、値を変えたり向きを変えたりできます。</p>
+      <div id="ins" hidden>
+        <p id="pname"></p>
+        <div class="row" id="rowWave"><label for="wave">形</label>
+          <select id="wave"><option value="dc">直流</option><option value="sine">正弦波</option><option value="square">方形波（0 と振幅）</option></select></div>
+        <div class="row" id="rowVal"><label for="val" id="valLab">値</label><input type="range" id="val" min="0" max="10" step="1"><output id="valOut" for="val"></output></div>
+        <div class="row" id="rowFreq"><label for="freq">周波数</label><input type="range" id="freq" min="0" max="10" step="1"><output id="freqOut" for="freq"></output></div>
+        <div class="btns">
+          <button id="sw" type="button">切る</button>
+          <button id="flip" type="button">向きを変える</button>
+          <button id="del" type="button">消す</button>
+        </div>
+        <dl class="meas">
+          <dt>電圧</dt><dd id="mV">—</dd>
+          <dt>電流</dt><dd id="mI">—</dd>
+          <dt id="mPl">電力</dt><dd id="mP">—</dd>
+        </dl>
+      </div>
+      <label class="plist">部品の一覧 <select id="plist"></select></label>
+    </aside>
+  </div>
+  <div class="legend" aria-hidden="true"><div id="lgbar"></div><div class="ticks"><span>−1 kV</span><span>−1 V</span><span>0</span><span>1 V</span><span>1 kV</span></div></div>
+  <canvas id="scope" role="img" aria-label="選んだ部品の電圧と電流の波形"></canvas>
+  <p id="status" class="status" role="status"></p>
+  <p id="help" class="note">導線の色は節点の電圧（1 mV〜1 kV を対数の目盛りで、正は黄から赤、負は青緑から紫）、動く点は電流（速くて大きいほど多い）です。
+    キーボードでは、ここで矢印キーで線を選び、スペースで横と縦を切り替え、Enter で今の道具を使います。
+    <span id="speedNote">速さは「実際の 1 秒の間に回路の中で進む時間」です。</span></p>
+  <p id="say" class="vh" aria-live="polite"></p>
+</div>`,
+  css: `:root { color-scheme: light dark; --bg: light-dark(#fbfbfc, #16181d); --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#c9ced6, #3d434d); --sel: light-dark(#1971c2, #74c0fc); --vl: light-dark(#e8590c, #ffa94d); --il: light-dark(#1c7ed6, #74c0fc); --dot: light-dark(#1d2129, #f8f9fa); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+.wrap { display: grid; gap: 8px; padding: 10px; grid-template-columns: minmax(0, 1fr); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.bar select, .side select { font: inherit; max-inline-size: 100%; }
+#clock { font-variant-numeric: tabular-nums; color: var(--ink2); }
+button { font: inherit; padding: 2px 10px; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 4px 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.tools legend { font-size: 12px; color: var(--ink2); padding: 0 4px; }
+.tools label { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 13px; }
+.tools label:has(:checked) { border-color: var(--sel); background: color-mix(in oklab, var(--sel) 15%, transparent); }
+.tools input { accent-color: var(--sel); margin: 0; }
+.main { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .main { grid-template-columns: minmax(0, 1fr) 15.5em; } }
+#cv { inline-size: 100%; aspect-ratio: 8 / 5; display: block; border: 1px solid var(--line); border-radius: 6px; touch-action: none; }
+#cv:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+.side { display: grid; align-content: start; gap: 6px; font-size: 13px; min-inline-size: 0; }
+.side h3 { margin: 0; font-size: 14px; }
+.side p { margin: 0; }
+#pname { font-size: 15px; }  /* 太字にすると、この環境の書体で Ω が別の字形になった */
+.row { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 5.2em; gap: 6px; align-items: center; }
+.row[hidden] { display: none; }
+.row select { grid-column: 2 / 4; }
+.row output { font-variant-numeric: tabular-nums; text-align: end; }
+.row input[type="range"] { accent-color: var(--sel); inline-size: 100%; margin: 0; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.meas { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 0; font-variant-numeric: tabular-nums; }
+.meas dt { color: var(--ink2); }
+.meas dd { margin: 0; text-align: end; }
+.plist { display: grid; gap: 2px; color: var(--ink2); }
+.legend { display: grid; gap: 2px; font-size: 11px; color: var(--ink2); }
+#lgbar { block-size: 8px; border-radius: 4px; }
+.ticks { display: flex; justify-content: space-between; }
+#scope { inline-size: 100%; block-size: 150px; display: block; border: 1px solid var(--line); border-radius: 6px; }
+.status { margin: 0; min-block-size: 1.5em; font-size: 13px; color: var(--ink2); }
+.note { margin: 0; font-size: 12px; color: var(--ink2); }
+.vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.thumb .wrap { padding: 0; }
+body.thumb .bar, body.thumb .tools, body.thumb .side, body.thumb .legend, body.thumb #scope, body.thumb .status, body.thumb .note { display: none; }
+body.thumb #cv { aspect-ratio: auto; block-size: 100vh; border: 0; border-radius: 0; }`,
+  core() {
+    // ---- 決まった値 ----
+    const CK_NX = 8, CK_NY = 5;          // 格子の点の数（横 8・縦 5）
+    const CK_VT = 0.025852;              // 27 ℃ の熱電圧 kT/q
+    const CK_RSRC = 0.01;                // 電源の中の抵抗（導線で短絡しても式が解けるように）
+    const CK_GMIN = 1e-9;                // 各節点から接地への小さな導通（浮いた節点でも式が解けるように）
+    const CK_DIODE = {
+      D: { is: 2.52e-9, n: 1.752 },      // 小信号用のダイオード（10 mA で約 0.69 V）
+      E: { is: 1e-19, n: 2 },            // 赤い LED（15 mA で約 2.0 V）
+    };
+    for (const k in CK_DIODE) {
+      const d = CK_DIODE[k];
+      d.nvt = d.n * CK_VT;
+      d.vcrit = d.nvt * Math.log(d.nvt / (Math.SQRT2 * d.is));
+    }
+    const CK_E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8];
+    function ckSeries(lo, decades) {
+      const a = [];
+      for (let d = 0; d < decades; d++) for (const m of CK_E6) a.push(+(m * lo * 10 ** d).toPrecision(3));
+      a.push(+(lo * 10 ** decades).toPrecision(3));
+      return a;
+    }
+    // つまみで選べる値（E6 系列など）
+    const CK_LIST = {
+      R: ckSeries(1, 6),                 // 1 Ω〜1 MΩ
+      C: ckSeries(1e-9, 7),              // 1 nF〜10 mF
+      L: ckSeries(1e-6, 7),              // 1 µH〜10 H
+      V: [0.5, 1, 1.5, 2, 3, 3.3, 5, 6, 9, 10, 12, 15, 20, 24, 30, 48, 60, 100],
+      F: [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 60, 100, 200, 500, 1000, 2000, 5000, 10000],
+    };
+
+    // 数を SI 接頭辞つきで書く（−3.2 mA、220 µF など）
+    function ckFmt(x, unit) {
+      if (!Number.isFinite(x)) return '—';
+      const a = Math.abs(x);
+      if (a < 1e-12) return '0 ' + unit;
+      const P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
+      let k = P.length - 1;
+      for (let j = 0; j < P.length; j++) if (a >= P[j][0] * 0.9995) { k = j; break; }
+      let s = (a / P[k][0]).toPrecision(3);
+      if (s.includes('.')) s = s.replace(/\.?0+$/, '');
+      return (x < 0 ? '−' : '') + s + ' ' + P[k][1] + unit;
+    }
+
+    // 辺の名前 'h3,1'（(3,1)→(4,1)）・'v3,1'（(3,1)→(3,2)）を両端の座標にする
+    function ckEdge(key) {
+      const c = key.indexOf(',');
+      const x = +key.slice(1, c), y = +key.slice(c + 1);
+      return key[0] === 'h' ? [x, y, x + 1, y] : [x, y, x, y + 1];
+    }
+
+    // 電源の時刻 t の起電力
+    function ckWave(p, t) {
+      if (p.wave === 'sine') return p.val * Math.sin(2 * Math.PI * p.f * t);
+      if (p.wave === 'square') { const ph = t * p.f; return ph - Math.floor(ph) < 0.5 ? p.val : 0; }
+      return p.val;
+    }
+
+    // 部品の初めの値
+    function ckDefault(k) {
+      return { R: 1000, C: 1e-4, L: 0.1, V: 5 }[k] || 0;
+    }
+    const CK_PREFIX = { w: 'W', R: 'R', C: 'C', L: 'L', D: 'D', E: 'LED', V: 'V', S: 'S' };
+    // 新しい部品。名前は種類ごとの通し番号（R1・R2 …）
+    function ckNew(k, e, parts, opt) {
+      const pre = CK_PREFIX[k];
+      let no = 0;
+      for (const q of parts) if (q.k === k) { const m = +q.name.slice(pre.length); if (m > no) no = m; }
+      return Object.assign({ k, e, dir: 1, val: ckDefault(k), wave: 'dc', f: 50, on: true, name: pre + (no + 1), v: 0, i: 0, vd: 0 }, opt || {});
+    }
+
+    // 見本の回路
+    function ckPresets() {
+      const W = (e) => ['w', e];
+      const bot = ['h1,3', 'h2,3', 'h3,3', 'h4,3', 'h5,3'].map(W);
+      return [
+        { id: 'bridge', name: 'ブリッジの全波整流と平滑', gnd: [5, 3], speed: 0.02, sel: 'C1', parts: [
+          ['V', 'h1,2', { wave: 'sine', val: 12, f: 50 }], W('h2,2'),
+          ['D', 'v1,1', { dir: -1 }], ['D', 'v1,2', { dir: -1 }], ['D', 'v3,1', { dir: -1 }], ['D', 'v3,2', { dir: -1 }],
+          W('h1,1'), W('h2,1'), W('h3,1'), W('h4,1'), W('h5,1'),
+          ['R', 'v4,1', { val: 1000 }], W('v4,2'), ['C', 'v6,1', { val: 2.2e-4 }], W('v6,2'), ...bot] },
+        { id: 'rc', name: 'RC の充電と放電', gnd: [1, 3], speed: 0.25, sel: 'C1', parts: [
+          ['V', 'v1,2', { dir: -1, wave: 'square', val: 5, f: 2 }], W('v1,1'), W('h1,1'), W('h2,1'),
+          ['R', 'h3,1', { val: 1000 }], W('h4,1'), W('h5,1'), ['C', 'v6,1', { val: 1e-4 }], W('v6,2'), ...bot] },
+        { id: 'rlc', name: 'RLC の振動', gnd: [1, 3], speed: 0.02, sel: 'C1', parts: [
+          ['V', 'v1,2', { dir: -1, wave: 'square', val: 5, f: 5 }], W('v1,1'), W('h1,1'),
+          ['R', 'h2,1', { val: 10 }], ['L', 'h3,1', { val: 0.1 }], W('h4,1'), W('h5,1'),
+          ['C', 'v6,1', { val: 1e-5 }], W('v6,2'), ...bot] },
+        { id: 'led', name: 'LED とスイッチとコンデンサ', gnd: [1, 3], speed: 1, sel: 'LED1', parts: [
+          ['V', 'v1,2', { dir: -1, val: 9 }], W('v1,1'), ['S', 'h1,1', { on: true }], W('h2,1'),
+          ['C', 'v3,1', { val: 2.2e-3 }], W('v3,2'), ['R', 'h3,1', { val: 470 }], W('h4,1'), W('h5,1'),
+          ['E', 'v6,1', { dir: 1 }], W('v6,2'), ...bot] },
+        { id: 'blank', name: '白紙（電源だけ）', gnd: [1, 3], speed: 0.25, sel: 'V1', parts: [
+          ['V', 'v1,2', { dir: -1, val: 5 }]] },
+      ];
+    }
+    function ckMake(pr) {
+      const parts = [];
+      for (const [k, e, opt] of pr.parts) parts.push(ckNew(k, e, parts, opt));
+      return { gnd: pr.gnd.slice(), parts };
+    }
+
+    // ---- 回路の形（どの格子点がどの節点か）を作る ----
+    function ckBuild(c) {
+      const nx = CK_NX, N = CK_NX * CK_NY;
+      const par = new Int32Array(N);
+      for (let i = 0; i < N; i++) par[i] = i;
+      const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+      const ends = (p) => { const e = ckEdge(p.e); return [e[1] * nx + e[0], e[3] * nx + e[2]]; };
+      const wires = [];
+      // 導線と入れたスイッチは、つないだ格子点を 1 つの節点にまとめる（union-find）
+      for (const p of c.parts) {
+        if (p.k === 'w' || (p.k === 'S' && p.on)) {
+          const [a, b] = ends(p);
+          wires.push({ p, a, b });
+          const ra = find(a), rb = find(b);
+          if (ra !== rb) par[ra] = rb;
+        }
+      }
+      const root = new Int32Array(N);
+      for (let i = 0; i < N; i++) root[i] = find(i);
+      const g = root[c.gnd[1] * nx + c.gnd[0]];
+      const netOfRoot = new Int32Array(N).fill(-2);   // -2: 部品につながっていない、-1: 接地
+      netOfRoot[g] = -1;
+      let n = 0;
+      const elems = [];
+      const shorts = [];
+      for (const p of c.parts) {
+        if (p.k === 'w' || p.k === 'S') continue;
+        const [a, b] = ends(p);
+        const fa = p.dir < 0 ? b : a, qa = p.dir < 0 ? a : b;    // 部品の向き: from → to
+        for (const r of [root[fa], root[qa]]) if (netOfRoot[r] === -2) netOfRoot[r] = n++;
+        const el = { p, fa, qa, f: netOfRoot[root[fa]], q: netOfRoot[root[qa]], g: 0, i0: 0, d: CK_DIODE[p.k] || null };
+        if (el.f === el.q && p.k === 'V') shorts.push(p);
+        elems.push(el);
+      }
+      const netOf = new Int32Array(N);
+      for (let i = 0; i < N; i++) netOf[i] = netOfRoot[root[i]];
+      return {
+        N, n, root, netOf, elems, wires, shorts, nonlin: elems.some((el) => el.d),
+        V: new Float64Array(n), A: new Float64Array(n * n), b: new Float64Array(n), x: new Float64Array(n),
+      };
+    }
+
+    // 部分ピボット選択つきのガウスの消去法（A は n×n を行ごとに並べた配列。中身は壊れる）
+    function ckSolve(A, b, x, n) {
+      const abs = Math.abs;
+      for (let c = 0; c < n; c++) {
+        let pr = c, best = abs(A[c * n + c]);
+        for (let r = c + 1; r < n; r++) { const v = abs(A[r * n + c]); if (v > best) { best = v; pr = r; } }
+        if (!(best > 1e-300)) return false;
+        if (pr !== c) {
+          for (let k = c; k < n; k++) { const t = A[c * n + k]; A[c * n + k] = A[pr * n + k]; A[pr * n + k] = t; }
+          const t = b[c]; b[c] = b[pr]; b[pr] = t;
+        }
+        const d = A[c * n + c];
+        for (let r = c + 1; r < n; r++) {
+          const f = A[r * n + c] / d;
+          if (f === 0) continue;
+          for (let k = c; k < n; k++) A[r * n + k] -= f * A[c * n + k];
+          b[r] -= f * b[c];
+        }
+      }
+      for (let r = n - 1; r >= 0; r--) {
+        let s = b[r];
+        for (let k = r + 1; k < n; k++) s -= A[r * n + k] * x[k];
+        x[r] = s / A[r * n + r];
+      }
+      return true;
+    }
+
+    // SPICE の pnjlim: ダイオードの電圧を 1 回のニュートン法で大きく動かさない（exp のあふれを防ぐ）
+    function ckLimit(vnew, vold, nvt, vcrit) {
+      if (vnew > vcrit && Math.abs(vnew - vold) > 2 * nvt) {
+        if (vold > 0) {
+          const arg = 1 + (vnew - vold) / nvt;
+          return arg > 0 ? vold + nvt * Math.log(arg) : vcrit;
+        }
+        return nvt * Math.log(vnew / nvt);
+      }
+      return vnew;
+    }
+
+    // ---- 1 刻み進める（t → t + dt）。be が真なら後退オイラー法、偽なら台形則 ----
+    function ckStep(T, t, dt, be) {
+      const n = T.n, A = T.A, b = T.b, x = T.x, V = T.V, els = T.elems;
+      const exp = Math.exp, abs = Math.abs, min = Math.min;
+      const t1 = t + dt;
+      // 線形の部品は「コンダクタンス g と電流源 i0」に置き換える（i = g·v + i0、v は from − to）
+      for (let j = 0; j < els.length; j++) {
+        const el = els[j], p = el.p;
+        if (p.k === 'R') { el.g = 1 / p.val; el.i0 = 0; }
+        else if (p.k === 'C') {
+          if (be) { el.g = p.val / dt; el.i0 = -el.g * p.v; }
+          else { el.g = 2 * p.val / dt; el.i0 = -(el.g * p.v + p.i); }
+        } else if (p.k === 'L') {
+          if (be) { el.g = dt / p.val; el.i0 = p.i; }
+          else { el.g = dt / (2 * p.val); el.i0 = p.i + el.g * p.v; }
+        } else if (p.k === 'V') { el.g = 1 / CK_RSRC; el.i0 = ckWave(p, t1) / CK_RSRC; }
+      }
+      let iters = 0, ok = true;
+      for (;;) {
+        iters++;
+        A.fill(0); b.fill(0);
+        for (let k = 0; k < n; k++) A[k * n + k] = CK_GMIN;
+        for (let j = 0; j < els.length; j++) {
+          const el = els[j];
+          let g = el.g, i0 = el.i0;
+          if (el.d) {
+            // ダイオードは今の推定 vd のまわりで直線にする
+            const d = el.d, vd = el.p.vd, e = exp(min(vd / d.nvt, 80));
+            const gt = d.is * e / d.nvt;
+            g = gt + 1e-12; i0 = d.is * (e - 1) - gt * vd;
+            el.g = g; el.i0 = i0;
+          }
+          const f = el.f, q = el.q;
+          if (f >= 0) { A[f * n + f] += g; b[f] -= i0; }
+          if (q >= 0) { A[q * n + q] += g; b[q] += i0; }
+          if (f >= 0 && q >= 0) { A[f * n + q] -= g; A[q * n + f] -= g; }
+        }
+        if (n > 0 && !ckSolve(A, b, x, n)) { ok = false; break; }
+        if (!T.nonlin) { V.set(x); break; }
+        let conv = iters > 1;
+        for (let k = 0; k < n; k++) if (abs(x[k] - V[k]) > 1e-6 + 1e-5 * abs(x[k])) conv = false;
+        V.set(x);
+        for (let j = 0; j < els.length; j++) {
+          const el = els[j];
+          if (!el.d) continue;
+          const vnew = (el.f >= 0 ? V[el.f] : 0) - (el.q >= 0 ? V[el.q] : 0);
+          const vold = el.p.vd;
+          const lim = ckLimit(vnew, vold, el.d.nvt, el.d.vcrit);
+          if (lim !== vnew || abs(vnew - vold) > 1e-6 + 1e-5 * abs(vnew)) conv = false;
+          el.p.vd = lim;
+        }
+        if (conv) break;
+        if (iters >= 100) { ok = false; break; }
+      }
+      // 決まった電圧から、各部品の電圧と電流を残す（コンデンサとコイルは次の刻みで使う）
+      for (let j = 0; j < els.length; j++) {
+        const el = els[j], p = el.p;
+        const v = (el.f >= 0 ? V[el.f] : 0) - (el.q >= 0 ? V[el.q] : 0);
+        p.v = v;
+        p.i = el.g * v + el.i0;
+      }
+      return { iters, ok };
+    }
+
+    // 部品の値から刻み幅を決める（周期・時定数の何分の 1 か）
+    function ckAutoDt(parts) {
+      let dt = 1e-3;
+      const R = [], C = [], L = [];
+      for (const p of parts) {
+        if (p.k === 'R') R.push(p.val);
+        else if (p.k === 'C') C.push(p.val);
+        else if (p.k === 'L') L.push(p.val);
+        else if (p.k === 'V' && p.wave !== 'dc') dt = Math.min(dt, 1 / (200 * p.f));
+      }
+      for (const c of C) for (const l of L) dt = Math.min(dt, 2 * Math.PI * Math.sqrt(l * c) / 60);
+      for (const r of R) {
+        for (const c of C) dt = Math.min(dt, r * c / 10);
+        for (const l of L) dt = Math.min(dt, l / r / 10);
+      }
+      return Math.max(dt, 1e-7);
+    }
+
+    // ---- シミュレーションの状態 ----
+    function ckSim(c) {
+      const S = { c, T: null, t: 0, dt: 1e-3, be: true, fails: 0 };
+      ckRebuild(S);
+      return S;
+    }
+    // 部品を置いた・消した・向きを変えた後に呼ぶ。コンデンサの電圧とコイルの電流は部品が持っているので、続きから計算する
+    function ckRebuild(S) {
+      S.T = ckBuild(S.c);
+      const T = S.T;
+      // 節点の電圧の初めの推定: ダイオードの電圧はそのまま、ほかは 0
+      T.V.fill(0);
+      S.dt = ckAutoDt(S.c.parts);
+      S.be = true;
+      S.fails = 0;
+    }
+    // 方形波の段差をまたぐ刻みと、作り直した直後の刻みは後退オイラー法にする（台形則の振動を出さない）
+    function ckAdvance(S, count, after) {
+      const parts = S.c.parts;
+      for (let s = 0; s < count; s++) {
+        let be = S.be;
+        if (!be) {
+          for (let j = 0; j < parts.length; j++) {
+            const p = parts[j];
+            if (p.k === 'V' && p.wave === 'square' && ckWave(p, S.t) !== ckWave(p, S.t + S.dt)) { be = true; break; }
+          }
+        }
+        const r = ckStep(S.T, S.t, S.dt, be);
+        if (!r.ok) S.fails++;
+        S.be = false;
+        S.t += S.dt;
+        if (after) after(S);
+      }
+    }
+
+    // 導線（と入れたスイッチ）の 1 本ずつの電流。節点ごとに、導線を同じ小さな抵抗とみなして分け方を決める
+    function ckWireCurrents(T) {
+      const out = new Float64Array(T.wires.length);
+      if (!T.wires.length) return out;
+      const inj = new Float64Array(T.N);       // 格子点から部品へ出ていく電流
+      for (const el of T.elems) { inj[el.fa] += el.p.i; inj[el.qa] -= el.p.i; }
+      const groups = new Map();
+      T.wires.forEach((w, j) => {
+        const r = T.root[w.a];
+        if (!groups.has(r)) groups.set(r, []);
+        groups.get(r).push(j);
+      });
+      for (const list of groups.values()) {
+        const idx = new Map();
+        for (const j of list) for (const u of [T.wires[j].a, T.wires[j].b]) if (!idx.has(u)) idx.set(u, idx.size);
+        const m = idx.size, A = new Float64Array(m * m), b = new Float64Array(m), x = new Float64Array(m);
+        for (const j of list) {
+          const u = idx.get(T.wires[j].a), w = idx.get(T.wires[j].b);
+          A[u * m + u] += 1; A[w * m + w] += 1; A[u * m + w] -= 1; A[w * m + u] -= 1;
+        }
+        for (const [node, k] of idx) b[k] = -inj[node];
+        // 1 つの点の電位を 0 に決める
+        for (let k = 0; k < m; k++) A[k] = 0;
+        A[0] = 1; b[0] = 0;
+        ckSolve(A, b, x, m);
+        for (const j of list) out[j] = x[idx.get(T.wires[j].a)] - x[idx.get(T.wires[j].b)];
+      }
+      return out;
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const cv = $('cv'), ctx = cv.getContext('2d');
+    const sc = $('scope'), sx = sc.getContext('2d');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const KIND = { w: '導線', R: '抵抗', C: 'コンデンサ', L: 'コイル', D: 'ダイオード', E: 'LED', V: '電源', S: 'スイッチ' };
+    const UNIT = { R: 'Ω', C: 'F', L: 'H', V: 'V' };
+    const SPEEDS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1];
+    const presets = ckPresets();
+
+    // ---- 色（light-dark() の値は隠した要素の計算済みの色から読む） ----
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    let C = {};
+    function readColors() {
+      const get = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+      C = { ink: get('--ink'), ink2: get('--ink2'), line: get('--line'), bg: get('--bg'), sel: get('--sel'), vl: get('--vl'), il: get('--il'), dot: get('--dot') };
+    }
+    readColors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw(0); drawScope(); });
+    // 電圧の色: 1 mV〜1 kV を対数で 0〜1 にし、正は黄→橙→赤、負は青緑→青→紫
+    function vcol(v) {
+      if (!Number.isFinite(v)) return C.line;
+      const a = Math.abs(v);
+      const m = a < 1e-3 ? 0 : Math.min(1, Math.log10(a / 1e-3) / 6);
+      if (m === 0) return 'oklch(0.66 0.01 250)';
+      return v > 0
+        ? 'oklch(' + (0.74 - 0.16 * m).toFixed(3) + ' ' + (0.09 + 0.13 * m).toFixed(3) + ' ' + (100 - 80 * m).toFixed(1) + ')'
+        : 'oklch(' + (0.70 - 0.12 * m).toFixed(3) + ' ' + (0.07 + 0.13 * m).toFixed(3) + ' ' + (195 + 95 * m).toFixed(1) + ')';
+    }
+    {
+      const st = [];
+      for (let j = 0; j <= 24; j++) {
+        const u = j / 24 * 2 - 1;  // −1〜1
+        const v = u === 0 ? 0 : Math.sign(u) * 1e-3 * 10 ** (6 * Math.abs(u));
+        st.push(vcol(v) + ' ' + (j / 24 * 100).toFixed(1) + '%');
+      }
+      $('lgbar').style.background = 'linear-gradient(to right, ' + st.join(', ') + ')';
+    }
+
+    // ---- 状態 ----
+    let S = null, sel = null, tool = 'sel', speed = 0.02, paused = false;
+    const cursor = { x: 1, y: 1, o: 'h' };
+    let hover = null, kbd = false, drawing = false;
+    const phase = new Map();
+    let wireI = new Float64Array(0);
+
+    // 波形の記録（選んだ部品の電圧と電流）
+    const HN = 480;
+    const hv = new Float64Array(HN), hi = new Float64Array(HN);
+    let hlen = 0, hpos = 0, hnext = 0, hstep = 1;
+    function histReset() { hlen = 0; hpos = 0; hstep = speed * 3 / HN; hnext = S ? S.t : 0; }
+    function record(S) {
+      if (S.t < hnext) return;
+      hnext += hstep;
+      if (hnext < S.t) hnext = S.t + hstep;
+      hv[hpos] = sel ? sel.v : NaN; hi[hpos] = sel ? sel.i : NaN;
+      hpos = (hpos + 1) % HN;
+      if (hlen < HN) hlen++;
+    }
+
+    // ---- 回路を読む ----
+    const psel = $('preset');
+    presets.forEach((p, j) => psel.add(new Option(p.name, String(j))));
+    const ssel = $('speed');
+    for (const v of SPEEDS) ssel.add(new Option('1 秒で ' + ckFmt(v, 's'), String(v)));
+    function load(j) {
+      const pr = presets[j];
+      S = ckSim(ckMake(pr));
+      speed = pr.speed;
+      ssel.value = String(speed);
+      phase.clear();
+      sel = S.c.parts.find((p) => p.name === pr.sel) || null;
+      afterEdit(false);
+      histReset();
+    }
+    psel.addEventListener('change', () => { load(+psel.value); say(presets[+psel.value].name + ' を読みました'); });
+    ssel.addEventListener('change', () => { speed = +ssel.value; acc = 0; histReset(); });
+    $('pause').addEventListener('click', () => {
+      paused = !paused;
+      $('pause').textContent = paused ? '動かす' : '止める';
+      $('pause').setAttribute('aria-pressed', String(paused));
+    });
+    $('reset').addEventListener('click', () => {
+      for (const p of S.c.parts) { p.v = 0; p.i = 0; p.vd = 0; }
+      S.t = 0; acc = 0;
+      ckRebuild(S);
+      histReset();
+      say('時刻 0 から計算し直します（コンデンサとコイルは空）');
+    });
+    for (const r of document.querySelectorAll('input[name="tool"]')) r.addEventListener('change', () => { if (r.checked) tool = r.value; });
+
+    // ---- 部品の置き換え ----
+    const partAt = (key) => S.c.parts.find((p) => p.e === key) || null;
+    function afterEdit(rebuild = true) {
+      if (rebuild) ckRebuild(S);
+      if (sel && !S.c.parts.includes(sel)) sel = null;
+      wireI = ckWireCurrents(S.T);
+      fillList();
+      showIns();
+      draw(0);
+    }
+    function describe(p) {
+      if (!p) return '';
+      let s = p.name + ' ' + KIND[p.k];
+      if (p.k === 'R' || p.k === 'C' || p.k === 'L') s += ' ' + ckFmt(p.val, UNIT[p.k]);
+      if (p.k === 'V') s += ' ' + ckFmt(p.val, 'V') + (p.wave === 'dc' ? ' 直流' : ' ' + ckFmt(p.f, 'Hz') + (p.wave === 'sine' ? ' 正弦波' : ' 方形波'));
+      if (p.k === 'S') s += p.on ? '（入）' : '（切）';
+      return s;
+    }
+    function edgeName(key) {
+      const e = ckEdge(key);
+      return (key[0] === 'h' ? '横' : '縦') + 'の線（' + e[0] + ', ' + e[1] + '）–（' + e[2] + ', ' + e[3] + '）';
+    }
+    function applyTool(key) {
+      const p = partAt(key);
+      if (tool === 'sel') {
+        select(p);
+        if (p && p.k === 'S') toggleSwitch(p);
+        return;
+      }
+      if (tool === 'gnd') {
+        const e = ckEdge(key);
+        setGround(e[0], e[1]);
+        return;
+      }
+      if (tool === 'del') {
+        if (p) { remove(p); say(p.name + ' を消しました'); }
+        return;
+      }
+      if (p && p.k === tool) {
+        if (tool === 'D' || tool === 'E' || tool === 'V') flip(p); else select(p);
+        return;
+      }
+      if (p) S.c.parts.splice(S.c.parts.indexOf(p), 1);
+      const np = ckNew(tool, key, S.c.parts);
+      S.c.parts.push(np);
+      if (tool !== 'w') sel = np;
+      afterEdit();
+      say(edgeName(key) + ' に ' + (tool === 'w' ? '導線' : describe(np)) + ' を置きました');
+    }
+    function remove(p) {
+      S.c.parts.splice(S.c.parts.indexOf(p), 1);
+      if (sel === p) sel = null;
+      afterEdit();
+    }
+    function flip(p) {
+      p.dir = -p.dir;
+      p.v = -p.v; p.i = -p.i; p.vd = 0;
+      afterEdit();
+      say(p.name + ' の向きを変えました');
+    }
+    function toggleSwitch(p) {
+      p.on = !p.on;
+      afterEdit();
+      say(p.name + ' を' + (p.on ? '入れました' : '切りました'));
+    }
+    function setGround(x, y) {
+      S.c.gnd = [x, y];
+      afterEdit();
+      say('接地を（' + x + ', ' + y + '）に移しました');
+    }
+    function select(p) {
+      sel = p;
+      hlen = 0; hpos = 0; hnext = S.t;
+      showIns();
+      fillList();
+      draw(0);
+      if (p) say(describe(p) + ' を選びました');
+    }
+
+    // ---- 選んだ部品の欄 ----
+    const ins = $('ins'), none = $('none'), val = $('val'), freq = $('freq'), wave = $('wave');
+    function listOf(p) { return p.k === 'V' ? CK_LIST.V : CK_LIST[p.k]; }
+    function nearestIndex(list, v) {
+      let best = 0;
+      for (let j = 1; j < list.length; j++) if (Math.abs(Math.log(list[j] / v)) < Math.abs(Math.log(list[best] / v))) best = j;
+      return best;
+    }
+    function showIns() {
+      if (!sel) { ins.hidden = true; none.hidden = false; return; }
+      ins.hidden = false; none.hidden = true;
+      const p = sel;
+      $('pname').textContent = describe(p);
+      const hasVal = p.k === 'R' || p.k === 'C' || p.k === 'L' || p.k === 'V';
+      $('rowVal').hidden = !hasVal;
+      $('rowWave').hidden = p.k !== 'V';
+      $('rowFreq').hidden = !(p.k === 'V' && p.wave !== 'dc');
+      $('sw').hidden = p.k !== 'S';
+      $('sw').textContent = p.on ? '切る' : '入れる';
+      $('flip').hidden = !(p.k === 'D' || p.k === 'E' || p.k === 'V');
+      if (hasVal) {
+        const list = listOf(p);
+        $('valLab').textContent = { R: '抵抗値', C: '容量', L: 'インダクタンス', V: p.wave === 'dc' ? '電圧' : '振幅' }[p.k];
+        val.max = String(list.length - 1);
+        val.value = String(nearestIndex(list, p.val));
+        $('valOut').textContent = ckFmt(p.val, UNIT[p.k]);
+        val.setAttribute('aria-valuetext', ckFmt(p.val, UNIT[p.k]));
+      }
+      if (p.k === 'V') {
+        wave.value = p.wave;
+        freq.max = String(CK_LIST.F.length - 1);
+        freq.value = String(nearestIndex(CK_LIST.F, p.f));
+        $('freqOut').textContent = ckFmt(p.f, 'Hz');
+        freq.setAttribute('aria-valuetext', ckFmt(p.f, 'Hz'));
+      }
+      $('mPl').textContent = p.k === 'V' ? '出す電力' : '電力';
+      measure();
+    }
+    function measure() {
+      if (!sel || ins.hidden) return;
+      $('mV').textContent = ckFmt(sel.v, 'V');
+      $('mI').textContent = ckFmt(sel.i, 'A');
+      $('mP').textContent = ckFmt(sel.k === 'V' ? -sel.v * sel.i : sel.v * sel.i, 'W');
+    }
+    // 値を変えても作り直さない（コンデンサの電圧とコイルの電流はそのまま）。次の 1 刻みだけ後退オイラー法にする
+    val.addEventListener('input', () => {
+      if (!sel) return;
+      sel.val = listOf(sel)[+val.value];
+      S.dt = ckAutoDt(S.c.parts); S.be = true;
+      showIns(); fillList(); draw(0);
+    });
+    freq.addEventListener('input', () => {
+      if (!sel) return;
+      sel.f = CK_LIST.F[+freq.value];
+      S.dt = ckAutoDt(S.c.parts); S.be = true;
+      showIns(); fillList(); draw(0);
+    });
+    wave.addEventListener('change', () => {
+      if (!sel) return;
+      sel.wave = wave.value;
+      S.dt = ckAutoDt(S.c.parts); S.be = true;
+      showIns(); fillList(); draw(0);
+    });
+    $('sw').addEventListener('click', () => { if (sel) toggleSwitch(sel); });
+    $('flip').addEventListener('click', () => { if (sel) flip(sel); });
+    $('del').addEventListener('click', () => { if (sel) { const n = sel.name; remove(sel); say(n + ' を消しました'); } });
+    const plist = $('plist');
+    function fillList() {
+      plist.textContent = '';
+      plist.add(new Option('（選ばない）', ''));
+      S.c.parts.forEach((p, j) => { if (p.k !== 'w') plist.add(new Option(describe(p), String(j))); });
+      plist.value = sel ? String(S.c.parts.indexOf(sel)) : '';
+    }
+    plist.addEventListener('change', () => select(plist.value === '' ? null : S.c.parts[+plist.value]));
+
+    // ---- 大きさ ----
+    let W = 1, H = 1, dpr = 1, s = 40, ox = 0, oy = 0, SW = 1, SH = 1;
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = cv.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+      s = Math.max(4, Math.min(W / CK_NX, H / CK_NY));
+      ox = (W - s * (CK_NX - 1)) / 2; oy = (H - s * (CK_NY - 1)) / 2;
+      const q = sc.getBoundingClientRect();
+      SW = Math.max(1, Math.round(q.width)); SH = Math.max(1, Math.round(q.height));
+      sc.width = Math.max(1, Math.round(SW * dpr)); sc.height = Math.max(1, Math.round(SH * dpr));
+      if (S) { draw(0); drawScope(); }
+    }
+    new ResizeObserver(resize).observe(cv);
+    new ResizeObserver(resize).observe(sc);
+
+    // ---- 絵 ----
+    const X = (x) => ox + x * s, Y = (y) => oy + y * s;
+    function volt(node) {
+      const k = S.T.netOf[node];
+      return k >= 0 ? S.T.V[k] : k === -1 ? 0 : NaN;
+    }
+    function ends(p) {
+      const e = ckEdge(p.e);
+      const a = [e[0], e[1]], b = [e[2], e[3]];
+      return p.dir < 0 ? [b, a] : [a, b];
+    }
+    function drawSymbol(p, u, side, th) {
+      // 原点が from、+x が to の向き。部品の体は 0.25u〜0.75u。side は名前の札と反対の側（LED の矢印を描く側）
+      ctx.beginPath();
+      if (p.k === 'R') {
+        ctx.moveTo(0.25 * u, 0);
+        for (let j = 0; j < 6; j++) ctx.lineTo((0.29 + j * 0.084) * u, (j % 2 ? 1 : -1) * 0.085 * u);
+        ctx.lineTo(0.75 * u, 0);
+      } else if (p.k === 'C') {
+        ctx.moveTo(0.25 * u, 0); ctx.lineTo(0.46 * u, 0);
+        ctx.moveTo(0.54 * u, 0); ctx.lineTo(0.75 * u, 0);
+        ctx.moveTo(0.46 * u, -0.15 * u); ctx.lineTo(0.46 * u, 0.15 * u);
+        ctx.moveTo(0.54 * u, -0.15 * u); ctx.lineTo(0.54 * u, 0.15 * u);
+      } else if (p.k === 'L') {
+        ctx.moveTo(0.25 * u, 0);
+        for (let j = 0; j < 4; j++) ctx.arc((0.3125 + j * 0.125) * u, 0, 0.0625 * u, Math.PI, 0, false);
+      } else if (p.k === 'D' || p.k === 'E') {
+        ctx.moveTo(0.25 * u, 0); ctx.lineTo(0.38 * u, 0);
+        ctx.moveTo(0.62 * u, 0); ctx.lineTo(0.75 * u, 0);
+        ctx.moveTo(0.38 * u, -0.12 * u); ctx.lineTo(0.62 * u, 0); ctx.lineTo(0.38 * u, 0.12 * u); ctx.closePath();
+        ctx.moveTo(0.62 * u, -0.12 * u); ctx.lineTo(0.62 * u, 0.12 * u);
+        if (p.k === 'E') {
+          for (const dx of [0.45, 0.55]) {
+            ctx.moveTo(dx * u, side * 0.15 * u); ctx.lineTo((dx + 0.08) * u, side * 0.25 * u);
+            ctx.moveTo((dx + 0.08) * u, side * 0.25 * u); ctx.lineTo((dx + 0.03) * u, side * 0.24 * u);
+            ctx.moveTo((dx + 0.08) * u, side * 0.25 * u); ctx.lineTo((dx + 0.08) * u, side * 0.2 * u);
+          }
+        }
+      } else if (p.k === 'V') {
+        ctx.moveTo(0.25 * u, 0); ctx.lineTo(0.33 * u, 0);
+        ctx.moveTo(0.67 * u, 0); ctx.lineTo(0.75 * u, 0);
+        ctx.moveTo(0.67 * u, 0); ctx.arc(0.5 * u, 0, 0.17 * u, 0, Math.PI * 2);
+        if (p.wave !== 'dc') {
+          // 波の印は部品の向きにかかわらず正立させる
+          ctx.save(); ctx.translate(0.5 * u, 0); ctx.rotate(-th);
+          if (p.wave === 'sine') {
+            for (let j = 0; j <= 16; j++) { const a = j / 16; const xx = (a - 0.5) * 0.18 * u, yy = -Math.sin(a * Math.PI * 2) * 0.06 * u; if (j) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
+          } else {
+            ctx.moveTo(-0.09 * u, 0.05 * u); ctx.lineTo(-0.09 * u, -0.05 * u); ctx.lineTo(0, -0.05 * u); ctx.lineTo(0, 0.05 * u); ctx.lineTo(0.09 * u, 0.05 * u); ctx.lineTo(0.09 * u, -0.05 * u);
+          }
+          ctx.restore();
+        } else {
+          ctx.moveTo(0.55 * u, 0); ctx.lineTo(0.61 * u, 0); ctx.moveTo(0.58 * u, -0.03 * u); ctx.lineTo(0.58 * u, 0.03 * u);
+          ctx.moveTo(0.39 * u, 0); ctx.lineTo(0.45 * u, 0);
+        }
+      } else if (p.k === 'S') {
+        ctx.moveTo(0.25 * u, 0); ctx.lineTo(0.3 * u, 0);
+        if (p.on) ctx.lineTo(0.7 * u, 0); else ctx.lineTo(0.66 * u, -0.2 * u);
+        ctx.moveTo(0.7 * u, 0); ctx.lineTo(0.75 * u, 0);
+      }
+      ctx.stroke();
+      if (p.k === 'S') {
+        ctx.beginPath(); ctx.arc(0.3 * u, 0, 0.03 * u, 0, Math.PI * 2); ctx.arc(0.7 * u, 0, 0.03 * u, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    function draw(fdt) {
+      if (!S) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // 格子の点
+      ctx.fillStyle = C.line;
+      for (let y = 0; y < CK_NY; y++) for (let x = 0; x < CK_NX; x++) { ctx.beginPath(); ctx.arc(X(x), Y(y), 1.3, 0, Math.PI * 2); ctx.fill(); }
+      const lw = Math.max(2, s * 0.045);
+      const deg = new Uint8Array(CK_NX * CK_NY);
+      // LED の光（部品より先に描く）
+      for (const p of S.c.parts) {
+        if (p.k !== 'E' || !(p.i > 1e-4)) continue;
+        const [a, b] = ends(p);
+        const cx = (X(a[0]) + X(b[0])) / 2, cy = (Y(a[1]) + Y(b[1])) / 2;
+        const k = Math.min(1, p.i / 0.02);
+        const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.5);
+        gr.addColorStop(0, 'rgba(255, 60, 40, ' + (0.85 * k).toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(255, 60, 40, 0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(cx, cy, s * 0.5, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const p of S.c.parts) {
+        const [a, b] = ends(p);
+        const na = a[1] * CK_NX + a[0], nb = b[1] * CK_NX + b[0];
+        deg[na]++; deg[nb]++;
+        const ax = X(a[0]), ay = Y(a[1]), bx = X(b[0]), by = Y(b[1]);
+        ctx.lineWidth = lw;
+        if (p.k === 'w') {
+          ctx.strokeStyle = vcol(volt(na));
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+          continue;
+        }
+        // 両端の線は、それぞれの節点の電圧の色
+        const mx = ax + (bx - ax) * 0.25, my = ay + (by - ay) * 0.25, nx2 = ax + (bx - ax) * 0.75, ny2 = ay + (by - ay) * 0.75;
+        ctx.strokeStyle = vcol(volt(na)); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.strokeStyle = vcol(volt(nb)); ctx.beginPath(); ctx.moveTo(nx2, ny2); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.save();
+        ctx.translate(ax, ay);
+        const th = Math.atan2(by - ay, bx - ax);
+        ctx.rotate(th);
+        ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = Math.max(1.5, lw * 0.7);
+        // 札は横の部品なら上、縦の部品なら右に書くので、LED の矢印は下か左へ
+        drawSymbol(p, s, (ay === by ? Math.cos(th) : Math.sin(th)) >= 0 ? 1 : -1, th);
+        ctx.restore();
+        // 名前と値
+        const fs = Math.max(10, Math.min(13, s * 0.16));
+        ctx.font = fs + 'px system-ui, sans-serif';
+        ctx.fillStyle = C.ink2;
+        const label = p.name + (UNIT[p.k] ? ' ' + ckFmt(p.val, UNIT[p.k]) : '');
+        const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+        if (ay === by) { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(label, cx, cy - s * 0.2); }
+        else { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, cx + s * 0.22, cy); }
+        if (p.k === 'V') {
+          // ＋の端
+          ctx.font = 'bold ' + fs + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const px = ax + (bx - ax) * 0.82 + (ay === by ? 0 : -s * 0.13), py = ay + (by - ay) * 0.82 + (ay === by ? -s * 0.13 : 0);
+          ctx.fillText('+', px, py);
+        }
+      }
+      // 部品の端の点（3 本以上が集まる所は大きく）
+      for (let j = 0; j < deg.length; j++) {
+        if (!deg[j]) continue;
+        const x = j % CK_NX, y = (j - x) / CK_NX;
+        ctx.fillStyle = vcol(volt(j));
+        ctx.beginPath(); ctx.arc(X(x), Y(y), deg[j] >= 3 ? lw * 1.4 : lw * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      // 接地の印
+      {
+        const gx = X(S.c.gnd[0]), gy = Y(S.c.gnd[1]);
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + s * 0.16);
+        for (let j = 0; j < 3; j++) { const w = s * (0.13 - j * 0.04); ctx.moveTo(gx - w, gy + s * (0.16 + j * 0.06)); ctx.lineTo(gx + w, gy + s * (0.16 + j * 0.06)); }
+        ctx.stroke();
+      }
+      // 電流の点
+      drawCurrents(fdt);
+      // 選んだ部品・ポインタの下・キーボードのカーソル
+      const box = (key, color, dash) => {
+        const e = ckEdge(key);
+        const x0 = Math.min(X(e[0]), X(e[2])) - s * 0.12, y0 = Math.min(Y(e[1]), Y(e[3])) - s * 0.12;
+        const w = Math.abs(X(e[2]) - X(e[0])) + s * 0.24, h = Math.abs(Y(e[3]) - Y(e[1])) + s * 0.24;
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.roundRect(x0, y0, w, h, s * 0.08); ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      if (sel) box(sel.e, C.sel, []);
+      if (hover && !THUMB) box(hover, C.ink2, [3, 3]);
+      if (kbd) box((cursor.o === 'h' ? 'h' : 'v') + cursor.x + ',' + cursor.y, C.sel, [6, 3]);
+    }
+    function drawCurrents(fdt) {
+      const still = reduce.matches;
+      const spacing = s * 0.25;
+      ctx.fillStyle = C.dot; ctx.strokeStyle = C.dot;
+      // at: 動きを減らす設定で矢じりを描く位置（導線は真ん中、部品は記号に重ならない足の所）
+      const one = (key, ax, ay, bx, by, iab, at) => {
+        const a = Math.abs(iab);
+        if (!(a > 1e-6)) return;
+        const m = Math.min(1, Math.log10(a / 1e-6) / 5);
+        const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len;
+        if (still) {
+          // 動きを減らす設定では、向きを矢じりで示す
+          const cx = ax + (bx - ax) * at, cy = ay + (by - ay) * at, d = Math.sign(iab) * s * 0.07;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(cx - ux * d - uy * d, cy - uy * d + ux * d); ctx.lineTo(cx + ux * d, cy + uy * d); ctx.lineTo(cx - ux * d + uy * d, cy - uy * d - ux * d); ctx.stroke();
+          return;
+        }
+        let ph = (phase.get(key) || 0) + Math.sign(iab) * (15 + 110 * m) * fdt / spacing;
+        ph -= Math.floor(ph);
+        phase.set(key, ph);
+        const r = 1.4 + 1.6 * m;
+        for (let d = ph * spacing; d < len; d += spacing) { ctx.beginPath(); ctx.arc(ax + ux * d, ay + uy * d, r, 0, Math.PI * 2); ctx.fill(); }
+      };
+      S.T.wires.forEach((w, j) => {
+        const p = w.p, e = ckEdge(p.e);
+        one(p.e, X(e[0]), Y(e[1]), X(e[2]), Y(e[3]), wireI[j], 0.5);
+      });
+      for (const el of S.T.elems) {
+        const [a, b] = ends(el.p);
+        one(el.p.e, X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), el.p.i, 0.13);
+      }
+    }
+    // 縦の目盛り: m 以上の 1・2・5 × 10^k
+    function nice(m) {
+      if (!(m > 1e-12)) return 1;
+      const e = Math.floor(Math.log10(m));
+      for (const k of [1, 2, 5, 10]) if (k * 10 ** e >= m * 0.999) return k * 10 ** e;
+      return 10 ** (e + 1);
+    }
+    function drawScope() {
+      sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sx.clearRect(0, 0, SW, SH);
+      sx.font = '12px system-ui, sans-serif'; sx.textBaseline = 'top'; sx.textAlign = 'left';
+      if (!sel) { sx.fillStyle = C.ink2; sx.fillText('部品を選ぶと、その部品の電圧と電流をここに描きます', 8, 8); return; }
+      const mid = SH / 2;
+      sx.strokeStyle = C.line; sx.lineWidth = 1;
+      sx.beginPath(); sx.moveTo(0, mid); sx.lineTo(SW, mid); sx.stroke();
+      const trace = (arr, color, unit, row) => {
+        let mx = 0;
+        for (let j = 0; j < hlen; j++) if (Number.isFinite(arr[j])) mx = Math.max(mx, Math.abs(arr[j]));
+        const sc2 = nice(mx);
+        sx.strokeStyle = color; sx.lineWidth = 1.6;
+        sx.beginPath();
+        for (let j = 0; j < hlen; j++) {
+          const k = (hpos - hlen + j + HN) % HN;
+          const x = SW - (hlen - 1 - j) * SW / (HN - 1), y = mid - arr[k] / sc2 * (mid - 14);
+          if (j) sx.lineTo(x, y); else sx.moveTo(x, y);
+        }
+        sx.stroke();
+        sx.fillStyle = color;
+        sx.fillText((unit === 'V' ? '電圧' : '電流') + '（縦の端 ±' + ckFmt(sc2, unit) + '）', 8, 4 + row * 16);
+      };
+      trace(hv, C.vl, 'V', 0);
+      trace(hi, C.il, 'A', 1);
+      sx.fillStyle = C.ink2; sx.textAlign = 'right';
+      sx.fillText(sel.name + '・横の幅 ' + ckFmt(hstep * HN, 's'), SW - 8, 4);
+    }
+
+    // ---- ポインタとキーボード ----
+    function edgeAt(mx, my) {
+      const gx = (mx - ox) / s, gy = (my - oy) / s;
+      let best = null, bd = 0.32;
+      const hx = Math.floor(gx), hy = Math.round(gy);
+      if (hx >= 0 && hx < CK_NX - 1 && hy >= 0 && hy < CK_NY) { const d = Math.abs(gy - hy); if (d < bd) { bd = d; best = 'h' + hx + ',' + hy; } }
+      const vx = Math.round(gx), vy = Math.floor(gy);
+      if (vx >= 0 && vx < CK_NX && vy >= 0 && vy < CK_NY - 1) { const d = Math.abs(gx - vx); if (d < bd) { bd = d; best = 'v' + vx + ',' + vy; } }
+      return best;
+    }
+    function nodeAt(mx, my) {
+      const x = Math.round((mx - ox) / s), y = Math.round((my - oy) / s);
+      if (x < 0 || y < 0 || x >= CK_NX || y >= CK_NY) return null;
+      return Math.hypot(mx - X(x), my - Y(y)) < s * 0.4 ? [x, y] : null;
+    }
+    const local = (ev) => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    cv.addEventListener('pointerdown', (ev) => {
+      if (THUMB || ev.button !== 0) return;
+      const [mx, my] = local(ev);
+      if (tool === 'gnd') { const n = nodeAt(mx, my); if (n) setGround(n[0], n[1]); return; }
+      const key = edgeAt(mx, my);
+      if (!key) { if (tool === 'sel') select(null); return; }
+      applyTool(key);
+      if (tool === 'w') { drawing = true; cv.setPointerCapture(ev.pointerId); }
+    });
+    cv.addEventListener('pointermove', (ev) => {
+      if (THUMB) return;
+      const [mx, my] = local(ev);
+      const key = edgeAt(mx, my);
+      if (key !== hover) { hover = key; if (paused) draw(0); }
+      // 導線の道具は、押したままなぞると空いている線に導線を引く
+      if (drawing && key && !partAt(key)) applyTool(key);
+    });
+    const stop = () => { drawing = false; };
+    cv.addEventListener('pointerup', stop);
+    cv.addEventListener('pointercancel', stop);
+    cv.addEventListener('pointerleave', () => { hover = null; });
+    cv.addEventListener('focus', () => { kbd = cv.matches(':focus-visible'); draw(0); });
+    cv.addEventListener('blur', () => { kbd = false; draw(0); });
+    cv.addEventListener('keydown', (ev) => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.defaultPrevented) return;
+      const maxX = cursor.o === 'h' ? CK_NX - 2 : CK_NX - 1, maxY = cursor.o === 'v' ? CK_NY - 2 : CK_NY - 1;
+      let used = true;
+      if (ev.key === 'ArrowLeft' && cursor.x > 0) cursor.x--;
+      else if (ev.key === 'ArrowRight' && cursor.x < maxX) cursor.x++;
+      else if (ev.key === 'ArrowUp' && cursor.y > 0) cursor.y--;
+      else if (ev.key === 'ArrowDown' && cursor.y < maxY) cursor.y++;
+      else if (ev.key === ' ') {
+        cursor.o = cursor.o === 'h' ? 'v' : 'h';
+        cursor.x = Math.min(cursor.x, cursor.o === 'h' ? CK_NX - 2 : CK_NX - 1);
+        cursor.y = Math.min(cursor.y, cursor.o === 'v' ? CK_NY - 2 : CK_NY - 1);
+      } else if (ev.key === 'Enter') {
+        applyTool(cursor.o + cursor.x + ',' + cursor.y);
+        ev.preventDefault();
+        return;
+      } else used = false;
+      if (!used) return;
+      ev.preventDefault();
+      kbd = true;
+      const key = cursor.o + cursor.x + ',' + cursor.y, p = partAt(key);
+      say(edgeName(key) + '：' + (p ? describe(p) : '空き'));
+      draw(0);
+    });
+    const sayEl = $('say');
+    function say(t) { sayEl.textContent = t; }
+
+    // ---- 回す ----
+    let raf = 0, last = 0, acc = 0, visible = true, lastText = 0, simRate = 0;
+    function frame(now) {
+      raf = 0;
+      const fdt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      if (!paused && S) {
+        acc += speed * fdt;
+        let steps = Math.floor(acc / S.dt);
+        acc -= steps * S.dt;
+        const t0 = performance.now();
+        let done = 0;
+        while (done < steps) {
+          const k = Math.min(40, steps - done);
+          ckAdvance(S, k, record);
+          done += k;
+          if (performance.now() - t0 > 9) { acc = 0; break; }
+        }
+        simRate = simRate * 0.9 + (fdt > 0 ? done * S.dt / fdt : 0) * 0.1;
+        wireI = ckWireCurrents(S.T);
+      }
+      draw(paused ? 0 : fdt);
+      drawScope();
+      if (now - lastText > 200) {
+        lastText = now;
+        $('clock').textContent = '時刻 ' + S.t.toFixed(3) + ' s・刻み ' + ckFmt(S.dt, 's') + (simRate < speed * 0.8 && !paused ? '・計算が追いつかず 1 秒で ' + ckFmt(simRate, 's') : '');
+        measure();
+        const msg = [];
+        for (const p of S.T.shorts) msg.push('電源 ' + p.name + ' の両端が導線でつながっています（中の 0.01 Ω だけに電流が流れます）');
+        if (S.fails) msg.push('ダイオードの計算が収束しなかった刻みが ' + S.fails + ' 回あります');
+        const t = msg.join('。');
+        if ($('status').textContent !== t) $('status').textContent = t;
+      }
+      if (visible) raf = requestAnimationFrame(frame);
+    }
+    function start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+    // 画面の外にある間は計算を止める
+    new IntersectionObserver((es) => {
+      visible = es[es.length - 1].isIntersecting;
+      if (visible) start(); else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }).observe(cv);
+
+    load(0);
+    resize();
+    start();
+  },
+});
