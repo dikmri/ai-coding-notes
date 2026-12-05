@@ -6074,3 +6074,87 @@ test('楕円曲線の描き方: secp256k1 のフロベニウスは六角形の�
   assert.equal(2n * S.a + S.b, S.t);
   assert.equal(S.p + 1n - S.t, S.n);
 });
+
+const CWC = 'tr-20261205-cwc-swap';
+const cwc = () => trendCore(CWC, ['CWC_SEED', 'CWC_PATCH', 'cwcParse', 'cwcHex', 'cwcPop', 'cwcCheck', 'cwcSpan', 'cwcApply', 'cwcSameSet', 'cwcClique', 'cwcUnion', 'cwcRun']);
+
+test('定重み符号: ビットの数・16 進・小さな符号の距離を数える', () => {
+  const X = cwc();
+  let seed = 12345;
+  for (let i = 0; i < 2000; i++) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const x = (seed ^ (seed << 7)) >>> 0;
+    let c = 0;
+    for (let b = 0; b < 32; b++) c += (x >>> b) & 1;
+    assert.equal(X.cwcPop(x), c);
+    assert.equal(X.cwcPop(x | 0), c);
+  }
+  assert.equal(X.cwcPop(0xFFFFFFFF), 32);
+  assert.equal(X.cwcHex(0x351CFB2), '0351CFB2');
+  // 長さ 6・重さ 3 の 4 語（どの 2 語も 4 か所違う）
+  const toy = [0b111000, 0b100110, 0b010101, 0b001011];
+  const c = X.cwcCheck(toy, 3, 4);
+  assert.equal([c.n, c.pairs, c.minDist, c.atMin, c.wOk, c.below, c.ok].join(','), '4,6,4,6,4,0,true');
+  const c2 = X.cwcCheck(toy.concat([0b110100]), 3, 4);
+  assert.equal([c2.minDist, c2.ok].join(','), '2,false');
+  assert.equal(X.cwcUnion([1, 4], [2, 4, 9], 5).join(','), '1,2,4,9');
+  assert.equal(X.cwcUnion([1, 4], [2, 5, 9], 3), null);
+  assert.equal(X.cwcClique([0, 1, 2, 3], Uint32Array.from(toy), 4, 4).join(','), '0,1,2,3');
+});
+
+test('定重み符号: Brouwer の表の 630 語は重さ 15・最小距離 12 で、20 次元のアフィン空間に乗る', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  assert.equal(seed.length, 630);
+  assert.equal(new Set(seed).size, 630);
+  const c = X.cwcCheck(seed, 15, 12);
+  assert.equal([c.pairs, c.minDist, c.wOk, c.below, c.ok].join(','), '198135,12,630,0,true');
+  const sp = X.cwcSpan(seed);
+  assert.equal(sp.rank, 20);
+  // 基底は 1 次独立で、どの語も base と基底の XOR で書ける
+  const piv = new Set();
+  for (const b of sp.basis) piv.add(31 - Math.clz32(b));
+  assert.equal(piv.size, 20);
+  for (const w of seed) {
+    let v = (w ^ sp.base) >>> 0;
+    for (const b of [...sp.basis].sort((p, q) => q - p)) if ((v ^ b) >>> 0 < v) v = (v ^ b) >>> 0;
+    assert.equal(v, 0);
+  }
+});
+
+test('定重み符号: 記事の差分を当てると 633 語・200,028 組の最小距離 12 になる', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  const code = X.cwcApply(seed, X.CWC_PATCH.out, X.CWC_PATCH.add);
+  assert.equal(code.length, 633);
+  const c = X.cwcCheck(code, 15, 12);
+  assert.equal([c.pairs, c.minDist, c.wOk, c.below, c.ok].join(','), '200028,12,633,0,true');
+  // 1 語でも距離 10 の語に替えると壊れる
+  const bad = code.slice();
+  const w = bad[0];
+  let flip = 0;
+  for (let b = 0, one = -1, zero = -1; b < 32 && flip === 0; b++) {
+    if ((w >>> b) & 1) { if (one < 0) one = b; } else if (zero < 0) zero = b;
+    if (one >= 0 && zero >= 0) flip = ((1 << one) | (1 << zero)) >>> 0;
+  }
+  bad.push((w ^ flip) >>> 0);
+  assert.equal(X.cwcCheck(bad, 15, 12).ok, false);
+});
+
+test('定重み符号: 入れ替えの探索は 630 → 631 → 632 → 633 と増え、抜いた 6 語と入れた 9 語が記事と同じになる', () => {
+  const X = cwc();
+  const seed = X.cwcParse(X.CWC_SEED);
+  const evs = [];
+  for (const ev of X.cwcRun(seed, { maxRounds: 3 })) if (ev.type !== 'enum' && ev.type !== 'conf' && ev.type !== 'look') evs.push(ev);
+  const en = evs.find((e) => e.type === 'enumDone');
+  assert.equal([en.total, en.n].join(','), '1048576,285139');
+  const r0 = evs.find((e) => e.type === 'round' && e.round === 0);
+  assert.equal(r0.hist.slice(0, 4).join(','), '0,55,725,3831');
+  const sw = evs.filter((e) => e.type === 'swap');
+  assert.equal(sw.map((e) => e.out.length + ':' + e.inn.length + ':' + e.size).join(' '), '1:2:631 2:3:632 3:4:633');
+  const done = evs.find((e) => e.type === 'done');
+  assert.equal(done.check.ok, true);
+  assert.equal(done.code.length, 633);
+  assert.equal(X.cwcSameSet(done.outNet, X.CWC_PATCH.out), true);
+  assert.equal(X.cwcSameSet(done.inNet, X.CWC_PATCH.add), true);
+});

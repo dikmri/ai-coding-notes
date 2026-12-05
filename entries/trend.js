@@ -42576,3 +42576,620 @@ body.thumb { overflow: hidden; }
     }
   },
 });
+
+dekiru.add({
+  id: 'tr-20261205-cwc-swap', c: 'trend', lv: 3, date: '2026-12-05',
+  t: 'AI のエージェントが見つけた定重み符号の新記録（630 語 → 633 語）を、ブラウザの中の入れ替えの探索で同じ語の組までたどり、200,028 組の距離を全部確かめる（My OpenAI Dot made a discovery without me asking）',
+  y: 'えーあいの えーじぇんとが みつけた ていおもみふごうの しんきろくを ぶらうざの なかの いれかえの たんさくで おなじ ごの くみまで たどり にじゅうまんにじゅうはち くみの きょりを ぜんぶ たしかめる',
+  tags: ['OpenAI dots', '定重み符号', 'ビット演算', 'グレイコード', 'scheduler.yield', 'Canvas 2D'],
+  d: '2026-12-04、echo.ls の記事「My OpenAI Dot made a discovery without me asking」が公開され、12-05 の Hacker News で 1 位（217 点・コメント 84 件、日本時間 12-05 12 時の時点）になった。'
+    + '筆者は、OpenAI が 2026 年 9 月に出した常に動き続けるエージェント「dot」に、関心のある問題の新しい結果を見張るよう頼んでいた。'
+    + 'その dot が、頼まれていないのに A(32,12,15) ≥ 633 を見つけて知らせてきた、という話である。\n\n'
+    + 'A(n,d,w) は、長さ n で 1 がちょうど w 個の 0/1 の列を、どの 2 つも d か所以上違うように集めたときの、集められる最大の数である（定重み符号）。'
+    + 'Andries Brouwer さんの表では A(32,12,15) は 630 以上（Drake Stapleton さんが 2026-12-02 にメールで送った符号）で、dot はそこから 3 つ増やした。'
+    + 'dot の説明では、630 語が乗っている 2²⁰ 語のアフィン空間を数え上げて重さ 15 の 285,139 語を残し、入れ替えを探した。'
+    + '最初の探索で 632 語になり、3 語を抜いて 4 語を入れる入れ替えで 633 語になった。633 を見つけた探索は、dot が使う JavaScript の実行環境で約 12 秒だったという。\n\n'
+    + 'この見本は、表に載っている 630 語から同じ手順をブラウザの中で行う。'
+    + 'まず 630 語の 198,135 組の距離を全部調べ、GF(2) の掃き出しで 630 語が 20 次元のアフィン空間に乗ることを確かめる。'
+    + '次に 1,048,576 語を数え上げて重さ 15 の 285,139 語を残し、候補ごとに「距離が 12 未満になる（ぶつかる）符号の語」を数える。'
+    + 'ぶつかる語が 1〜3 語だけの候補について、その語を抜くと入れられるようになる候補から互いにぶつからない組を探し、抜いた数より 1 つ多く入れられれば入れ替える。'
+    + '試すと 1 語抜き 2 語入れ（631 語）、2 語抜き 3 語入れ（632 語）、3 語抜き 4 語入れ（633 語）の 3 回で 633 語になり、抜いた 6 語と入れた 9 語は記事の差分と同じ語の組になった。'
+    + '最後に 633 語の 200,028 組を全部調べ、最小距離が 12 で重さが全部 15 なのを確かめる。'
+    + '画面を出さない Chrome で 5 回試すと、633 語になるまで 1.3〜2.2 秒、634 語への入れ替えが無いことを調べ終えるまで 2.4〜4.0 秒かかった。'
+    + '「記事の差分を確かめる」は、記事の 16 進の差分をそのまま 630 語に当てて確かめる。\n\n'
+    + '左の図は 2²⁰ 語の地図で、アフィン空間の座標（20 ビット）を縦横 10 ビットずつに分けて並べた（1 つの点が 2 × 2 語）。'
+    + '灰色の濃さは重さ 15 の語の数、白は符号の語、黄・橙・茶はぶつかる語が 1・2・3 語だけの候補、赤の枠は抜いた語、緑は入れた語である。\n\n'
+    + '再現できていない所: dot が自分で問題を見張り、探索すると決めた所は再現していない。dot の探索の中身は公開されておらず、この見本の探し方は記事の説明をもとに自分で書いたものである。'
+    + '探すのはこのアフィン空間の中だけで、4 語までしか抜かない。633 が最大かどうか（表の上限は 2,511）は分からない。'
+    + '630 語の種は Brouwer さんの表のデータをそのままコードに入れてあり、画面から読み込み直してはいない。',
+  p: '32 ビットの語の重さと距離は、XOR とビットの数え方（2 ビットずつ・4 ビットずつ足していく方法）で求める。重さ 15 の語どうしの距離は偶数で、12 以上は「1 の位置の重なりが 9 か所以下」と同じである。'
+    + '2²⁰ 語の数え上げはグレイコードの順に行い、1 語ごとに基底を 1 つ XOR するだけで次の語になる。'
+    + 'ぶつかる語の番号の並び（"3,41,200" の形の文字列）ごとに候補を Map に分けておくと、抜く語の集まり S に対して「ぶつかる語が S の中だけの候補」を 2^|S| 回の参照で集められる。'
+    + '重い繰り返しは generator の外の普通の関数に書いた。generator の中に書くと node で 3 倍ほど遅かった。'
+    + '画面は、40 ミリ秒ごとに scheduler.yield()（無いブラウザでは setTimeout）で止めて描き直す。',
+  refs: [
+    { title: 'My OpenAI Dot made a discovery without me asking（echo.ls、2026-12-04）', url: 'https://echo.ls/dots-cwc/' },
+    { title: 'Hacker News の話題（2026-12-05）', url: 'https://news.ycombinator.com/item?id=50768834' },
+    { title: 'Andries Brouwer さんの定重み符号の下界の表（d = 12）', url: 'https://aeb.win.tue.nl/codes/Andw.html#d12' },
+    { title: 'A(32,12,15) ≥ 630 の符号（Drake Stapleton さん、表の a32.12.15.630H）', url: 'https://aeb.win.tue.nl/codes/cwc/d12/a32.12.15.630H' },
+  ],
+  html: `<div class="wrap">
+  <div class="bar">
+    <button id="go" type="button">もう一度探す</button>
+    <button id="patch" type="button">記事の差分を確かめる</button>
+    <progress id="pg" max="1" value="0" aria-label="今の段階の進み具合"></progress>
+    <p id="st" role="status">待機中</p>
+  </div>
+  <div class="main">
+    <figure class="mapf">
+      <canvas id="map" width="512" height="512" role="img" aria-label="2 の 20 乗語の地図。符号の語と、ぶつかる語が少ない候補の位置を色で示す"></canvas>
+      <figcaption>2²⁰ 語の地図（1 点 = 2 × 2 語）。灰色の濃さ = 重さ 15 の語の数、<span class="key" style="background:#e8edf4"></span>符号の語、<span class="key" style="background:rgb(255 196 84)"></span><span class="key" style="background:rgb(226 124 46)"></span><span class="key" style="background:rgb(150 72 36)"></span>ぶつかる語が 1・2・3 語の候補、<span class="key ring" style="border-color:#ff5f5f"></span>抜いた語、<span class="key" style="background:#3ddc84"></span>入れた語</figcaption>
+    </figure>
+    <div class="side">
+      <div class="tw">
+        <table id="steps">
+          <caption>A(32,12,15) の 630 語から入れ替えで増やす</caption>
+          <thead><tr><th scope="col">段階</th><th scope="col">結果</th><th scope="col" class="num tcol">経過</th></tr></thead>
+          <tbody>
+            <tr id="r-seed"><th scope="row">種の符号（Brouwer の表）</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-span"><th scope="row">630 語が乗る空間</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-enum"><th scope="row">その中の重さ 15 の語</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-conf"><th scope="row">ぶつかる語の数ごとの候補</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-swap"><th scope="row">入れ替え</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-more"><th scope="row">634 語への入れ替え</th><td class="res">—</td><td class="num tcol">—</td></tr>
+            <tr id="r-final"><th scope="row">最後の確かめ</th><td class="res">—</td><td class="num tcol">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tw" id="swbox">
+        <table>
+          <caption>入れ替えの記録（16 進の 32 ビット）</caption>
+          <thead><tr><th scope="col" class="num">回</th><th scope="col">抜いた語</th><th scope="col">入れた語</th><th scope="col" class="num">語数</th></tr></thead>
+          <tbody id="swaps"></tbody>
+        </table>
+      </div>
+      <p id="cmp" class="note"></p>
+      <p id="cmp2" class="note"></p>
+    </div>
+  </div>
+</div>`,
+  css: `:root { color-scheme: light dark; --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#c9ced6, #3d434d); --ok: light-dark(#2b8a3e, #69db7c); --ng: light-dark(#c92a2a, #ff8787); --out: light-dark(#c92a2a, #ff8787); --inn: light-dark(#2b8a3e, #69db7c); }
+body { margin: 0; font: 13px/1.55 system-ui, sans-serif; color: var(--ink); }
+.wrap { padding: 10px; display: grid; gap: 8px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.bar button { font: inherit; padding: 3px 12px; }
+progress { inline-size: 130px; accent-color: #e8890c; }
+#st { margin: 0; color: var(--ink2); min-inline-size: 0; }
+.main { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (width >= 640px) { .main { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); } }
+figure { margin: 0; display: grid; gap: 4px; align-content: start; }
+#map { display: block; inline-size: 100%; max-inline-size: 440px; block-size: auto; aspect-ratio: 1; background: #0c0e12; border: 1px solid var(--line); image-rendering: pixelated; }
+figcaption { font-size: 12px; color: var(--ink2); }
+.key { display: inline-block; inline-size: 9px; block-size: 9px; margin-inline: 5px 3px; vertical-align: -1px; box-shadow: 0 0 0 1px light-dark(#8a919c, #00000000); }
+.key + .key { margin-inline-start: 1px; }
+.key.ring { box-sizing: border-box; border: 2px solid; }
+.side { display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; inline-size: 100%; font-size: 12px; }
+caption { text-align: start; font-weight: 600; padding-block-end: 2px; }
+th, td { border-block-end: 1px solid var(--line); padding: 3px 6px; text-align: start; vertical-align: top; }
+tbody th { font-weight: 500; color: var(--ink2); }
+.num { text-align: end; font-variant-numeric: tabular-nums; }
+td.num { white-space: nowrap; }
+.res { font-variant-numeric: tabular-nums; }
+code { font: 11.5px/1.5 Consolas, ui-monospace, monospace; }
+td.out code { color: var(--out); }
+td.inn code { color: var(--inn); }
+.note { margin: 0; font-size: 12px; color: var(--ink2); }
+.ok { color: var(--ok); font-weight: 600; }
+.ng { color: var(--ng); font-weight: 600; }
+body.thumb { overflow: hidden; }
+.thumb .wrap { padding: 6px; gap: 4px; }
+.thumb .bar button, .thumb figcaption, .thumb #swbox, .thumb .note, .thumb .tcol, .thumb caption, .thumb thead, .thumb tbody th { display: none; }
+.thumb .bar { flex-wrap: nowrap; }
+.thumb #st { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thumb progress { inline-size: 80px; flex: none; }
+.thumb .main { grid-template-columns: 206px minmax(0, 1fr); gap: 8px; }
+.thumb table { font-size: 11px; }
+.thumb th, .thumb td { padding: 2px 4px; }`,
+  core() {
+    // 種の符号: A(32,12,15) ≥ 630（Drake Stapleton さん、Brouwer の表の a32.12.15.630H）
+    const CWC_SEED = `
+    C1B0A679 98411CFD C8D76093 9126DA17 396DE421 15953963 609C5EA5 4C6483E7 80BEC553 89D903B9
+    D028B93D 549B5A49 7863870B 0D6AE0CD 21923D8F D88E44CD AD87230B D1E98227 A4E0E5E1 05CC1D3D
+    2934C07F 79A2BC11 555A6153 998027E7 C0719D63 90E7E10D C9165B89 683AA355 44C27E17 31CB19D1
+    1D33C493 2DB25A23 7443E0A7 24D59CC9 7D24264D DC08DE91 F0F003D3 85F96415 A901B957 6CBC3909
+    354D838D 3C2A4567 94617B51 B899A613 CD90C1D5 E1681C97 348CB897 187465D5 6D7D0213 4185DF51
+    1113A33F 48E219BB 641AC4F9 C5363C25 9CC786A1 E0A9278D B9589D09 008BBC7B 2C736139 2514A7D3
+    09EC7A91 84385F0F F13138C9 A1A744A7 D4AE2361 A0D9694B D5D00E8D 854672E3 F04F1525 246A8A3F
+    0892577D 01F59197 2D0D4CD5 E1D70A61 B826B0E5 E8B0CC8B B141760F 106D8ED3 3C955391 499C3457
+    6564E915 E016317B 9C789057 C5892AD3 64A5D20F 485D0F4D 3D54688B 11ACB5C9 413AC9A7 6DC214E5
+    18CB7323 3433AE61 D4113597 8DE08F13 848749F9 09536C67 25ABB125 50A2D6E3 7C5A0BA1 4CDB9511
+    152A2F95 69448EB9 30B5343D BD6111A3 9199CCE1 E490AB27 C8687665 98FE0A0B B406D749 C10FB08F
+    212D2B79 54244CBF 284AED93 5D438A55 8966154F A59EC80D F508B463 D9F06921 707A6C0D 5C82B14F
+    298BD689 05730BCB 88A72E55 D15694D1 81C0E8BF D831523B 3813C9CD 14EB148F 61E27349 4D1AAE0B
+    1D8CD265 31740F27 447D68E1 6885B5A3 E551903D BCA02AB9 C0CE8B95 993F3111 4949D0F3 65B10DB1
+    10B86A77 3C40B735 B8F35441 E102EEC5 B19492AB E865282F 0847B3D9 51B6095D 2DD8A871 742912F5
+    D505EA29 8CF450AD A00C8DEF F09AF181 DC622CC3 A96B4B05 85939647 50773247 257E5581 5910F4AD
+    2C19936B F83C0C71 D4C4D133 8452AD5D A8AA701F 3D818C2F 1179516D 647036AB 4888EBE9 181E9787
+    34E64AC5 41EF2D03 6D17F041 CC3B089D 95CAB219 E9A41335 B055A9B1 A54B2CA9 D0424B6F AC2CEA43
+    D9258D85 78097559 54F1A81B 0467D475 289F0937 E4454F83 C8BD92C1 C1DA542B ED228969 39071673
+    4C0E71B5 1C980DDB 69916A1D 908D135F E5847499 B51208F7 C01B6F31 38C62D69 143EF02B 1D5936C1
+    31A1EB83 D1837075 A48A17B3 8872CAF1 2039F4C7 79C84E43 295E322D 70AF88A9 71D1A545 5D297807
+    0DBF0469 2147D92B F5624631 806B21F7 FC0580DB 890CE71D 45D6A1A9 1C271B2D 4CB16743 1540DDC7
+    B46C251B 9894F859 C16542DD 1DE62037 44179AB3 1481E6DD 4D705C59 C0A479C7 EC5CA485 9955C343
+    B5AD1E01 5CE8431D 70109E5F 0519F999 29E124DB 81AA1AED D85BA069 88CDDC07 D13C6683 C422E39B
+    B12B845D CD452571 B84C42B7 1960BA6B 35986729 650E1B47 49F6C605 A0B39B19 8C4B465B F942219D
+    586ED941 019F63C5 51091FAB 08F8A52F DD1C012F A81566E9 F8831A87 8D8A7D41 005E58DF 2CA6859D
+    25C14377 09399E35 C5E3D881 E91B05C3 E07CC329 CC841E6B 41503BF5 34595C33 64CF205D 11C6479B
+    84CBEA64 A8333726 DD3A50E0 F1C28DA2 A154F1CC 8DAC2C8E F8A54B48 D45D960A 5989B394 7C16A83C
+    25E712B8 E93D540C C5C5894E B0CCEE88 9C3433CA CCA24FA4 E05A92E6 9553F520 B9AB2862 1887D0BE
+    41766A3A 3D18CB16 64E97192 9DF508D0 B10DD592 B86A1378 9492CE3A 6C4F8C62 1946EBA4 49D097CA
+    3CD9F00C F003B6B8 A9F20C3C 850AD17E D59CAD10 F9647052 8C6D1794 A095CAD6 2D41EF48 74B055CC
+    08DEF4E0 512F4E64 4431CB7C 68C9163E 1DC071F8 3138ACBA 61AED0D4 4D560D96 385F6A50 14A7B712
+    9973928C BCEC8924 E51D33A0 29C77514 053FA856 7036CF90 5CCE12D2 0C586EBC 20A0B3FE 55A9D438
+    7951097A F4852CE4 AD749660 D11A374C 88EB8DC8 5D0F29C8 04FE934C 5468EF22 0D9955A6 892AB6D2
+    A5D26B90 D0DB0C56 FC23D114 30F997A0 45F0F066 399E514A 4C97368C 98B2A996 B44A74D4 E4DC08BA
+    C824D5F8 E5A22556 C95AF814 99CC847A B5345938 38E07CA6 4DE91B60 3187BA4C 448EDD8A 88549B3E
+    A4AC467C D1A521BA ADCB8096 81335DD4 F43A3A12 D8C2E750 5516C2CE 0CE7784A 7089D966 297863E2
+    D903DC4A F5FB0108 80F266CE AC0ABB8C 21DE9E12 782F2496 28B958F8 7148E27C 916A798A BD92A4C8
+    C89BC30E E4631E4C B4F56222 980DBF60 ED04D8A6 C1FC05E4 60D0FD38 392147BC 454FE690 1CBE5C14
+    00C71FE6 2C3FC2A4 5936A562 75CE7820 D4E280FC 8D133A78 DD854616 8474FC92 48AEBA26 64566764
+    6D31A18E 41C97CCC B9143E94 CC1D5952 9C8B253C E98242FA 109E3BB8 496F813C 6CF09A94 CDDC6248
+    E124BF0A 942DD8CC B8D5058E E84379E0 C4BBA4A2 B1B2C364 9D4A1E26 7D6885D0 24993F54 740F433A
+    85B5C788 A94D1ACA DC447D0C F0BCA04E 0C329CEE 55C3266A 29AD8746 705C3DC2 D170C51E FD88185C
+    88817F9A A479A2D8 D81703F4 AD1E6432 81E6B970 68A3E46C 445B392E 31525EE8 1DAA83AA 907EA634
+    C98F1CB0 991960DE C0E8DA5A 39F4A318 150C7E5A 1C6BB8B0 309365F2 C84E27AA BD47406C EDD13C02
+    98D85BC4 78FAC032 210B7AB6 719D06D8 286CBC5C A5B899C2 FC492346 D0B1FE04 B9C1DA30 95390772
+    9C5EC198 B0A61CDA 3D723944 487B5E82 18ED22EC 6DE4452A A13E039E D4376458 A859C574 DD50A2B2
+    258DE0EA 09753DA8 59E341C6 751B9C84 A0FF3884 8C07E5C6 DC9199A8 F06944EA 244CDBF0 5145BC36
+    2D2B1D1A 58227ADC 94F83C68 CD0986EC B16727C0 E8969D44 6542B8DA 49BA6598 3CB3025E 104BDF1C
+    40DDA372 6C257E30 192C19F6 35D4C4B4 41A38E9E 34AAE958 643C9536 1135F2F0 E9E8B0A8 C5106DEA
+    CC77AB00 E08F7642 2C5530F6 00ADEDB4 75A48A72 595C5730 09CA2B5E 2532F61C 503B91DA 7CC34C98
+    F1176906 A8E6D382 D48872AE 8D79C82A 589D6C2A 7465B168 016CD6AE 2D940BEC 7D027782 51FAAAC0
+    24F3CD06 A927E898 F0D6521C 8CB8F330 D54949B4 356BD242 6C9A68C6 10F4C9EA 4905736E C4D156F0
+    E8298BB2 9D20EC74 B1D83136 E14E4D58 CDB6901A 94472A9E 8159AF86 ADA172C4 A4C6B42E 883E696C
+    70E32B34 05EA4CF2 557C309C 2075575A C057CCAC 99A67628 E5C8D704 BC396D80 1D15955C 31ED481E
+    44E42FD8 681CF29A 388A8EF4 147253B6 617B3470 4D83E932 98674D32 B49F9070 E409EC1E C8F1315C
+    69DDC980 1CD4AE46 60BA0F6A 15B368AC D9692E18 AC6049DE D00EE8F2 A5078F34 042B77E8 28D3AAAA
+    7845D6C4 54BD0B86 468981BF CF2CB144 A32C7CE0 9B1215BA 27CA854B FB600AE4 3760147E AB4057D1
+    37809F98 0A15AC9F 5F112F24 1BF80696 7E9834B0 2A7C98A3 3B2AD82C DA463A31 9E1B8AC2 2E864F52
+    66A9CEC0 5BCCA80D 2EF901C5 A799521A AEE5B011 9239C395 9201F1EB 631D8A2E 729222ED 2ECD4A29
+    E6346A8C 62CC43CE 3A2E6389 931E4279 76073C0B B6550655 C3545E46 92EE5066 FA95C025 636631A6
+    832FE322 86857725 26BE2607 0F3612D5 53E5170C 0FD79824 06D4647B 460CAE75 A2E38672 B252D952
+    63B5E412 16D0FAA1 6653D388 D70293A5 17A6CD21 174781F2 1E25C66A 5FA1A0E1 9EA11D46 63214D4F
+`;
+    // 記事に載っている差分（抜く 6 語と入れる 9 語）
+    const CWC_PATCH = {
+      out: ['A8333726', 'FC23D114', 'C98F1CB0', '8159AF86', '9239C395', '174781F2'],
+      add: ['EA8F1198', 'CB86A4B4', '7A20D197', '5258A799', 'DE6BC404', '2AB73360', '1361A9DC', 'AB52A706', '0351CFB2'],
+    };
+
+    function cwcParse(text) {
+      return Uint32Array.from(text.trim().split(/\s+/), (s) => parseInt(s, 16) >>> 0);
+    }
+
+    function cwcHex(x) {
+      return (x >>> 0).toString(16).toUpperCase().padStart(8, '0');
+    }
+
+    // 1 になっているビットの数（32 ビット）
+    function cwcPop(x) {
+      x = x - ((x >>> 1) & 0x55555555);
+      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+      x = (x + (x >>> 4)) & 0x0F0F0F0F;
+      x = x + (x >>> 8);
+      return (x + (x >>> 16)) & 0x3F;
+    }
+
+    // 全部の語の重さが w か、全部の組の距離（違うビットの数）の最小
+    function cwcCheck(code, w, d) {
+      const pop = cwcPop;
+      const n = code.length;
+      let minDist = 99, atMin = 0, wOk = 0, below = 0;
+      for (let i = 0; i < n; i++) {
+        if (pop(code[i]) === w) wOk++;
+        for (let j = i + 1; j < n; j++) {
+          const e = pop(code[i] ^ code[j]);
+          if (e < minDist) { minDist = e; atMin = 1; } else if (e === minDist) atMin++;
+          if (e < d) below++;
+        }
+      }
+      return { n, pairs: n * (n - 1) / 2, minDist, atMin, wOk, below, ok: wOk === n && below === 0 };
+    }
+
+    // 符号の全部の語を通る一番小さいアフィン空間（GF(2) の掃き出し）
+    function cwcSpan(code) {
+      const base = code[0] >>> 0;
+      const piv = new Array(32).fill(0);
+      for (const w of code) {
+        let v = (w ^ base) >>> 0;
+        for (let b = 31; b >= 0 && v; b--) {
+          if (!((v >>> b) & 1)) continue;
+          if (piv[b]) v = (v ^ piv[b]) >>> 0;
+          else { piv[b] = v; v = 0; }
+        }
+      }
+      const basis = piv.filter((x) => x !== 0);
+      return { base, basis, rank: basis.length };
+    }
+
+    function cwcApply(code, out, add) {
+      const rm = new Set(out.map((s) => (typeof s === 'string' ? parseInt(s, 16) : s) >>> 0));
+      const kept = Array.from(code, (x) => x >>> 0).filter((x) => !rm.has(x));
+      return kept.concat(add.map((s) => (typeof s === 'string' ? parseInt(s, 16) : s) >>> 0));
+    }
+
+    function cwcSameSet(a, b) {
+      const A = new Set(Array.from(a, (x) => (typeof x === 'string' ? parseInt(x, 16) : x) >>> 0));
+      const B = new Set(Array.from(b, (x) => (typeof x === 'string' ? parseInt(x, 16) : x) >>> 0));
+      if (A.size !== B.size) return false;
+      for (const x of A) if (!B.has(x)) return false;
+      return true;
+    }
+
+    // list の中から、互いの距離が d 以上の語を need 個選ぶ（小さな総当たり）
+    function cwcClique(list, cand, need, d) {
+      const pop = cwcPop;
+      const pick = [];
+      const rec = (start) => {
+        if (pick.length >= need) return true;
+        for (let i = start; i < list.length; i++) {
+          if (list.length - i < need - pick.length) return false;
+          const v = cand[list[i]];
+          let ok = true;
+          for (const p of pick) if (pop(cand[p] ^ v) < d) { ok = false; break; }
+          if (!ok) continue;
+          pick.push(list[i]);
+          if (rec(i + 1)) return true;
+          pick.pop();
+        }
+        return false;
+      };
+      return rec(0) ? pick.slice() : null;
+    }
+
+    // 並べた番号の集まりの和集合（大きさが lim を超えたら null）
+    function cwcUnion(A, B, lim) {
+      const U = [];
+      let i = 0, j = 0;
+      while (i < A.length || j < B.length) {
+        let x;
+        if (j >= B.length || (i < A.length && A[i] < B[j])) x = A[i++];
+        else if (i >= A.length || B[j] < A[i]) x = B[j++];
+        else { x = A[i]; i++; j++; }
+        U.push(x);
+        if (U.length > lim) return null;
+      }
+      return U;
+    }
+
+    // 候補 cand[i0..i1) ごとに、距離が D 未満になる（ぶつかる）符号の語を K 個まで数え、
+    // ぶつかる語の番号の並び（"3,41,200" の形）ごとに候補を分ける
+    function cwcConf(cand, i0, i1, code, inCode, D, K, cnt, hist, byKey) {
+      const pop = cwcPop, L = code.length;
+      const hb = new Int32Array(K);
+      for (let i = i0; i < i1; i++) {
+        const c = cand[i] | 0;
+        if (inCode.has(cand[i])) { cnt[i] = 255; continue; }
+        let k = 0;
+        for (let j = 0; j < L; j++) {
+          if (pop(c ^ code[j]) < D) { if (k === K) { k++; break; } hb[k++] = j; }
+        }
+        cnt[i] = k;
+        hist[k]++;
+        if (k <= K) {
+          let key = '';
+          for (let q = 0; q < k; q++) key += (q ? ',' : '') + hb[q];
+          const list = byKey.get(key);
+          if (list) list.push(i); else byKey.set(key, [i]);
+        }
+      }
+    }
+
+    // keys[a0..a1) と後ろの keys の組の和集合（lim 語まで）を順に試す
+    function cwcPairs(keys, a0, a1, lim, tryS) {
+      const union = cwcUnion;
+      for (let a = a0; a < a1; a++) {
+        for (let b = a + 1; b < keys.length; b++) {
+          const U = union(keys[a], keys[b], lim);
+          if (!U || U.length === 0) continue;
+          const f = tryS(U);
+          if (f) return f;
+        }
+      }
+      return null;
+    }
+
+    // 探索の本体。区切りごとに途中の様子を yield する
+    function* cwcRun(seed, opt = {}) {
+      const pop = cwcPop, clique = cwcClique, conf = cwcConf, pairs = cwcPairs, clz = Math.clz32;
+      const W = opt.w ?? 15, D = opt.d ?? 12, K = opt.maxK ?? 3;
+      const unions = opt.unions !== false;
+      const maxRounds = opt.maxRounds ?? 20;
+      yield { type: 'seed', check: cwcCheck(seed, W, D) };
+
+      const sp = cwcSpan(seed);
+      if (sp.rank > 22) throw new Error('アフィン空間の次元が大きすぎます: ' + sp.rank);
+      yield { type: 'span', rank: sp.rank, base: sp.base, basis: sp.basis };
+
+      // 2^rank 語をグレイコードの順に 1 回の XOR ずつで数え上げ、重さ W の語だけ残す
+      const total = 2 ** sp.rank;
+      const candBuf = new Uint32Array(total), idxBuf = new Uint32Array(total);
+      let n = 0, v = sp.base;
+      for (let m = 0; m < total; m++) {
+        if (m) v = (v ^ sp.basis[31 - clz(m & -m)]) >>> 0;
+        if (pop(v) === W) { candBuf[n] = v; idxBuf[n] = (m ^ (m >>> 1)) >>> 0; n++; }
+        if ((m & 0x7fff) === 0x7fff) yield { type: 'enum', done: m + 1, total, n, cand: candBuf, idx: idxBuf };
+      }
+      const cand = candBuf.slice(0, n), idx = idxBuf.slice(0, n);
+      const where = new Map();
+      for (let i = 0; i < n; i++) where.set(cand[i], i);
+      yield { type: 'enumDone', total, n, cand, idx, where };
+
+      let code = Array.from(seed, (x) => x >>> 0);
+      const steps = [];
+      for (let round = 0; round < maxRounds; round++) {
+        // 候補ごとに、距離が D 未満になる（ぶつかる）符号の語を K 個まで数える
+        const inCode = new Set(code);
+        const L = code.length;
+        const cnt = new Uint8Array(n);
+        const hist = new Array(K + 2).fill(0);
+        const byKey = new Map();
+        const codeArr = Int32Array.from(code, (x) => x | 0);
+        for (let i = 0; i < n; i += 8192) {
+          conf(cand, i, Math.min(n, i + 8192), codeArr, inCode, D, K, cnt, hist, byKey);
+          yield { type: 'conf', round, done: Math.min(n, i + 8192), total: n, cnt };
+        }
+        yield { type: 'round', round, size: L, hist, cnt, keys: byKey.size };
+
+        // S を抜くと入れられるようになる候補（ぶつかる語が S の中だけの候補）から、|S| + 1 個を選べれば 1 語増える
+        const tried = new Set();
+        const tryS = (S) => {
+          const key = S.join(',');
+          if (tried.has(key)) return null;
+          tried.add(key);
+          const freed = [];
+          for (let m = 0; m < (1 << S.length); m++) {
+            const sub = [];
+            for (let b = 0; b < S.length; b++) if ((m >> b) & 1) sub.push(S[b]);
+            const list = byKey.get(sub.join(','));
+            if (list) for (const i of list) freed.push(i);
+          }
+          if (freed.length < S.length + 1) return null;
+          const pick = clique(freed, cand, S.length + 1, D);
+          return pick ? { S, add: pick } : null;
+        };
+        const keys = [...byKey.keys()].map((s) => (s ? s.split(',').map(Number) : [])).sort((a, b) => a.length - b.length);
+        let found = null;
+        for (let a = 0; a < keys.length && !found; a++) {
+          found = tryS(keys[a]);
+          if ((a & 511) === 511) yield { type: 'look', round, phase: 1, done: a + 1, total: keys.length };
+        }
+        // 見つからなければ、2 つの候補のぶつかる語を合わせた S（K + 1 語まで）も試す
+        if (!found && unions) {
+          for (let a = 0; a < keys.length && !found; a += 64) {
+            found = pairs(keys, a, Math.min(keys.length, a + 64), K + 1, tryS);
+            yield { type: 'look', round, phase: 2, done: Math.min(keys.length, a + 64), total: keys.length };
+          }
+        }
+        if (!found) {
+          yield { type: 'none', round, size: L, maxOut: unions ? K + 1 : K };
+          break;
+        }
+        const out = found.S.map((j) => code[j]);
+        const inn = found.add.map((i) => cand[i]);
+        const rm = new Set(found.S);
+        code = code.filter((_, j) => !rm.has(j)).concat(inn);
+        steps.push({ out, inn, size: code.length });
+        yield { type: 'swap', round, out, inn, size: code.length };
+      }
+
+      const s0 = new Set(Array.from(seed, (x) => x >>> 0)), s1 = new Set(code);
+      const outNet = [...s0].filter((x) => !s1.has(x));
+      const inNet = code.filter((x) => !s0.has(x));
+      yield { type: 'done', code, steps, outNet, inNet, check: cwcCheck(code, W, D) };
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const cv = $('map'), g2 = cv.getContext('2d');
+    const SIDE = cv.width;
+    const img = g2.createImageData(SIDE, SIDE);
+    const dens = new Uint8Array(SIDE * SIDE);
+    const hot = new Uint8Array(SIDE * SIDE);
+    const GRAY = [[12, 14, 18], [34, 39, 47], [50, 57, 67], [66, 75, 88], [84, 95, 110]];
+    const HOT = [null, [255, 196, 84], [226, 124, 46], [150, 72, 36]];
+    const fmt = (x) => x.toLocaleString('ja-JP');
+    const yieldMain = () => (globalThis.scheduler && 'yield' in globalThis.scheduler)
+      ? globalThis.scheduler.yield()
+      : new Promise((r) => setTimeout(r, 0));
+    let cwcBusy = false, half = 10, sc = 2, seedSet = new Set(), where = null, idxArr = null;
+    let lastEnum = 0, lastConf = 0, curRound = -1, swapCount = 0;
+    const posMap = new Map();
+    let codeNow = new Set(), outW = new Set(), innW = new Set();
+
+    function pixOf(g) {
+      const mask = (1 << half) - 1;
+      return [Math.floor((g & mask) / sc), Math.floor((g >>> half) / sc)];
+    }
+    function posOf(w) {
+      const p = posMap.get(w);
+      if (p) return p;
+      if (!where || !where.has(w)) return null;
+      const q = pixOf(idxArr[where.get(w)]);
+      posMap.set(w, q);
+      return q;
+    }
+
+    function drawMap() {
+      const d = img.data;
+      for (let p = 0; p < SIDE * SIDE; p++) {
+        const c = hot[p] ? HOT[hot[p]] : GRAY[Math.min(4, dens[p])];
+        const o = p * 4;
+        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+      }
+      g2.putImageData(img, 0, 0);
+      g2.fillStyle = '#e8edf4';
+      for (const w of codeNow) {
+        const p = posOf(w);
+        if (p) g2.fillRect(p[0] - 1, p[1] - 1, 3, 3);
+      }
+      g2.lineWidth = 2;
+      g2.strokeStyle = '#ff5f5f';
+      for (const w of outW) {
+        const p = posOf(w);
+        if (p) g2.strokeRect(p[0] - 6, p[1] - 6, 12, 12);
+      }
+      g2.fillStyle = '#3ddc84';
+      g2.strokeStyle = '#3ddc84';
+      for (const w of innW) {
+        const p = posOf(w);
+        if (p) { g2.fillRect(p[0] - 3, p[1] - 3, 6, 6); g2.strokeRect(p[0] - 8, p[1] - 8, 16, 16); }
+      }
+    }
+
+    function setRow(key, text, ms, cls) {
+      const tr = $('r-' + key);
+      const td = tr.querySelector('.res');
+      td.textContent = text;
+      td.className = 'res' + (cls ? ' ' + cls : '');
+      tr.querySelector('.tcol').textContent = (ms / 1000).toFixed(2) + ' 秒';
+    }
+    const say = (t) => { $('st').textContent = t; };
+
+    function reset() {
+      dens.fill(0); hot.fill(0);
+      posMap.clear();
+      where = null; idxArr = null;
+      lastEnum = 0; lastConf = 0; curRound = -1; swapCount = 0;
+      codeNow = new Set(); outW = new Set(); innW = new Set();
+      for (const td of document.querySelectorAll('#steps tbody .res, #steps tbody .tcol')) { td.textContent = '—'; td.className = td.classList.contains('tcol') ? 'num tcol' : 'res'; }
+      $('swaps').replaceChildren();
+      $('cmp').textContent = '';
+      $('cmp').className = 'note';
+      $('pg').value = 0;
+      drawMap();
+    }
+
+    function hexList(ws) {
+      const box = document.createDocumentFragment();
+      ws.forEach((w, i) => {
+        if (i) box.append(' ');
+        const c = document.createElement('code');
+        c.textContent = cwcHex(w);
+        box.append(c);
+      });
+      return box;
+    }
+
+    function onEvent(ev, ms) {
+      if (ev.type === 'seed') {
+        const c = ev.check;
+        setRow('seed', `${fmt(c.n)} 語・重さは全部 15・${fmt(c.pairs)} 組の最小距離 ${c.minDist}`, ms, c.ok ? 'ok' : 'ng');
+      } else if (ev.type === 'span') {
+        half = Math.ceil(ev.rank / 2);
+        sc = Math.max(1, (1 << half) / SIDE);
+        setRow('span', `${ev.rank} 次元（2${ev.rank === 20 ? '²⁰' : '^' + ev.rank} = ${fmt(2 ** ev.rank)} 語）`, ms);
+        say(`2²⁰ 語を数え上げ、重さ 15 の語を残しています`);
+      } else if (ev.type === 'enum' || ev.type === 'enumDone') {
+        const cand = ev.cand, idx = ev.idx;
+        for (let i = lastEnum; i < ev.n; i++) {
+          const p = pixOf(idx[i]);
+          dens[p[0] + p[1] * SIDE]++;
+          if (seedSet.has(cand[i])) { posMap.set(cand[i], p); codeNow.add(cand[i]); }
+        }
+        lastEnum = ev.n;
+        $('pg').value = ev.type === 'enum' ? ev.done / ev.total : 1;
+        if (ev.type === 'enumDone') {
+          where = ev.where; idxArr = ev.idx;
+          setRow('enum', `${fmt(ev.n)} 語`, ms);
+        }
+      } else if (ev.type === 'conf') {
+        if (ev.round !== curRound) { curRound = ev.round; lastConf = 0; hot.fill(0); }
+        for (let i = lastConf; i < ev.done; i++) {
+          const c = ev.cnt[i];
+          if (c >= 1 && c <= 3) {
+            const p = pixOf(idxArr[i]), o = p[0] + p[1] * SIDE;
+            if (!hot[o] || c < hot[o]) hot[o] = c;
+          }
+        }
+        lastConf = ev.done;
+        $('pg').value = ev.done / ev.total;
+        say(`${ev.round + 1} 回目: 285,139 語の候補ごとに、ぶつかる符号の語（距離 12 未満）を数えています`);
+      } else if (ev.type === 'round') {
+        const h = ev.hist;
+        setRow('conf', `${ev.size} 語のとき ${h[0] ? '0 語: ' + fmt(h[0]) + '・' : ''}1 語: ${fmt(h[1])}・2 語: ${fmt(h[2])}・3 語: ${fmt(h[3])}`, ms);
+        say(`${ev.round + 1} 回目: 抜けば入れられる組み合わせを探しています`);
+      } else if (ev.type === 'look') {
+        $('pg').value = ev.done / ev.total;
+        if (ev.phase === 2) say(`${ev.round + 1} 回目: 2 つの候補のぶつかる語を合わせた組（4 語まで）を試しています`);
+      } else if (ev.type === 'swap') {
+        swapCount++;
+        for (const w of ev.out) { codeNow.delete(w); if (innW.has(w)) innW.delete(w); else outW.add(w); }
+        for (const w of ev.inn) { codeNow.add(w); if (outW.has(w)) outW.delete(w); else innW.add(w); }
+        const tr = document.createElement('tr');
+        const td = (x, cls) => { const e = document.createElement('td'); if (cls) e.className = cls; e.append(x); tr.append(e); };
+        td(String(swapCount), 'num');
+        td(hexList(ev.out), 'out');
+        td(hexList(ev.inn), 'inn');
+        td(`${ev.out.length} 抜き ${ev.inn.length} 入れ → ${ev.size} 語`, 'num');
+        $('swaps').append(tr);
+        setRow('swap', `${swapCount} 回（630 → ${ev.size} 語）`, ms);
+      } else if (ev.type === 'none') {
+        setRow('more', `見つからない（${ev.maxOut} 語以下を抜く入れ替えの範囲）`, ms);
+      } else if (ev.type === 'done') {
+        const c = ev.check;
+        setRow('final', `${fmt(c.n)} 語・重さは全部 15・${fmt(c.pairs)} 組の最小距離 ${c.minDist}`, ms, c.ok ? 'ok' : 'ng');
+        const same = cwcSameSet(ev.outNet, CWC_PATCH.out) && cwcSameSet(ev.inNet, CWC_PATCH.add);
+        $('cmp').textContent = `630 語と比べると、この探索は ${ev.outNet.length} 語を抜いて ${ev.inNet.length} 語を入れた。記事の差分（${CWC_PATCH.out.length} 語を抜き ${CWC_PATCH.add.length} 語を入れる）と${same ? '同じ語の組です。' : '違う組です。'}`;
+        $('cmp').className = 'note ' + (same ? 'ok' : 'ng');
+        say(`${fmt(c.n)} 語になりました（全体で ${(ms / 1000).toFixed(1)} 秒）`);
+      }
+    }
+
+    async function cwcStart() {
+      if (cwcBusy) return;
+      cwcBusy = true;
+      $('go').disabled = true;
+      reset();
+      const seed = cwcParse(CWC_SEED);
+      seedSet = new Set(seed);
+      say('630 語の全部の組の距離を確かめています');
+      const t0 = performance.now();
+      let deadline = t0 + 40;
+      try {
+        for (const ev of cwcRun(seed)) {
+          onEvent(ev, performance.now() - t0);
+          if (performance.now() >= deadline) {
+            drawMap();
+            await yieldMain();
+            deadline = performance.now() + 40;
+          }
+        }
+        drawMap();
+      } catch (err) {
+        say('止まりました: ' + err.message);
+        throw err;
+      } finally {
+        cwcBusy = false;
+        $('go').disabled = false;
+      }
+    }
+
+    function cwcPatchCheck() {
+      const t = performance.now();
+      const code = cwcApply(cwcParse(CWC_SEED), CWC_PATCH.out, CWC_PATCH.add);
+      const c = cwcCheck(code, 15, 12);
+      const ms = performance.now() - t;
+      const p = $('cmp2');
+      p.textContent = `記事の差分を 630 語に当てると ${fmt(c.n)} 語。${fmt(c.pairs)} 組を全部調べると、最小距離は ${c.minDist}、距離が 12 未満の組は ${c.below} 組、重さが 15 でない語は ${c.n - c.wOk} 語でした（${ms.toFixed(0)} ミリ秒）。`;
+      p.className = 'note ' + (c.ok ? 'ok' : 'ng');
+    }
+
+    $('go').addEventListener('click', () => { cwcStart(); });
+    $('patch').addEventListener('click', cwcPatchCheck);
+    if (window.THUMB) document.body.classList.add('thumb');
+    cwcStart();
+  },
+});
