@@ -45856,3 +45856,595 @@ body.thumb .ui { block-size: 100vh; min-block-size: 0; border: 0; border-radius:
     start('text');
   },
 });
+
+dekiru.add({
+  id: 'tr-20261206-ssh-randomart', c: 'trend', lv: 2, date: '2026-12-06',
+  t: 'SSH の鍵をブラウザの中で作り、ssh-keygen と同じ指紋と randomart を出す（OpenSSH の既定の鍵が ECDSA P-384 に）',
+  y: 'えすえすえいちの かぎを ぶらうざの なかで つくり えすえすえいち きーじぇんと おなじ しもんと らんだむあーとを だす おーぷんえすえすえいちの きていの かぎが いーしーでぃーえすえー ぴー さんびゃくはちじゅうよんに',
+  tags: ['OpenSSH', 'ssh-keygen', 'Web Crypto', 'ECDSA', 'randomart', 'Base64'],
+  d: '2026-12-05 の Hacker News で、OpenSSH の変更「switch default key type generated to ECDSA NISTP384」が 603 点・306 件のコメントを集めた。'
+    + 'ssh-keygen を種類の指定なしで動かしたときに作る鍵が Ed25519 から ECDSA P-384 に変わり、-t ecdsa だけのときの大きさも 256 から 384 ビットになった（2026-12-03 のコミット。変えた理由はコミットに書かれていない）。'
+    + '同じ週に、Anthropic と OpenAI は「インターネットを守る暗号の一部に、数学の弱点を見つけた」と共同で発表した（中身は公表していない）。楕円曲線の鍵が思っていたより弱いかもしれないという話も広がっている。'
+    + '12-05 には、ML-DSA-87 と ECDSA P-384 を組み合わせた合成の鍵 ssh-mldsa87-p384 も OpenSSH に入った（まだ既定では使わない）。\n\n'
+    + 'この見本は、ssh-keygen の「鍵を作り、公開鍵の行と指紋を出す」部分を、ブラウザの中だけで作り直したもの。'
+    + '鍵の組は Web Crypto（crypto.subtle.generateKey）で作る。秘密鍵は取り出せない設定にし、画面にも出さない。'
+    + '公開鍵を SSH の決まった並び（「4 バイトの長さ＋中身」を、種類名・曲線の名前・点の順につなぐ）に組み、Base64 にして「ecdsa-sha2-nistp384 AAAA… コメント」の行を作る。'
+    + 'その並びの SHA-256 が指紋（SHA256:…）になる。指紋の 32 バイトから、ssh-keygen -lv が出す randomart（17 × 9 マスの絵）を描く。'
+    + 'randomart は、真ん中から出発した駒が 1 バイトにつき 4 歩ずつ斜めに動き、通った回数をマスの記号にした絵で、駒の動きは「酔っぱらった司教（drunken bishop）」と呼ばれる。'
+    + '鍵が少し違うだけで絵が大きく変わるので、人が目で鍵を見比べられる。「歩く様子をゆっくり見る」を押すと、どのバイトのどの 2 ビットでどちらへ動いたかを 1 歩ずつ出す。\n\n'
+    + '手元の .pub や authorized_keys の行を貼ると、種類・大きさ・指紋を同じ計算で出し、今回の変更との関係を表に並べる（ブラウザの外へは送らない）。表の「見る」を押すと、その鍵の randomart を上に描く。'
+    + '表の「推測どおりなら」の数字は、John D. Cook さんが紹介した未確認の推測（楕円曲線の N ビットの鍵の強さが、今の見積もりの N/2 ビットから N/3 ビットに下がり、RSA は変わらない）を当てはめただけで、確かな値ではない。'
+    + 'この推測どおりなら、P-256 は 128 から 85 ビットに、P-384 は 192 から 128 ビットになる。量子計算機が実用になれば楕円曲線も RSA も破られる、という点はこの話と関係なく変わらない。\n\n'
+    + '確かめたこと: 手元の OpenSSH 10.2 の ssh-keygen で作った 6 つの公開鍵（ECDSA P-256・P-384・P-521、Ed25519、RSA 1024・3072）と、組み立てたセキュリティキー（FIDO）の公開鍵 2 つで、指紋と randomart が ssh-keygen -lv の出力と 1 字も違わないことをテストで確かめた。'
+    + 'さらに、画面を出さない Chrome でこの見本が作った 5 種類の鍵（ECDSA P-256・P-384・P-521、Ed25519、RSA 3072）の行を手元の ssh-keygen に読ませ、指紋と randomart が画面と同じになることを確かめた。'
+    + '鍵の組を作る時間は、同じ Chrome で ECDSA と Ed25519 が 0.2〜1.3 ms、RSA 3072 が 110〜190 ms だった。\n\n'
+    + '再現できていない所: 秘密鍵のファイル（パスフレーズでの暗号化を含む）は作らないので、ここで作った鍵では実際にはログインできない。'
+    + '合成の鍵（ML-DSA）は作れない。貼られたときは種類と指紋だけを出し、中の 2 つの鍵には分けない。その randomart の見出しの書き方は、本物の ssh-keygen で確かめていない。'
+    + '証明書（-cert）は読まない。曲線の点が本当に曲線の上にあるかも確かめない。',
+  p: 'SSH の公開鍵の中身は「4 バイトの長さ＋中身」の並びだけでできている。ECDSA は種類名・曲線の名前・点（04 ＋ x ＋ y）、Ed25519 は種類名と 32 バイト、RSA は種類名・e・n の順に並ぶ。'
+    + 'RSA の数は、先頭のビットが 1 だと負の数と読まれるので、前に 00 を 1 バイト足す（mpint）。'
+    + 'Web Crypto で ECDSA の公開鍵を raw で取り出すと「04 ＋ x ＋ y」の形で返るので、そのまま SSH の点になる。Ed25519 は raw で 32 バイト、RSA は JWK の n と e（Base64url）をバイト列に戻して使う。'
+    + 'randomart は、1 バイトを下の 2 ビットから順に 4 回読み、1 つ目のビットが 1 なら右・0 なら左、2 つ目のビットが 1 なら下・0 なら上へ 1 マス動く（端に着いたらその向きには動かない）。'
+    + '通った回数を「 .o+=*BOX@%&#/^」の順の記号にし（14 回で止める）、最後に出発点を S、止まった所を E にする。'
+    + '見出しの「[ECDSA 384]」は幅 17 字の枠の真ん中に置き、入らないときは大きさを外す。指紋は SHA-256 を = の埋めを外した Base64 で書く。',
+  refs: [
+    { title: 'upstream: switch default key type generated to ECDSA NISTP384（openssh-portable のコミット、2026-12-03）', url: 'https://github.com/openssh/openssh-portable/commit/5b63da24d393ec5f08ec4371e09b692fc86587a8' },
+    { title: 'OpenSSH: "switch default key type generated to ECDSA NISTP384"（Hacker News）', url: 'https://news.ycombinator.com/item?id=50772977' },
+    { title: 'upstream: Add support for composite ML-DSA 87 / ECDSA p384（openssh-portable のコミット、2026-12-05）', url: 'https://github.com/openssh/openssh-portable/commit/fc6f265302adcbf88c5b4273e9cc9f4e5f81ab94' },
+    { title: 'Joint statement from Anthropic and OpenAI on recent advances in cryptography（Anthropic）', url: 'https://www.anthropic.com/news/joint-statement-cryptography' },
+    { title: 'Cryptography rumors are getting more specific（John D. Cook さん、2026-12-05）', url: 'https://www.johndcook.com/blog/2026/12/05/dlp-attack/' },
+    { title: 'Yes, P-256 is probably cooked（int08h、2026-12-04）', url: 'https://www.int08h.com/post/how-cooked-are-your-keys/' },
+  ],
+  html: `<div class="wrap">
+  <div class="bar">
+    <label>種類 <select id="kind">
+      <option value="ecdsa-384" selected>ECDSA P-384（新しい既定）</option>
+      <option value="ed25519">Ed25519（前の既定）</option>
+      <option value="ecdsa-256">ECDSA P-256</option>
+      <option value="ecdsa-521">ECDSA P-521</option>
+      <option value="rsa-3072">RSA 3072</option>
+    </select></label>
+    <button type="button" id="gen">ブラウザの中で鍵を作る</button>
+    <button type="button" id="slow">歩く様子をゆっくり見る</button>
+  </div>
+  <p class="note">ssh-keygen で種類を指定しないときに作る鍵: Ed25519 → <b>ECDSA P-384</b>（2026-12-03 の OpenSSH の変更。-t ecdsa だけのときの大きさも 256 → 384）</p>
+  <div class="main">
+    <figure class="artbox">
+      <pre id="art" class="art" role="img" aria-label="randomart"></pre>
+      <figcaption id="step" class="step"></figcaption>
+    </figure>
+    <dl class="info">
+      <dt>種類</dt><dd id="iType">—</dd>
+      <dt>公開鍵の行</dt><dd><code id="iLine" class="line">—</code></dd>
+      <dt>中身の並び</dt><dd><ul id="iParts" class="parts"></ul></dd>
+      <dt>指紋</dt><dd><code id="iFp">—</code></dd>
+      <dt>強さの目安</dt><dd id="iStr">—</dd>
+      <dt>作った時間</dt><dd id="iMs">—</dd>
+    </dl>
+  </div>
+  <label for="paste" class="lbl">公開鍵の行（.pub や authorized_keys の中身を貼ると、下の表で調べます。ブラウザの外へは送りません）</label>
+  <textarea id="paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
+  <p id="msg" class="msg" role="status"></p>
+  <div class="tblwrap">
+    <table>
+      <caption>調べた鍵</caption>
+      <thead><tr><th>行</th><th>種類</th><th class="num">大きさ</th><th>指紋（SHA256）</th><th>強さの目安（今の見積もり → 推測どおりなら）</th><th>今回の変更との関係</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>`,
+  css: `:root { color-scheme: light dark; --bg: light-dark(#fbfbfc, #16181d); --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#ced4da, #3d434c); --panel: light-dark(#ffffff, #1e2127); --bad: light-dark(#c92a2a, #ff8787); --mark: light-dark(#ffd43b, #f59f00); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+.wrap { display: grid; gap: 8px; padding: 10px; grid-template-columns: minmax(0, 1fr); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+select, button, textarea { font: inherit; max-inline-size: 100%; }
+button { padding: 2px 10px; }
+.note { margin: 0; font-size: 13px; color: var(--ink2); }
+.note b { color: var(--ink); }
+.main { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 640px) { .main { grid-template-columns: auto minmax(0, 1fr); } }
+.artbox { margin: 0; display: grid; gap: 6px; justify-items: start; align-content: start; }
+.art { margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font: 18px/1.15 Consolas, Menlo, 'Courier New', monospace; white-space: pre; }
+.art mark { background: var(--mark); color: #000; border-radius: 2px; }
+.step { inline-size: 22em; max-inline-size: 100%; min-block-size: 4.5em; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.info dt { color: var(--ink2); }
+.info dd { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+code { font: 12px/1.45 Consolas, Menlo, monospace; }
+.line { display: block; max-block-size: 7.5em; overflow: auto; word-break: break-all; }
+.parts { margin: 0; padding: 0; list-style: none; font: 12px/1.5 Consolas, Menlo, monospace; }
+.parts .sz { display: inline-block; min-inline-size: 8em; color: var(--ink2); }
+.parts .sum { color: var(--ink2); }
+.lbl { font-size: 12px; font-weight: 600; color: var(--ink2); }
+#paste { box-sizing: border-box; inline-size: 100%; resize: vertical; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: 12px/1.5 Consolas, Menlo, monospace; }
+.msg { margin: 0; min-block-size: 1.4em; font-size: 13px; color: var(--bad); }
+.tblwrap { overflow-x: auto; }
+table { border-collapse: collapse; inline-size: 100%; font-size: 12px; }
+caption { text-align: start; font-weight: 600; color: var(--ink2); padding-block-end: 4px; }
+th, td { border-block-end: 1px solid var(--line); padding: 3px 6px; text-align: start; vertical-align: top; }
+th { color: var(--ink2); font-weight: 600; }
+td code { word-break: break-all; }
+td.bad { color: var(--bad); }
+.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td button { padding: 0 6px; font-size: 12px; }
+.thumb .wrap { box-sizing: border-box; block-size: 100vh; padding: 0; align-content: center; }
+.thumb .bar, .thumb .note, .thumb .info, .thumb .lbl, .thumb #paste, .thumb .msg, .thumb .tblwrap, .thumb .step { display: none; }
+.thumb .main { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.thumb .art { font-size: 17px; }`,
+  core() {
+    // ---- Base64（標準の 64 字。= の埋めは付けるか選ぶ。読むときは Base64url の - と _ も受け付ける） ----
+    const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    function b64enc(bytes, pad = true) {
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 3) {
+        const n = (bytes[i] << 16) | ((i + 1 < bytes.length ? bytes[i + 1] : 0) << 8) | (i + 2 < bytes.length ? bytes[i + 2] : 0);
+        s += B64[(n >> 18) & 63] + B64[(n >> 12) & 63];
+        s += i + 1 < bytes.length ? B64[(n >> 6) & 63] : pad ? '=' : '';
+        s += i + 2 < bytes.length ? B64[n & 63] : pad ? '=' : '';
+      }
+      return s;
+    }
+    function b64dec(text) {
+      const t = text.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+      if (!/^[A-Za-z0-9+/]*$/.test(t) || t.length % 4 === 1) throw new Error('Base64 として読めません');
+      const out = new Uint8Array((t.length * 3) >> 2);
+      let acc = 0, bits = 0, k = 0;
+      for (let i = 0; i < t.length; i++) {
+        acc = (acc << 6) | B64.indexOf(t[i]);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; out[k++] = (acc >> bits) & 255; acc &= (1 << bits) - 1; }
+      }
+      return out;
+    }
+
+    // ---- バイト列の小道具 ----
+    function cat(...parts) {
+      let n = 0;
+      for (const p of parts) n += p.length;
+      const out = new Uint8Array(n);
+      let o = 0;
+      for (const p of parts) { out.set(p, o); o += p.length; }
+      return out;
+    }
+    function ascii(s) { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
+    function unascii(b) { let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; }
+    function hex(b, max = b.length) { let s = ''; for (let i = 0; i < Math.min(max, b.length); i++) s += b[i].toString(16).padStart(2, '0'); return s; }
+    // SSH の string: 4 バイトの長さ（大きい桁から）＋中身
+    function sshString(bytes) { const n = bytes.length; return cat(new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]), bytes); }
+    // SSH の mpint: 先頭の 0 を外し、先頭のビットが 1 なら 00 を 1 バイト足す（負の数と読まれないため）
+    function mpint(bytes) {
+      let i = 0;
+      while (i < bytes.length && bytes[i] === 0) i++;
+      const b = bytes.slice(i);
+      return b.length && b[0] & 0x80 ? cat(new Uint8Array([0]), b) : b;
+    }
+    function bitLength(bytes) {
+      let i = 0;
+      while (i < bytes.length && bytes[i] === 0) i++;
+      if (i === bytes.length) return 0;
+      return (bytes.length - i - 1) * 8 + (32 - Math.clz32(bytes[i]));
+    }
+
+    // ---- 鍵の種類（label は ssh-keygen が randomart の見出しに書く名前） ----
+    const CURVE_BITS = { nistp256: 256, nistp384: 384, nistp521: 521 };
+    const TYPES = {
+      'ssh-ed25519': { label: 'ED25519', fam: 'ed25519', name: 'Ed25519' },
+      'ecdsa-sha2-nistp256': { label: 'ECDSA', fam: 'ecdsa', curve: 'nistp256', name: 'ECDSA P-256' },
+      'ecdsa-sha2-nistp384': { label: 'ECDSA', fam: 'ecdsa', curve: 'nistp384', name: 'ECDSA P-384' },
+      'ecdsa-sha2-nistp521': { label: 'ECDSA', fam: 'ecdsa', curve: 'nistp521', name: 'ECDSA P-521' },
+      'ssh-rsa': { label: 'RSA', fam: 'rsa', name: 'RSA' },
+      'sk-ssh-ed25519@openssh.com': { label: 'ED25519-SK', fam: 'sk-ed25519', name: 'Ed25519（セキュリティキー）' },
+      'sk-ecdsa-sha2-nistp256@openssh.com': { label: 'ECDSA-SK', fam: 'sk-ecdsa', curve: 'nistp256', name: 'ECDSA P-256（セキュリティキー）' },
+      'ssh-mldsa44-ed25519': { label: 'MLDSA44-ED25519', fam: 'composite', name: 'ML-DSA-44 ＋ Ed25519（合成）' },
+      'ssh-mldsa87-p384': { label: 'MLDSA87-P384', fam: 'composite', name: 'ML-DSA-87 ＋ ECDSA P-384（合成）' },
+    };
+
+    // 公開鍵を SSH の並びに組む（key.kind: ed25519 / ecdsa / rsa）
+    function blobOf(key) {
+      if (key.kind === 'ed25519') return cat(sshString(ascii('ssh-ed25519')), sshString(key.pk));
+      if (key.kind === 'ecdsa') return cat(sshString(ascii('ecdsa-sha2-' + key.curve)), sshString(ascii(key.curve)), sshString(key.q));
+      if (key.kind === 'rsa') return cat(sshString(ascii('ssh-rsa')), sshString(mpint(key.e)), sshString(mpint(key.n)));
+      throw new Error('作れない種類です: ' + key.kind);
+    }
+
+    // SSH の並びを読み、種類・大きさ・中身の内訳を返す。形が崩れていたら日本語の Error を投げる
+    function parseBlob(blob) {
+      let o = 0;
+      const parts = [];
+      function take(what) {
+        if (o + 4 > blob.length) throw new Error(what + 'の長さが途中で切れています');
+        const n = ((blob[o] << 24) | (blob[o + 1] << 16) | (blob[o + 2] << 8) | blob[o + 3]) >>> 0;
+        if (n > blob.length - o - 4) throw new Error(what + 'の中身が途中で切れています（' + n + ' バイトのはず）');
+        const v = blob.subarray(o + 4, o + 4 + n);
+        o += 4 + n;
+        parts.push({ what, size: 4 + n, str: true, show: '' });
+        return v;
+      }
+      const shown = (s) => { parts[parts.length - 1].show = s; };
+      const tb = take('種類名');
+      if (tb.length === 0 || tb.length > 64) throw new Error('種類名の長さがおかしい（' + tb.length + ' バイト）');
+      const type = unascii(tb);
+      shown('"' + type + '"');
+      const cert = /-cert(-v01@openssh\.com)?$/.test(type);
+      const T = cert ? null : TYPES[type] || null;
+      const info = { type, parts, cert, known: !!T, label: T ? T.label : null, fam: T ? T.fam : null, name: T ? T.name : type, bits: null };
+      if (!T || T.fam === 'composite') {
+        if (o < blob.length) {
+          const what = cert ? '証明書の残り（この見本では読まない）' : T ? 'ML-DSA と楕円曲線の公開鍵（この見本では 2 つに分けない）' : '残り（知らない種類なので読まない）';
+          parts.push({ what, size: blob.length - o, str: false, show: '' });
+        }
+        return info;
+      }
+      if (T.fam === 'ed25519' || T.fam === 'sk-ed25519') {
+        const pk = take('公開鍵');
+        if (pk.length !== 32) throw new Error('Ed25519 の公開鍵は 32 バイトのはず（' + pk.length + ' バイト）');
+        shown('（曲線の点を 32 バイトに詰めた形） ' + hex(pk, 4) + '…');
+        info.pk = pk;
+        info.bits = 256;
+      } else if (T.fam === 'ecdsa' || T.fam === 'sk-ecdsa') {
+        const cv = unascii(take('曲線の名前'));
+        shown('"' + cv + '"');
+        if (cv !== T.curve) throw new Error('種類（' + type + '）と曲線の名前（' + cv + '）が合いません');
+        const q = take('公開鍵の点');
+        const half = (CURVE_BITS[cv] + 7) >> 3;
+        if (q.length !== 1 + 2 * half || q[0] !== 4) throw new Error('点の形が違います（04 で始まる ' + (1 + 2 * half) + ' バイトのはず）');
+        shown('04 + x ' + half + ' B + y ' + half + ' B（04 は縮めていない形の印）');
+        info.q = q;
+        info.curve = cv;
+        info.bits = CURVE_BITS[cv];
+      } else if (T.fam === 'rsa') {
+        const e = take('公開指数');
+        let ev = 0;
+        for (const b of e) ev = ev * 256 + b;
+        shown('e = ' + (e.length <= 6 ? ev : hex(e, 8) + '…'));
+        const n = take('法');
+        info.bits = bitLength(n);
+        shown('n（' + info.bits + ' ビットの数' + (n.length && n[0] === 0 ? '。先頭の 00 は正の数の印' : '') + '）');
+        info.e = e;
+        info.n = n;
+      }
+      if (T.fam === 'sk-ed25519' || T.fam === 'sk-ecdsa') {
+        const app = unascii(take('使う先（application）'));
+        shown('"' + app + '"');
+        info.app = app;
+      }
+      if (o !== blob.length) throw new Error('後ろに余分な ' + (blob.length - o) + ' バイトがあります');
+      return info;
+    }
+
+    // authorized_keys の 1 行を空白で区切る（"…" の中の空白は区切らない）
+    function splitTokens(line) {
+      const out = [];
+      let cur = '', q = false, has = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (q && ch === '\\' && i + 1 < line.length) { cur += ch + line[++i]; has = true; continue; }
+        if (ch === '"') q = !q;
+        if (!q && (ch === ' ' || ch === '\t')) {
+          if (has) { out.push(cur); cur = ''; has = false; }
+          continue;
+        }
+        cur += ch;
+        has = true;
+      }
+      if (has) out.push(cur);
+      return out;
+    }
+    // 「（オプション） 種類 Base64 コメント」の行を読む
+    function parseLine(line) {
+      const t = splitTokens(line.trim());
+      for (let i = 0; i + 1 < t.length; i++) {
+        if (!/^[a-z][a-z0-9@.-]*$/i.test(t[i]) || !/^AAAA[A-Za-z0-9+/]+={0,2}$/.test(t[i + 1])) continue;
+        const blob = b64dec(t[i + 1]);
+        const info = parseBlob(blob);
+        if (info.type !== t[i]) throw new Error('行の種類（' + t[i] + '）と中の種類（' + info.type + '）が違います');
+        return { info, blob, comment: t.slice(i + 2).join(' '), options: t.slice(0, i).join(' ') };
+      }
+      throw new Error('「種類 Base64 コメント」の形の公開鍵が見つかりません');
+    }
+    // 貼られた文章を行ごとに読む。秘密鍵のかたまりは中を読まずに飛ばす
+    function parseText(text, max = 50) {
+      const out = [];
+      const lines = text.split(/\r?\n/);
+      let inPriv = false;
+      for (let i = 0; i < lines.length; i++) {
+        const s = lines[i].trim();
+        if (inPriv) { if (/^-----END [A-Z0-9 ]*PRIVATE KEY-----$/.test(s)) inPriv = false; continue; }
+        if (/^-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----$/.test(s)) {
+          inPriv = true;
+          out.push({ line: i + 1, error: '秘密鍵なので、中を読まずに飛ばしました（秘密鍵はどこにも貼らないでください）', priv: true });
+          continue;
+        }
+        if (!s || s[0] === '#') continue;
+        if (out.length >= max) { out.push({ line: i + 1, error: max + ' 行を超えたので、ここで止めました' }); break; }
+        try { out.push({ line: i + 1, ...parseLine(s) }); } catch (err) { out.push({ line: i + 1, error: err.message }); }
+      }
+      return out;
+    }
+
+    // ---- 指紋と randomart（ssh-keygen -lv と同じ計算） ----
+    function fingerprint(digest) { return 'SHA256:' + b64enc(digest, false); }
+    const FX = 17, FY = 9;
+    const AUG = ' .o+=*BOX@%&#/^SE';
+    const TOP = AUG.length - 1;   // 16 = E、15 = S、通った回数は 14 まで
+    function artTitle(info) {
+      const label = info.label || info.type.toUpperCase();
+      let t = info.bits ? '[' + label + ' ' + info.bits + ']' : '[' + label + ']';
+      if (t.length > 17) t = '[' + label + ']';
+      return t.slice(0, 16);
+    }
+    // 駒の通り道。1 バイトを下の 2 ビットから 4 回読み、斜めに 1 マスずつ動く
+    function walk(digest) {
+      let x = FX >> 1, y = FY >> 1;
+      const path = [];
+      for (let i = 0; i < digest.length; i++) {
+        let input = digest[i];
+        for (let b = 0; b < 4; b++) {
+          x += input & 1 ? 1 : -1;
+          y += input & 2 ? 1 : -1;
+          x = x < 0 ? 0 : x > FX - 1 ? FX - 1 : x;
+          y = y < 0 ? 0 : y > FY - 1 ? FY - 1 : y;
+          path.push([x, y]);
+          input >>= 2;
+        }
+      }
+      return path;
+    }
+    // steps 歩まで進んだ絵の行（枠つき）。最後まで進んだら止まった所に E を置く
+    function artLines(digest, title, alg = 'SHA256', steps = Infinity) {
+      const path = walk(digest);
+      const n = Math.max(0, Math.min(steps, path.length));
+      const f = new Uint8Array(FX * FY);
+      for (let i = 0; i < n; i++) {
+        const k = path[i][1] * FX + path[i][0];
+        if (f[k] < TOP - 2) f[k]++;
+      }
+      f[(FY >> 1) * FX + (FX >> 1)] = TOP - 1;
+      const at = n > 0 ? path[n - 1] : [FX >> 1, FY >> 1];
+      if (n === path.length) f[at[1] * FX + at[0]] = TOP;
+      const border = (label) => {
+        const pre = (FX - label.length) >> 1;
+        return '+' + '-'.repeat(pre) + label + '-'.repeat(Math.max(0, FX - pre - label.length)) + '+';
+      };
+      const lines = [border(title)];
+      for (let yy = 0; yy < FY; yy++) {
+        let row = '|';
+        for (let xx = 0; xx < FX; xx++) row += AUG[f[yy * FX + xx]];
+        lines.push(row + '|');
+      }
+      lines.push(border('[' + alg + ']'));
+      return { lines, x: at[0], y: at[1], steps: n, total: path.length };
+    }
+    // i 歩目（0 から）が、どのバイトのどの 2 ビットで、どちらへ動いたか
+    function stepInfo(digest, i) {
+      const byteIndex = i >> 2, k = i & 3, byte = digest[byteIndex];
+      const pair = (byte >> (k * 2)) & 3;
+      return { byteIndex, k, byte, pair, bits: (pair >> 1) + '' + (pair & 1), dir: (pair & 1 ? '右' : '左') + (pair & 2 ? '下' : '上') };
+    }
+
+    // ---- 強さの目安と、今回の変更との関係 ----
+    // ecc: 今の見積もり N/2 ビット、推測では N/3 ビット。rsa: NIST の表の値（推測では変わらない）
+    function strength(info) {
+      if (info.cert || !info.known) return null;
+      if (info.fam === 'composite') return { kind: 'pq' };
+      if (info.fam === 'rsa') {
+        const b = info.bits;
+        const now = b >= 15360 ? 256 : b >= 7680 ? 192 : b >= 3072 ? 128 : b >= 2048 ? 112 : b >= 1024 ? 80 : 0;
+        return { kind: 'rsa', now, rumor: now };
+      }
+      return { kind: 'ecc', now: Math.floor(info.bits / 2), rumor: Math.floor(info.bits / 3) };
+    }
+    function relation(info) {
+      if (info.cert) return '証明書（この見本では中の鍵を読まない）';
+      switch (info.type) {
+        case 'ecdsa-sha2-nistp384': return '新しい既定。種類を指定しないときも、-t ecdsa だけのときも、これを作る';
+        case 'ssh-ed25519': return '前の既定（種類を指定しないときに作っていた）';
+        case 'ecdsa-sha2-nistp256': return '-t ecdsa だけのときに前は作っていた大きさ（既定が 256 → 384 に変わった）';
+        case 'ecdsa-sha2-nistp521': return '-t ecdsa -b 521 で作る。変更なし';
+        case 'ssh-rsa': return '-t rsa の既定は 3072 ビットのまま';
+        case 'ssh-mldsa87-p384': return '12 月 5 日に足された合成の鍵。まだ既定では使わない';
+        case 'ssh-mldsa44-ed25519': return '合成の鍵（ML-DSA-44 と Ed25519）。この変更の前から入っている';
+        case 'sk-ssh-ed25519@openssh.com':
+        case 'sk-ecdsa-sha2-nistp256@openssh.com': return 'セキュリティキー（FIDO）の中の鍵。この変更とは別';
+        default: return '知らない種類';
+      }
+    }
+  },
+  js() {
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+    const $ = (id) => document.getElementById(id);
+    const art = $('art'), step = $('step'), msg = $('msg'), paste = $('paste'), rows = $('rows');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const NAMES = { 'ecdsa-384': 'ECDSA P-384', 'ed25519': 'Ed25519', 'ecdsa-256': 'ECDSA P-256', 'ecdsa-521': 'ECDSA P-521', 'rsa-3072': 'RSA 3072' };
+    let made = 0;        // 作った鍵の数（コメントの番号に使う）
+    let anim = 0;        // 動いている絵の番号。新しい絵が始まると古い絵は止まる
+    let current = null;  // 上に出している鍵
+
+    async function sha256(bytes) { return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); }
+    // 鍵の組を作り、公開鍵だけを取り出す（秘密鍵は取り出せない設定）
+    async function makeKey(kind) {
+      if (!(globalThis.crypto && crypto.subtle)) throw new Error('このページでは Web Crypto（crypto.subtle）が使えません');
+      const t0 = performance.now();
+      let key;
+      if (kind === 'ed25519') {
+        const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']);
+        key = { kind: 'ed25519', pk: new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)) };
+      } else if (kind.startsWith('ecdsa-')) {
+        const size = kind.slice(6);
+        const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-' + size }, false, ['sign', 'verify']);
+        key = { kind: 'ecdsa', curve: 'nistp' + size, q: new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)) };
+      } else {
+        const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-512' }, false, ['sign', 'verify']);
+        const jwk = await crypto.subtle.exportKey('jwk', kp.publicKey);
+        key = { kind: 'rsa', e: b64dec(jwk.e), n: b64dec(jwk.n) };
+      }
+      return { key, ms: performance.now() - t0 };
+    }
+    async function record(info, blob, line) {
+      const digest = await sha256(blob);
+      return { info, blob, line, digest, fp: fingerprint(digest), title: artTitle(info), ms: null };
+    }
+
+    function strengthText(s) {
+      if (!s) return '—';
+      if (s.kind === 'pq') return 'ML-DSA の部分は量子計算機への備え（この見本では見積もらない）';
+      if (s.kind === 'rsa') return s.now ? s.now + ' → ' + s.rumor + ' ビット（推測では RSA は変わらない）' : '1024 ビット未満（表の外）';
+      return s.now + ' → ' + s.rumor + ' ビット';
+    }
+    function nameOf(info) { return info.name + (info.bits && info.fam === 'rsa' ? ' ' + info.bits + ' ビット' : ''); }
+
+    // ---- 上の絵と説明 ----
+    function drawArt(rec, n) {
+      const a = artLines(rec.digest, rec.title, 'SHA256', n);
+      const nodes = [];
+      a.lines.forEach((line, row) => {
+        const end = row < a.lines.length - 1 ? '\n' : '';
+        if (a.steps < a.total && row === a.y + 1) {
+          const col = a.x + 1;
+          const mk = document.createElement('mark');
+          mk.textContent = line[col];
+          nodes.push(line.slice(0, col), mk, line.slice(col + 1) + end);
+        } else nodes.push(line + end);
+      });
+      art.replaceChildren(...nodes);
+      return a;
+    }
+    function showStep(rec, n, total) {
+      if (n >= total) {
+        step.textContent = total + ' 歩（' + rec.digest.length + ' バイト × 4 歩）で止まりました。S が出発点、E が止まった所。'
+          + 'ほかの記号は通った回数で、. o + = * B O X @ % & # / ^ の順に多い（1〜14 回）。';
+      } else if (n === 0) {
+        step.textContent = '真ん中の S から歩き始めます。';
+      } else {
+        const s = stepInfo(rec.digest, n - 1);
+        step.textContent = n + ' / ' + total + ' 歩目: ' + (s.byteIndex + 1) + ' バイト目（0x' + s.byte.toString(16).padStart(2, '0') + '）の、下から '
+          + (s.k + 1) + ' 組目の 2 ビット「' + s.bits + '」→ ' + s.dir + 'へ（右の桁が 1 なら右、左の桁が 1 なら下）';
+      }
+    }
+    function showInfo(rec) {
+      const info = rec.info;
+      $('iType').textContent = nameOf(info) + '（' + info.type + '）';
+      $('iLine').textContent = rec.line;
+      const items = info.parts.map((p) => {
+        const li = document.createElement('li');
+        const sz = document.createElement('span');
+        sz.className = 'sz';
+        sz.textContent = p.str ? '4 + ' + (p.size - 4) + ' B' : p.size + ' B';
+        li.append(sz, p.what + ' ' + p.show);
+        return li;
+      });
+      const sum = document.createElement('li');
+      sum.className = 'sum';
+      sum.textContent = '合計 ' + rec.blob.length + ' バイト → Base64 で ' + b64enc(rec.blob).length + ' 字';
+      $('iParts').replaceChildren(...items, sum);
+      $('iFp').textContent = rec.fp;
+      $('iStr').textContent = strengthText(strength(info));
+      $('iMs').textContent = rec.ms == null ? '—（貼った鍵）' : rec.ms.toFixed(1) + ' ms（Web Crypto で鍵の組を作るのにかかった時間）';
+    }
+    function play(rec, msPerStep) {
+      const id = ++anim;
+      const total = rec.digest.length * 4;
+      art.setAttribute('aria-label', nameOf(rec.info) + ' の鍵の randomart（指紋 ' + rec.fp + '）');
+      if (msPerStep <= 0) { drawArt(rec, total); showStep(rec, total, total); finished(id); return; }
+      // 前の鍵の絵と文を残さないように、出発の状態をすぐ描く
+      drawArt(rec, 0);
+      showStep(rec, 0, total);
+      let t0 = -1;
+      const tick = (now) => {
+        if (id !== anim) return;
+        if (t0 < 0) t0 = now;
+        const n = Math.min(total, Math.max(0, Math.floor((now - t0) / msPerStep)));
+        drawArt(rec, n);
+        showStep(rec, n, total);
+        if (n < total) requestAnimationFrame(tick);
+        else finished(id);
+      };
+      requestAnimationFrame(tick);
+    }
+    function show(rec, msPerStep) {
+      current = rec;
+      showInfo(rec);
+      play(rec, reduce.matches ? 0 : msPerStep);
+    }
+
+    // ---- 鍵を作る ----
+    async function generate(kind, msPerStep) {
+      try {
+        const { key, ms } = await makeKey(kind);
+        const blob = blobOf(key);
+        const info = parseBlob(blob);
+        made++;
+        const line = info.type + ' ' + b64enc(blob) + ' made-in-browser-' + made;
+        const rec = await record(info, blob, line);
+        rec.ms = ms;
+        show(rec, msPerStep);
+        msg.textContent = '';
+        if (!THUMB) {
+          paste.value = (paste.value.trim() ? paste.value.trimEnd() + '\n' : '') + line;
+          analyze();
+        }
+      } catch (err) {
+        msg.textContent = NAMES[kind] + ' の鍵を作れませんでした: ' + (err && err.message ? err.message : err);
+        if (THUMB) setTimeout(thumbNext, 1500);
+      }
+    }
+
+    // ---- 貼った鍵を調べる ----
+    let gen = 0, timer = 0;
+    async function analyze() {
+      const my = ++gen;
+      const items = parseText(paste.value);
+      const out = [];
+      for (const it of items) {
+        if (it.error || it.info.cert) { out.push(it); continue; }
+        const rec = await record(it.info, it.blob, paste.value.split(/\r?\n/)[it.line - 1].trim());
+        if (my !== gen) return;
+        out.push({ ...it, rec });
+      }
+      if (my !== gen) return;
+      const trs = out.map((it) => {
+        const tr = document.createElement('tr');
+        const td = (text, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (text != null) c.append(text); tr.append(c); return c; };
+        const first = td(it.line + ' ');
+        if (it.error) {
+          td(it.error, 'bad').colSpan = 5;
+          return tr;
+        }
+        const info = it.info;
+        if (it.rec) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = '見る';
+          b.setAttribute('aria-label', it.line + ' 行目の鍵の randomart を見る');
+          b.addEventListener('click', () => show(it.rec, 18));
+          first.append(b);
+        }
+        td(nameOf(info));
+        td(it.blob.length + ' B', 'num');
+        const code = document.createElement('code');
+        code.textContent = it.rec ? it.rec.fp : '—';
+        td(code);
+        td(strengthText(strength(info)));
+        td(relation(info));
+        return tr;
+      });
+      rows.replaceChildren(...trs);
+      const bad = out.filter((it) => it.error && !it.priv).length;
+      msg.textContent = out.some((it) => it.priv) ? '秘密鍵が貼られていたので、その部分は読まずに飛ばしました。' : bad ? bad + ' 行は公開鍵として読めませんでした（表の赤い行）。' : '';
+    }
+    paste.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(analyze, 250); });
+
+    $('gen').addEventListener('click', () => generate($('kind').value, 18));
+    $('slow').addEventListener('click', () => { if (current) { showInfo(current); play(current, 110); } });
+
+    // ---- 一覧の小窓では、種類を替えながら作って歩かせ続ける ----
+    const CYCLE = ['ecdsa-384', 'ed25519', 'ecdsa-256', 'ecdsa-521'];
+    let ci = 0;
+    function thumbNext() { generate(CYCLE[ci++ % CYCLE.length], 24); }
+    function finished(id) { if (THUMB && id === anim) setTimeout(() => { if (id === anim) thumbNext(); }, 1600); }
+
+    if (THUMB) thumbNext();
+    else generate('ecdsa-384', 18);
+  },
+});
