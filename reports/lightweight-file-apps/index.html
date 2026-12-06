@@ -43,6 +43,16 @@ kbd, code { overflow-wrap: anywhere; }
 </div>
 </section>
 <section>
+<h2>左右キーで同じフォルダーの画像をめくる</h2>
+<p>画像をダブルクリックしたら、その画像から始まる。<kbd>←</kbd> は前、<kbd>→</kbd> は次の画像。ファイル名順で、先頭と末尾はつながっている。拡大画像の横移動は <kbd>Shift</kbd> + 左右キーに残した。設定前に開いていた画像は、開き直すと反映される。</p>
+<div class="shots">
+<figure><img src="nav-previous.png" alt="左キーで移動した、左隣の赤い画像"><figcaption><kbd>←</kbd> で前の画像。</figcaption></figure>
+<figure><img src="nav-opened.png" alt="ダブルクリックして開いた中央の緑の画像"><figcaption>ダブルクリックで開いた画像。</figcaption></figure>
+<figure><img src="nav-next.png" alt="右キーで移動した、右隣の青い画像"><figcaption><kbd>→</kbd> で次の画像。</figcaption></figure>
+</div>
+<p><code>~/.config/swayimg/config</code> に <code>[list] all = yes</code> と <code>[keys.viewer]</code> のキー割り当てを追加した。Xvfb 上の labwc と PCManFM で実際にダブルクリックとキー操作を行い、画像間の移動、テキストを飛ばすこと、サブフォルダーに入らず循環すること、画像が 1 枚の場合はそのまま表示することを確認した。拡大時の横移動は画面の行を比較し、元に戻ることも確認した。</p>
+</section>
+<section>
 <h2>追加したもの</h2>
 <pre><code>sudo apt-get install --no-install-recommends --no-remove pcmanfm swayimg</code></pre>
 <p>この機種では依存込みで新規 12 パッケージ、ダウンロード量 1,395 kB、ディスク増分 5,724 kB。入れ替えや削除はない。PCManFM はファイル管理だけに使い、デスクトップ管理や常駐モードは設定していない。</p>
