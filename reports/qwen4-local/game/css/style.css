@@ -1,0 +1,122 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0e12;
+  font-family: system-ui, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  user-select: none;
+}
+
+#scene { position: fixed; inset: 0; display: block; }
+
+/* 照準: 背景に応じて反転する十字 */
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+#crosshair::before,
+#crosshair::after { content: ""; position: absolute; background: #fff; }
+#crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+#crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+
+/* ホットバー */
+#hotbar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(12, 16, 22, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+.slot.selected {
+  border-color: #ffd76a;
+  background: rgba(255, 215, 106, 0.14);
+  transform: translateY(-4px) scale(1.06);
+}
+.slot .num {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 2px #000;
+}
+.slot canvas { position: absolute; inset: 0; margin: auto; }
+
+/* 選んだブロックの名前 */
+#blockName {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 22, 0.6);
+  color: #fff;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+#blockName.show { opacity: 1; }
+
+/* 起動時の説明 */
+#hint {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, 90vw);
+  padding: 22px 26px;
+  border-radius: 14px;
+  background: rgba(10, 14, 20, 0.82);
+  color: #e8edf2;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+#hint.hidden { opacity: 0; pointer-events: none; }
+#hint h1 { font-size: 26px; letter-spacing: 0.12em; }
+#hint .sub { color: #9fb2c3; font-size: 13px; margin: 4px 0 14px; }
+#hint ul { list-style: none; text-align: left; display: inline-block; font-size: 13.5px; line-height: 1.9; }
+#hint b { color: #ffd76a; font-weight: 600; }
+#hint .dev { margin-top: 12px; font-size: 11px; color: #7d8b99; }
+
+/* 水中の青被せ */
+#underwater {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 78, 120, 0.38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#underwater.show { opacity: 1; }
+
+#fallback {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+  padding: 24px;
+}
