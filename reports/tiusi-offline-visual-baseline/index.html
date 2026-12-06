@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チー牛・オフライン：灰鐘谷の 3D 景観</title>
+<style>
+body { margin:0; font:16px/1.65 system-ui,sans-serif; }
+main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); }
+header { border-bottom:1px solid var(--rule); }
+h1,h2,h3 { line-height:1.25; }
+h1 { font-size:clamp(1.7rem,4.5vw,3.2rem); margin:.35em 0; }
+h2 { margin-top:1.7em; }
+p { max-width:57rem; }
+a { color:inherit; text-underline-offset:.2em; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap:1rem; }
+figure { margin:0; border:1px solid var(--rule); }
+img { display:block; width:100%; height:auto; }
+figcaption { padding:.65rem .9rem; border-top:1px solid var(--rule); }
+.scroll { overflow:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+th,td { padding:.55rem .8rem; text-align:left; border:1px solid var(--rule); white-space:nowrap; }
+pre { overflow:auto; padding:.85rem; border:1px solid var(--rule); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+<a href="../">実験レポート一覧</a>
+<h1>チー牛・オフライン：灰鐘谷</h1>
+<p>灰鐘村から川を渡り、黒槍砦の門を抜ける 3D 景観試作。先に描画と地形の基準を作るため、Godot や Skyrim の実行環境を使わず、C++20 と OpenGL 3.3 Core で組んだ。実行時のネット接続は不要。</p>
+</header>
+<section aria-labelledby="screens">
+<h2 id="screens">Linux で撮影した実画面</h2>
+<p>1280 × 720、Xvfb 上で起動したアプリ本体。<kbd>1</kbd>〜<kbd>3</kbd> で構図を切り替え、<kbd>T</kbd> で時刻、<kbd>G</kbd> で画質を切り替えた。画像を開くと元サイズ。</p>
+<div class="grid">
+<figure><a href="img/village.png"><img src="img/village.png" width="1280" height="720" alt="木組みの家、青い天幕の屋台と井戸が並ぶ灰鐘村"></a><figcaption><b>灰鐘村・昼</b>　木組みの家と井戸を囲む街道。</figcaption></figure>
+<figure><a href="img/crossing.png"><img src="img/crossing.png" width="1280" height="720" alt="川面の向こうに石造りの渡し橋と砦の門"></a><figcaption><b>渡し橋・昼</b>　石橋の下に川が流れ、橋が砦への道につながる。</figcaption></figure>
+<figure><a href="img/fortress.png"><img src="img/fortress.png" width="1280" height="720" alt="川沿いに建つ黒槍砦、旗と石壁、針葉樹、背後に山並み"></a><figcaption><b>黒槍砦・昼</b>　塔、城壁、門、背後の山並み。</figcaption></figure>
+<figure><a href="img/evening.png"><img src="img/evening.png" width="1280" height="720" alt="同じ砦を夕暮れに照らす橙色の光と長い影"></a><figcaption><b>黒槍砦・夕暮れ</b>　同じ場所で日の向き、影、空と水面の色が変わる。<a href="img/evening-low.png">軽量モードの実画面</a>。</figcaption></figure>
+</div>
+</section>
+<section aria-labelledby="render">
+<h2 id="render">描画と地形</h2>
+<ul>
+<li><code>src/scene.cpp</code> に村、川床、橋、砦、遠景を一つの座標系で構築。徒歩では、橋の上だけ川床でなく橋面の高さを採用する。飛行は構図・地形確認用。</li>
+<li><code>src/renderer.cpp</code> は静的メッシュを材質別に GPU へ送り、24 m 区画のうち視野外を除外する。CPU 側のメッシュは転送後に解放。方向光のシャドウマップは時刻・画質の組み合わせごとに再利用する。</li>
+<li><code>assets/shaders/</code> は、カラー・法線・粗さテクスチャ、段差や遠景を分ける霞、空と雲、反射が見る角度で変わる川面を描く。水面の反射は空と太陽を近似し、景物の鏡像は描かない。</li>
+<li>軽量モードは影を 2048² から 768² に落とし、影のサンプル数と波の成分を減らす。法線・粗さマップをサンプリングせず、地形と建物そのものは削らない。素材は <a href="https://polyhaven.com/license">Poly Haven の CC0</a>。ゲーム本体や MOD の素材は未使用。</li>
+</ul>
+</section>
+<section aria-labelledby="performance">
+<h2 id="performance">同条件の描画時間</h2>
+<p>Core i5-6300U、Mesa llvmpipe（LLVM 19.1.7、4 スレッド）、Linux/Xvfb、960 × 540、昼、各 20 フレーム。8 フレームの予熱後、VSync と MSAA を切り、描画・GPU 完了待ち・バッファ交換を計時。実 GPU の性能値ではない。</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">視点</th><th scope="col">画質</th><th scope="col">平均 ms</th><th scope="col">p95 ms</th><th scope="col">FPS</th></tr></thead>
+<tbody>
+<tr><th scope="row">村</th><td>高画質</td><td>145.31</td><td>155.56</td><td>6.88</td></tr>
+<tr><th scope="row">村</th><td>軽量</td><td>98.17</td><td>100.92</td><td>10.19</td></tr>
+<tr><th scope="row">砦</th><td>高画質</td><td>116.18</td><td>125.49</td><td>8.61</td></tr>
+<tr><th scope="row">砦</th><td>軽量</td><td>77.60</td><td>80.91</td><td>12.89</td></tr>
+</tbody></table></div>
+<p>この条件では軽量モードで平均フレーム時間が約 32〜33% 短縮したが、ソフトウェア描画では滑らかな操作に足りない。シーン全体は 258,995 三角形。Linux 実行ファイルは 678,008 バイト、素材込みの配布ディレクトリは約 10.8 MiB。Windows x64 の配布ディレクトリは約 11.4 MiB。</p>
+</section>
+<section aria-labelledby="verify">
+<h2 id="verify">再現・検証</h2>
+<p>ソース: <code>/home/dikmri/soft/ti-usi-offline</code>。Linux の Release ビルドとインストールに成功し、配布バイナリは別の作業ディレクトリから起動できた。</p>
+<pre><code>cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+cmake --install build --prefix dist
+./dist/tiusi_offline
+
+for view in village fortress; do
+  for q in high low; do
+    LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4 xvfb-run -a \
+      ./dist/tiusi_offline --view "$view" --light day --quality "$q" \
+      --size 960x540 --benchmark 20
+  done
+done</code></pre>
+<ul>
+<li>Xvfb + xdotool で三視点、昼夕、軽量、徒歩と飛行、徒歩入力、操作案内、終了を確認。<code>xwd -id</code> と FFmpeg で PNG 化。<code>--size 0x540</code> と <code>--benchmark 0</code> は拒否した。</li>
+<li>街道中心線を 0.25 m 以下の間隔でサンプルし、村から橋を渡り砦の中庭まで 413 点の通過条件と段差を確認。橋の外の水、欄干、宿、城壁、砦本体、地図の境界は通れないことを確認。</li>
+<li>Windows は Zig 0.15.2（<code>zig cc</code> / <code>zig c++ -target x86_64-windows-gnu</code>、CMake の <code>CMAKE_SYSTEM_NAME=Windows</code>）でクロスビルドし、<code>dist-win/tiusi_offline.exe</code> を PE32+ x86-64 と確認。Windows 上での起動は未確認。macOS のバンドル構成と三 OS の CI 定義を用意したが、macOS ビルド・起動は未確認。</li>
+<li>試作中、橋の初期カメラが建物と重なったため、河岸へ移動して再撮影。区画分割時の要素バッファのバインド漏れを修正し、最終版を <code>MESA_DEBUG=1</code> 付きで操作・計測した。</li>
+</ul>
+</section>
+<section aria-labelledby="scope">
+<h2 id="scope">比較と残る範囲</h2>
+<p>この景観は基準画像であり、Skyrim と同等ではない。樹木と岩は輪郭が簡素で、砦の石積みには繰り返しが見える。同等性の判断には、植生・岩・建築の近景を、実 GPU で同じ解像度、視野角、時刻に揃えて比較する必要がある。NPC、屋内、転生・会話・戦闘・魔王討伐は今回未実装。</p>
+<p><a href="https://github.com/art-from-the-machine/Mantella">Mantella</a> の会話と音声処理の分離、<a href="https://github.com/Dwemer-Dynamics/CHIM">CHIM</a> のクライアント／サーバー境界、<a href="https://github.com/FatelessAI/SkyrimNet-GamePlugin">SkyrimNet</a> の NPC 記憶と行動定義を公開資料から調査した。Claude Code、Codex、NanoGPT は景観試作に組み込んでいない。</p>
+</section>
+</main>
+</body>
+</html>
