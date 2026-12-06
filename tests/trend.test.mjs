@@ -6472,3 +6472,116 @@ test('力の鎖: 力の並びから、平均・上位 1 割の割合・分布を
   assert.ok(Math.abs(g.over2 - 0.2) < 1e-12 && Math.abs(g.over3 - 0.2) < 1e-12 && Math.abs(g.beyond - 0) < 1e-12);
   assert.equal(X.fcStats(new Float64Array(0), 0).n, 0);
 });
+
+// ---- 流れてくる画面の設計図を組み立てる（OpenUI） ----
+const STREAM_UI = 'tr-20261206-stream-ui';
+const guX = () => trendCore(STREAM_UI, ['GU_LIB', 'GU_SAMPLES', 'guLex', 'guParse', 'guBuild', 'guToJSON', 'guToLang', 'guPieces', 'guTokens', 'guSplit', 'guMerge', 'guPatchView']);
+const guErr = (R) => Array.from(R.errors, (e) => e.line + ':' + e.msg);
+
+test('画面の設計図: 書き終えた文は root からたどって木になり、名前は後から書いてよい', () => {
+  const X = guX();
+  const R = X.guBuild('root = Stack([a, b])\na = Title("見出し", "説明")\nb = Bars("数", ["x", "y"], [3, 12], "個")\n', true);
+  assert.deepEqual([R.root, R.stmts, R.partial, R.errors.length, R.waiting.length, R.orphan.length], ['root', 3, 0, 0, 0, 0]);
+  assert.equal(JSON.stringify(X.guToJSON(R.tree)),
+    '{"type":"Stack","props":{"children":[{"type":"Title","props":{"title":"見出し","sub":"説明"}},{"type":"Bars","props":{"title":"数","labels":["x","y"],"values":[3,12],"unit":"個"}}]}}');
+  // まだ届いていない名前は wait になる
+  const W = X.guBuild('root = Stack([a, b])\na = Title("x")\n', false);
+  assert.deepEqual(Array.from(W.waiting), ['b']);
+  assert.equal(W.tree.props.children.items[1].k, 'wait');
+  // 統計と予定の 1 つずつは、JSON では名前付きの項目になる
+  const S = X.guBuild('root = Stats([["売上", "10", "+1%"]])\n', true);
+  assert.equal(JSON.stringify(X.guToJSON(S.tree)), '{"type":"Stats","props":{"items":[{"label":"売上","value":"10","delta":"+1%"}]}}');
+});
+
+test('画面の設計図: 届く途中の文は誤りにせず、途中の印を付けてそこまでの値を返す', () => {
+  const X = guX();
+  const R = X.guBuild('root = Bars("地域", ["北海道", "東', false);
+  assert.equal(R.errors.length, 0);
+  assert.equal(R.partial, 1);
+  const labels = R.tree.props.labels;
+  assert.deepEqual([labels.partial, labels.items.length, labels.items[1].v, labels.items[1].partial], [true, 2, '東', true]);
+  // 名前の途中・負の数の途中・= の直後も、届く途中なら誤りにしない
+  for (const s of ['root = Stack([he', 'root = Bars("a", ["x"], [-', 'root =', 'root = Stack([\n  head,\n  ta'])
+    assert.equal(X.guBuild(s, false).errors.length, 0, s);
+  // 届き終えた（done）なら、閉じていない物は誤り
+  assert.deepEqual(guErr(X.guBuild('root = Stack([\n  head,\n  ta', true)), ['1:「[」が閉じていません']);
+  assert.deepEqual(guErr(X.guBuild('root = Title("abc', true)), ['1:文字列の「"」が閉じていません']);
+});
+
+test('画面の設計図: 見本と直しの文をどの字で切っても、わざと入れた誤り以外は出ない', () => {
+  const X = guX();
+  for (let si = 0; si < X.GU_SAMPLES.length; si++) {
+    const s = X.GU_SAMPLES[si];
+    const allowed = si === 2 ? ['7:「(」が閉じていません'] : [];
+    for (const [text, view] of [[s.text, (t) => t], [s.patch, (t) => X.guPatchView(s.text, t)]]) {
+      let done = 0;
+      for (let i = 0; i <= text.length; i++) {
+        const R = X.guBuild(view(text.slice(0, i)), false);
+        for (const e of guErr(R)) assert.ok(allowed.includes(e), si + ' ' + i + ' ' + e);
+        const c = R.stmts - R.partial;
+        assert.ok(c >= done, si + ' ' + i + ' 書き終えた文が減った');
+        done = c;
+      }
+    }
+  }
+});
+
+test('画面の設計図: 誤りの文だけを飛ばし、一覧に無い部品と使われない文を数える', () => {
+  const X = guX();
+  const s = X.GU_SAMPLES[2];
+  const R = X.guBuild(s.text, true);
+  assert.deepEqual([guErr(R), Array.from(R.waiting), Array.from(R.unknown), Array.from(R.orphan), R.stmts],
+    [['7:「(」が閉じていません'], ['cost'], ['Map'], ['extra'], 8]);
+  // 直しをつなぐと誤りは消え、外した map は使われない文になる
+  const F = X.guBuild(X.guMerge(s.text, s.patch), true);
+  assert.deepEqual([F.errors.length, F.waiting.length, F.unknown.length, Array.from(F.orphan)], [0, 0, 0, ['map', 'extra']]);
+  // 行の頭が名前でない・= が無い・余分な字・自分自身を含む
+  assert.deepEqual(guErr(X.guBuild('"a"\nroot = Title("x")\n', true)), ['1:行の頭には「名前 =」を書きます（"a"がありました）']);
+  assert.deepEqual(guErr(X.guBuild('root Title("x")\n', true)), ['1:「root」の後に「=」が要ります']);
+  assert.deepEqual(guErr(X.guBuild('root = Title("x") 1\n', true)), ['1:文の終わりに余分な1があります']);
+  assert.deepEqual(guErr(X.guBuild('root = Stack([a])\na = Stack([root])\n', true)), ['1:「root」が自分自身を中に含んでいます']);
+  // 部品の名前に Object の持ち物（constructor など）を書いても、一覧に無い部品として扱う
+  assert.deepEqual(Array.from(X.guBuild('root = constructor(1)\n', true).unknown), ['constructor']);
+});
+
+test('画面の設計図: 直しの差分は同じ名前の文を差し替え、新しい名前の文を後ろに足す', () => {
+  const X = guX();
+  assert.equal(X.guMerge('root = Stack([a])\na = Title("1")\n', 'root = Stack([a, b])\nb = Title("2")\n'),
+    'root = Stack([a, b])\na = Title("1")\nb = Title("2")\n');
+  assert.equal(X.guMerge('a = 1\nb = 2\n', 'b = 3\n'), 'a = 1\nb = 3\n');
+  // 受け取っている途中: 前からある名前の行は届き終えるまで前のまま、新しい名前の行は後ろに置く
+  assert.equal(X.guPatchView('root = Stack([a])\na = Title("1")\n', 'root = Stack([a, '), 'root = Stack([a])\na = Title("1")\n');
+  assert.equal(X.guPatchView('root = Stack([a])\n', 'root = Stack([a, b])\nb = Ti'), 'root = Stack([a, b])\nb = Ti');
+  // 差分の量は全部を書き直すより少ない（2〜5 割）
+  for (const s of X.GU_SAMPLES) {
+    const r = X.guTokens(s.patch) / X.guTokens(X.guMerge(s.text, s.patch));
+    assert.ok(r > 0.15 && r < 0.5, String(r));
+  }
+});
+
+test('画面の設計図: 木を文に戻すと同じ行の集まりになり、JSON よりトークンも字数も少ない', () => {
+  const X = guX();
+  const lines = (t) => t.split('\n').filter(Boolean).sort().join('\n');
+  for (let si = 0; si < 2; si++) {
+    for (const t of [X.GU_SAMPLES[si].text, X.guMerge(X.GU_SAMPLES[si].text, X.GU_SAMPLES[si].patch)]) {
+      const R = X.guBuild(t, true);
+      assert.equal(lines(X.guToLang(R.tree)), lines(t));
+    }
+  }
+  for (const s of X.GU_SAMPLES) {
+    for (const t of [s.text, X.guMerge(s.text, s.patch)]) {
+      const R = X.guBuild(t, true);
+      const L = X.guToLang(R.tree), J = JSON.stringify(X.guToJSON(R.tree));
+      const save = 1 - X.guTokens(L) / X.guTokens(J), saveC = 1 - L.length / J.length;
+      assert.ok(save > 0.1 && save < 0.25, 'tokens ' + save);
+      assert.ok(saveC > 0.25 && saveC < 0.4, 'chars ' + saveC);
+    }
+  }
+});
+
+test('画面の設計図: トークンの目安は、元の文をすき間なく切り分けて数える', () => {
+  const X = guX();
+  for (const s of X.GU_SAMPLES) for (const t of [s.text, s.patch]) assert.equal(X.guPieces(t).join(''), t);
+  assert.deepEqual(Array.from(X.guPieces('Stack([12345, "売上です"])')), ['Stack', '([', '123', '45', ',', ' ', '"', '売', '上', 'です', '"]', ')']);
+  assert.equal(X.guTokens(''), 0);
+});

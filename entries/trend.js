@@ -44977,3 +44977,882 @@ body.thumb #cv { aspect-ratio: auto; block-size: 100vh; border-radius: 0; }`,
     resize();
   },
 });
+
+dekiru.add({
+  id: 'tr-20261206-stream-ui', c: 'trend', lv: 2, date: '2026-12-06',
+  t: 'AI が 1 行ずつ流してくる画面の設計図を、届いた分からその場で組み立てる（OpenUI）',
+  y: 'えーあいが いちぎょうずつ ながしてくる がめんの せっけいずを とどいたぶんから そのばで くみたてる おーぷんゆーあい',
+  tags: ['OpenUI', '生成 UI（Generative UI）', 'ストリーミング', '構文解析', 'DOM の差分', '@starting-style'],
+  d: '2026-12-06 の GitHub のトレンド（1 日）で、thesysdev/openui が 1 日に 964 個の星を集めた（全体では約 1 万 8 千）。'
+    + 'OpenUI は、AI のモデルに画面を作らせる「生成 UI」の仕組みで、中心に OpenUI Lang という短い書き方がある。'
+    + 'モデルは「root = Stack([chart])」「chart = PieChart(…)」のように、1 行に「名前 = 部品(引数)」を 1 つずつ書いて流し、受け取る側は行が届くたびに、アプリが用意した部品で画面を組み立てる。'
+    + '引数に名前を付けずに順番で並べるので、部品ごとに "component" や "props" を書く JSON より短くなる（公式の説明では、トークンが最大 67% 少ない）。'
+    + '全体の枠を先に書き、中身を後の行で埋めるので、枠が先に出て、データが後から入る。一覧に無い部品や壊れた文は捨てて、残りを描く。\n\n'
+    + 'この見本は、その中心の「流れてくる途中の文を読み、届いた分から画面を組み立てる」部分を、自分で書いた小さな読み手（字句に分ける処理と構文解析）と DOM だけで作り直した。'
+    + 'AI の代わりに、用意した 3 つの見本の文を、トークンの目安 1 つずつ流す（速さは 30〜400 トークン/秒）。'
+    + '左に届いた文、右に組み立てた画面が出る。まだ届いていない名前は「待っています」の枠になり、その名前の行が届くと中身に変わる。届いている最中の部品は点線で囲む。'
+    + '棒グラフの棒は数が 1 つ届くたびに伸び、いちばん大きな数が届くと、ほかの棒が縮む。'
+    + '流し終わった後に「直しを頼む」を押すと、直す文だけが流れてくる。同じ名前の文は置き換え、新しい名前の文は足す。全部を書き直す量の 2〜5 割で済む。'
+    + '3 つ目の見本には、一覧に無い部品（Map）、括弧の閉じ忘れ、どこからも使われない文が入っていて、誤りの文だけを飛ばして残りを描く様子が見える。'
+    + '流し終わった後は、左の文を手で書き換えると、その場で画面が変わる。\n\n'
+    + '確かめたこと（テストと、画面を出さない Chrome で測った値）: 3 つの見本と直しの文を、1 字目から最後まで 1 字ずつ切って読ませても、わざと入れた閉じ忘れ以外の誤りは 1 度も出ず、書き終えた文の数は減らなかった。'
+    + '画面に出た部分を、この書き方と、JSON（部品ごとに type と props を書き、数字の欄や予定の 1 つずつを名前付きの項目にした形）で書いて比べると、この見本では、トークンの目安で 12〜23%、字数で 27〜38% 少なかった。'
+    + '文の部分はどちらで書いても同じ量になるので、日本語の文が多い画面では差が小さく、公式の 67% には届かない。'
+    + '515 字の文を読んで木にするのは 1 回約 0.02〜0.03 ms で、画面の書き換えと数字の更新まで含めても 1 回 1 ms に収まった（Chrome）。\n\n'
+    + '再現できていない所: 本物の AI は呼ばず、用意した文を流すだけである。'
+    + '書き方は OpenUI Lang の一部（文字列・数・並び・名前・部品）に似せた自前のもので、本物の文法（$ で始まる状態、@ で始まる関数、操作、データの問い合わせ）は無い。'
+    + '部品の一覧から AI への指示文を作る機能と、流れている途中で誤りを直す仕組み（Gateway）も無い。部品は 10 種類だけで、見た目も自分で決めた。'
+    + 'トークンの数は、英字 8 字・数字 3 桁・かな 2 字・漢字 1 字・記号 2 字までを 1 つと数えた目安で、本物のモデルの数え方とは違う。',
+  p: '届く途中の文を読む: 文字列の「"」が閉じていない、括弧が閉じていない、名前の途中、といった「まだ届いていないだけ」の状態は誤りにせず、途中の印を付けて、そこまでの値で描く。'
+    + '括弧の閉じ忘れが次の文を飲み込まないように、行の頭に「名前 =」が来たら、そこで前の文を打ち切る（式の中に = は出てこないので、行の頭の「名前 =」は必ず新しい文の始まりと分かる）。'
+    + '名前は後から書いてよいので、root からたどるときに、まだ無い名前は「待っている」として枠だけを出す。'
+    + '同じ名前を 2 回書くと後の文が勝つので、直しの差分は、同じ名前の行を差し替えるだけでつながる。'
+    + '画面は毎回作り直さず、前の DOM と新しく作った DOM を比べて、変わった属性と文字だけを書き換える。部品には「種類:名前」の印を付け、間に部品が差し込まれても後ろの部品を作り直さない。'
+    + 'そのため、棒の幅（CSS の変数 --w）の変化が transition で動き、初めて出た部品は @starting-style で下から浮かび上がる。'
+    + '届いた文は textContent で入れ、HTML としては読まない。',
+  refs: [
+    { title: 'thesysdev/openui（GitHub）', url: 'https://github.com/thesysdev/openui' },
+    { title: 'OpenUI Lang: a compact language for Generative UI（OpenUI の説明）', url: 'https://www.openui.com/docs/openui-lang' },
+    { title: '@openuidev/lang-core（読み手と、差分をつなぐ関数の説明）', url: 'https://github.com/thesysdev/openui/tree/main/packages/lang-core' },
+    { title: 'GitHub のトレンド（1 日）', url: 'https://github.com/trending?since=daily' },
+  ],
+  html: `<div class="wrap">
+  <div class="bar">
+    <label>見本 <select id="sample"><option value="0">売上の報告</option><option value="1">問い合わせの受付</option><option value="2">旅の予定（誤りを含む）</option></select></label>
+    <label>速さ <select id="rate"><option value="30">30 トークン/秒</option><option value="60" selected>60 トークン/秒</option><option value="120">120 トークン/秒</option><option value="400">400 トークン/秒</option></select></label>
+    <button type="button" id="play">最初から流す</button>
+    <button type="button" id="all">最後まで一度に</button>
+    <button type="button" id="fix" disabled>直しを頼む（差分だけ届く）</button>
+  </div>
+  <p id="ask" class="ask"></p>
+  <div class="main">
+    <section class="pane">
+      <label for="src" id="srcLabel" class="lbl">AI から届いている文</label>
+      <textarea id="src" spellcheck="false" autocomplete="off" readonly></textarea>
+      <div class="prog"><label for="prog">届いた量</label><progress id="prog" value="0" max="1"></progress></div>
+    </section>
+    <section class="pane" aria-labelledby="uiLabel">
+      <h2 id="uiLabel" class="lbl">届いた分から組み立てた画面</h2>
+      <div id="ui" class="ui"></div>
+    </section>
+  </div>
+  <p id="state" class="state" aria-live="polite"></p>
+  <div class="info">
+    <dl class="meas">
+      <dt>文</dt><dd id="mStmt">—</dd>
+      <dt>まだ届いていない部品</dt><dd id="mWait">—</dd>
+      <dt>一覧に無い部品</dt><dd id="mUnknown">—</dd>
+      <dt>使われていない文</dt><dd id="mOrphan">—</dd>
+      <dt>この書き方</dt><dd id="mOwn">—</dd>
+      <dt>同じ画面の JSON</dt><dd id="mJson">—</dd>
+      <dt>JSON より少ない割合</dt><dd id="mSave">—</dd>
+      <dt>直し</dt><dd id="mPatch">—</dd>
+    </dl>
+    <div>
+      <h2 class="lbl">誤り（その文だけ飛ばして、残りを描きます）</h2>
+      <ul id="errs" class="errs"></ul>
+    </div>
+  </div>
+  <details class="jsonbox"><summary>同じ画面を JSON で書いたもの</summary><pre id="json"></pre></details>
+  <p class="note">書き方: 1 行に「名前 = 部品(引数, …)」を 1 つ書きます。引数には名前を付けず、決まった順番に並べます。
+    まだ書いていない名前を先に使ってよく、その名前の行が届いたときに埋まります。流し終わった後に左の文を書き換えると、その場で画面が変わります。
+    トークンの数は、英字 8 字・数字 3 桁・かな 2 字・漢字 1 字・記号 2 字までを 1 つと数えた目安です。</p>
+  <p class="note">使える部品: <span id="parts"></span></p>
+</div>`,
+  css: `:root { color-scheme: light dark; --bg: light-dark(#fbfbfc, #16181d); --ink: light-dark(#1d2129, #e6e8ec); --ink2: light-dark(#5c6370, #a3a9b4); --line: light-dark(#ced4da, #3d434c); --panel: light-dark(#ffffff, #1e2127); --soft: light-dark(#f1f3f5, #262a31); --acc: light-dark(#1971c2, #74c0fc); --warn: light-dark(#e8590c, #ffa94d); --ok: light-dark(#2f9e44, #69db7c); --bad: light-dark(#c92a2a, #ff8787); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+.wrap { display: grid; gap: 8px; padding: 10px; grid-template-columns: minmax(0, 1fr); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+select, button, textarea { font: inherit; max-inline-size: 100%; }
+button { padding: 2px 10px; }
+.ask { margin: 0; color: var(--ink2); min-block-size: 1.5em; }
+.main { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .main { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.pane { display: grid; gap: 4px; align-content: start; min-inline-size: 0; }
+.lbl { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink2); }
+#src { box-sizing: border-box; inline-size: 100%; block-size: 24em; resize: vertical; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: 12px/1.55 ui-monospace, Consolas, monospace; }
+.prog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; color: var(--ink2); }
+.prog progress { inline-size: 100%; accent-color: var(--acc); }
+.ui { box-sizing: border-box; min-block-size: 24em; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: auto; font-size: 14px; }
+.state { margin: 0; min-block-size: 1.5em; font-size: 13px; }
+.info { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); font-size: 13px; }
+@media (min-width: 760px) { .info { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.meas { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.meas dt { color: var(--ink2); }
+.meas dd { margin: 0; overflow-wrap: anywhere; }
+.errs { margin: 4px 0 0; padding-inline-start: 1.2em; color: var(--bad); }
+.errs li.none { color: var(--ink2); list-style: none; margin-inline-start: -1.2em; }
+.jsonbox summary { cursor: pointer; font-size: 13px; }
+.jsonbox pre { margin: 4px 0 0; max-block-size: 16em; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: 11px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { margin: 0; font-size: 12px; color: var(--ink2); }
+#parts { font-family: ui-monospace, Consolas, monospace; }
+
+/* ---- 組み立てる部品（大きさは em で書き、一覧の小窓では .ui の文字の大きさだけを変える） ---- */
+.g { opacity: 1; translate: 0; transition: opacity 0.35s ease-out, translate 0.35s ease-out, outline-color 0.3s; outline: 1px dashed transparent; outline-offset: 3px; border-radius: 4px; }
+@starting-style { .g { opacity: 0; translate: 0 6px; } }
+.g-part { outline-color: var(--acc); }
+.g-stack { display: grid; gap: 0.9em; }
+.g-row { display: grid; gap: 0.9em; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr)); }
+.g-title h3 { margin: 0; font-size: 1.3em; line-height: 1.35; }
+.g-title p { margin: 0.15em 0 0; color: var(--ink2); font-size: 0.93em; }
+.g-stats { display: grid; gap: 0.6em; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }
+.g-stat { display: grid; gap: 0.1em; padding: 0.55em 0.75em; border-radius: 6px; background: var(--soft); }
+.g-stat-l, .g-stat-d { font-size: 0.86em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.g-stat-v { font-size: 1.3em; font-variant-numeric: tabular-nums; }
+.g-bars { margin: 0; display: grid; gap: 0.3em; }
+.g-bars figcaption { font-size: 0.93em; font-weight: 600; }
+.g-bar { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 3.5em; gap: 0.6em; align-items: center; font-size: 0.86em; }
+.g-bar-t { block-size: 0.9em; border-radius: 3px; background: var(--soft); overflow: hidden; }
+.g-bar-t i { display: block; block-size: 100%; inline-size: var(--w, 0%); background: var(--acc); transition: inline-size 0.4s ease-out; }
+@starting-style { .g-bar-t i { inline-size: 0; } }
+.g-bar-v { text-align: end; font-variant-numeric: tabular-nums; }
+.g-table { overflow-x: auto; }
+.g-table table { border-collapse: collapse; inline-size: 100%; font-size: 0.93em; }
+.g-table th, .g-table td { padding: 0.3em 0.6em; border-block-end: 1px solid var(--line); text-align: start; }
+.g-table th { font-size: 0.92em; color: var(--ink2); font-weight: 600; }
+.g-table td.num, .g-table th.num { text-align: end; font-variant-numeric: tabular-nums; }
+.g-note { display: flex; gap: 0.6em; align-items: baseline; padding: 0.55em 0.75em; border-radius: 6px; border-inline-start: 4px solid var(--acc); background: var(--soft); font-size: 0.93em; }
+.g-note b { flex: none; font-size: 0.92em; }
+.g-note-warn { border-inline-start-color: var(--warn); }
+.g-note-ok { border-inline-start-color: var(--ok); }
+.g-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.3em; font-size: 0.93em; }
+.g-steps li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 0.6em; padding-inline-start: 0.6em; border-inline-start: 2px solid var(--line); }
+.g-time { color: var(--ink2); font-variant-numeric: tabular-nums; }
+.g-gauge { display: grid; gap: 0.15em; font-size: 0.93em; }
+.g-gauge meter { inline-size: 100%; }
+.g-gauge-v { font-size: 0.92em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.g-btns { display: flex; flex-wrap: wrap; gap: 0.45em; }
+.g-btns button { font-size: 0.93em; }
+.g-wait { padding: 1em 0.75em; border-radius: 6px; border: 1px dashed var(--line); background: var(--soft); color: var(--ink2); font-size: 0.86em; animation: g-wait 1.2s ease-in-out infinite alternate; }
+@keyframes g-wait { from { opacity: 0.45; } to { opacity: 1; } }
+.g-bad { padding: 0.55em 0.75em; border-radius: 6px; border: 1px solid var(--bad); color: var(--bad); font-size: 0.86em; }
+.g-text { margin: 0; }
+.g-empty { margin: 0; color: var(--ink2); font-size: 0.93em; }
+@media (prefers-reduced-motion: reduce) {
+  .g { translate: none; transition-duration: 0.1s; }
+  @starting-style { .g { translate: none; } }
+  .g-bar-t i { transition: none; }
+  .g-wait { animation-duration: 4s; }
+}
+
+/* ---- 一覧の小窓: 届く文と、組み立てた画面だけを並べる ---- */
+body.thumb { margin: 0; }
+body.thumb .wrap { padding: 0; gap: 0; }
+body.thumb .bar, body.thumb .ask, body.thumb .prog, body.thumb .lbl, body.thumb .state, body.thumb .info, body.thumb .jsonbox, body.thumb .note { display: none; }
+body.thumb .main { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0; }
+body.thumb .pane { gap: 0; }
+body.thumb #src { block-size: 100vh; resize: none; border-width: 0 1px 0 0; border-radius: 0; padding: 4px 6px; font-size: 8px; overflow: hidden; }
+body.thumb .ui { block-size: 100vh; min-block-size: 0; border: 0; border-radius: 0; padding: 6px 8px; overflow: hidden; font-size: 8.5px; }`,
+  core() {
+    // ---- 使える部品の一覧（名前 → 引数の名前。引数は順番どおりに並べて書く） ----
+    const GU_LIB = {
+      Stack: ['children'],
+      Row: ['children'],
+      Title: ['title', 'sub'],
+      Stats: ['items'],
+      Bars: ['title', 'labels', 'values', 'unit'],
+      Table: ['columns', 'rows'],
+      Note: ['kind', 'text'],
+      Steps: ['items'],
+      Gauge: ['label', 'value', 'max'],
+      Buttons: ['labels'],
+    };
+
+    // ---- 見本（AI が書いたことにする文。root を先に書き、中身は後の行で埋める） ----
+    const GU_SAMPLES = [
+      {
+        name: '売上の報告',
+        ask: '11 月の売上を、地域と商品ごとにまとめて',
+        text: [
+          'root = Stack([head, kpi, chart, tbl, act])',
+          'head = Title("11 月の売上の報告", "全店の合計です。差は 10 月と比べた値です")',
+          'kpi = Stats([["売上", "1,284 万円", "+8.2%"], ["注文", "3,912 件", "+5.1%"], ["1 件の平均", "3,282 円", "+2.9%"], ["返品", "41 件", "-12%"]])',
+          'chart = Bars("地域ごとの売上", ["北海道", "東北", "関東", "中部", "近畿", "中国・四国", "九州・沖縄"], [96, 74, 412, 198, 286, 88, 130], "万円")',
+          'tbl = Table(["商品", "売れた数", "売上（円）"], [["冬用の手袋", 612, 1468800], ["電気毛布", 238, 1666000], ["加湿器", 174, 1374600], ["マグカップ", 540, 702000]])',
+          'act = Buttons(["表を CSV で保存", "10 月と並べる"])',
+        ].join('\n') + '\n',
+        fix: '目標までの達成率と、在庫の注意も出して',
+        patch: [
+          'root = Stack([head, kpi, goal, warn, chart, tbl, act])',
+          'goal = Row([g1, g2])',
+          'g1 = Gauge("11 月の目標までの達成（万円）", 1284, 1500)',
+          'g2 = Gauge("今年の目標までの達成（万円）", 11640, 14000)',
+          'warn = Note("warn", "加湿器の在庫が、今の売れ方で残り 3 日分です")',
+        ].join('\n') + '\n',
+      },
+      {
+        name: '問い合わせの受付',
+        ask: '今日の問い合わせの受付状況を見せて',
+        text: [
+          'root = Stack([head, top, flow, list, act])',
+          'head = Title("問い合わせの受付状況", "12 月 6 日 12 時の時点")',
+          'top = Row([g1, g2])',
+          'g1 = Gauge("今日の対応済み（件）", 86, 120)',
+          'g2 = Gauge("24 時間以内に返信した割合（%）", 93, 100)',
+          'flow = Steps([["9:00", "受付を始める（夜の間に届いた 41 件）"], ["10:30", "「ログインできない」が増える（18 件）"], ["11:05", "原因が分かり、お知らせを出す"], ["11:40", "同じ件の問い合わせが止まる"]])',
+          'list = Table(["番号", "件名", "状態", "待ち（分）"], [["A-1042", "ログインできない", "対応中", 12], ["A-1043", "請求書の宛名を変えたい", "未着手", 35], ["A-1045", "パスワードの再設定メールが来ない", "対応中", 8], ["A-1047", "退会の手続き", "未着手", 52]])',
+          'act = Buttons(["自分に割り当てる", "まとめて返信"])',
+        ].join('\n') + '\n',
+        fix: 'ログインの件は返信が済んだので、表を待ちの長い順にして',
+        patch: [
+          'root = Stack([head, done, top, flow, list, act])',
+          'done = Note("ok", "ログインの件（A-1042・A-1045）は、2 件とも返信しました")',
+          'list = Table(["番号", "件名", "状態", "待ち（分）"], [["A-1047", "退会の手続き", "未着手", 52], ["A-1043", "請求書の宛名を変えたい", "未着手", 35], ["A-1042", "ログインできない", "済み", 0], ["A-1045", "パスワードの再設定メールが来ない", "済み", 0]])',
+        ].join('\n') + '\n',
+      },
+      {
+        name: '旅の予定（誤りを含む）',
+        ask: '京都に 1 泊 2 日で行く予定を作って',
+        text: [
+          'root = Stack([head, days, map, cost, memo])',
+          'head = Title("京都 1 泊 2 日の予定", "12 月 13 日（土）から 14 日（日）")',
+          'days = Row([d1, d2])',
+          'd1 = Steps([["9:30", "京都駅に着く"], ["10:00", "東寺"], ["12:30", "錦市場で昼ごはん"], ["15:00", "南禅寺と水路閣"], ["18:00", "宿に入る"]])',
+          'd2 = Steps([["8:00", "朝ごはん"], ["9:30", "伏見稲荷大社"], ["13:00", "宇治で抹茶"], ["16:30", "京都駅から帰る"]])',
+          'map = Map("京都駅", 15)',
+          'cost = Stats([["予算", "2 万 5 千円"], ["歩く距離", "約 14 km"], ["移動", "電車とバス"]]',
+          'memo = Note("info", "12 月の京都は、昼でも 10 度前後の日が多いです。歩く時間が長いので、底の厚い靴で")',
+          'extra = Title("使われない文", "root から指されていないので、画面に出ません")',
+        ].join('\n') + '\n',
+        fix: '地図の部品は使えないので外して。費用の行も直して',
+        patch: [
+          'root = Stack([head, days, cost, memo])',
+          'cost = Stats([["予算", "2 万 5 千円"], ["歩く距離", "約 14 km"], ["移動", "電車とバス"]])',
+        ].join('\n') + '\n',
+      },
+    ];
+
+    function guIsIdStart(c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c === '_'; }
+    function guIsDigit(c) { return c >= '0' && c <= '9'; }
+
+    // 字句に分ける。届いた所で切れた文字列には open、改行で切れた文字列には cut を付ける
+    function guLex(src) {
+      const toks = [];
+      const n = src.length;
+      let i = 0, line = 1;
+      while (i < n) {
+        const c = src[i];
+        if (c === '\n') { toks.push({ t: 'nl', line }); line++; i++; continue; }
+        if (c === ' ' || c === '\t' || c === '\r' || c === '　') { i++; continue; }
+        if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
+        if (c === '"') {
+          let j = i + 1, s = '', closed = false;
+          while (j < n && src[j] !== '\n') {
+            const d = src[j];
+            if (d === '"') { closed = true; j++; break; }
+            if (d === '\\') {
+              if (j + 1 >= n || src[j + 1] === '\n') { j++; continue; }   // 末尾の \ は次の字を待つ
+              const e = src[j + 1];
+              s += e === 'n' ? '\n' : e;
+              j += 2;
+              continue;
+            }
+            s += d;
+            j++;
+          }
+          toks.push({ t: 'str', v: s, open: !closed, cut: !closed && j < n, line });
+          i = j;
+          continue;
+        }
+        if (c === '-' && i + 1 === n) { toks.push({ t: 'num', v: NaN, open: true, line }); i++; continue; }   // 負の数の途中
+        if (guIsDigit(c) || (c === '-' && guIsDigit(src[i + 1]))) {
+          let j = i + 1;
+          while (j < n && (guIsDigit(src[j]) || src[j] === '.')) j++;
+          toks.push({ t: 'num', v: Number(src.slice(i, j)), line });
+          i = j;
+          continue;
+        }
+        if (guIsIdStart(c)) {
+          let j = i + 1;
+          while (j < n && (guIsIdStart(src[j]) || guIsDigit(src[j]))) j++;
+          toks.push({ t: 'id', v: src.slice(i, j), line });
+          i = j;
+          continue;
+        }
+        if (c === '=' || c === '(' || c === ')' || c === '[' || c === ']' || c === ',') { toks.push({ t: c, line }); i++; continue; }
+        toks.push({ t: 'bad', v: c, line });
+        i++;
+      }
+      return toks;
+    }
+
+    function guShow(t) {
+      if (t.t === 'str') return '"' + t.v + '"';
+      if (t.t === 'num') return String(t.v);
+      if (t.t === 'id' || t.t === 'bad') return '「' + t.v + '」';
+      if (t.t === 'nl') return '改行';
+      return '「' + t.t + '」';
+    }
+
+    // 文を読む。done が false のときは「まだ届く途中」とみなし、最後の文が閉じていなくても誤りにしない
+    function guParse(src, done) {
+      const toks = guLex(src);
+      const n = toks.length;
+      const stmts = [], errors = [];
+      let p = 0;
+      // 行の頭の「名前 =」は新しい文の始まり（式の中に = は出てこない）
+      const isStart = (q) => q + 1 < n && toks[q].t === 'id' && toks[q + 1].t === '=';
+      // 届く途中で、行の頭の名前が最後の字句のときは、次の文の始まりか、並びの続きかがまだ分からない
+      const maybeStart = (q) => !done && q === n - 1 && toks[q].t === 'id';
+      function fail(msg, t) { throw { gu: true, msg, line: t ? t.line : (n ? toks[n - 1].line : 1) }; }
+      // 改行を飛ばす。次の文の始まりの手前で止まり 1 を、始まりかもしれない所の手前で止まり 2 を返す
+      // （閉じ忘れの括弧が次の文を飲み込まないように）
+      function skipNl() {
+        while (p < n && toks[p].t === 'nl') {
+          if (isStart(p + 1)) return 1;
+          if (maybeStart(p + 1)) return 2;
+          p++;
+        }
+        return 0;
+      }
+      function list(close, open) {
+        const items = [];
+        const what = close === ')' ? '「(」' : '「[」';
+        for (;;) {
+          let b = skipNl();
+          if (b === 1) fail(what + 'が閉じていません', open);
+          if (b === 2 || p >= n) { if (done) fail(what + 'が閉じていません', open); return { items, partial: true }; }
+          if (toks[p].t === close) { p++; return { items, partial: false }; }
+          items.push(expr());
+          b = skipNl();
+          if (b === 1) fail(what + 'が閉じていません', open);
+          if (b === 2 || p >= n) { if (done) fail(what + 'が閉じていません', open); return { items, partial: true }; }
+          const u = toks[p];
+          if (u.t === ',') { p++; continue; }
+          if (u.t === close) { p++; return { items, partial: false }; }
+          fail('「,」か「' + close + '」が要ります（' + guShow(u) + 'がありました）', u);
+        }
+      }
+      function expr() {
+        const b = skipNl();
+        if (b === 1) return { k: 'cut' };
+        if (b === 2 || p >= n) return { k: 'pend' };
+        const t = toks[p];
+        p++;
+        if (t.t === 'str') {
+          if (t.cut || (t.open && done)) fail('文字列の「"」が閉じていません', t);
+          return { k: 'str', v: t.v, partial: t.open };
+        }
+        if (t.t === 'num') {
+          if (t.open) { if (done) fail('数が途中で終わっています', t); return { k: 'pend' }; }
+          if (Number.isNaN(t.v)) fail('数の書き方が違います', t);
+          return { k: 'num', v: t.v };
+        }
+        if (t.t === 'id') {
+          const nx = p < n ? toks[p] : null;
+          if (nx && nx.t === '(') {
+            p++;
+            const r = list(')', t);
+            return { k: 'call', name: t.v, args: r.items, partial: r.partial };
+          }
+          if (!nx && !done) return { k: 'pend', v: t.v };   // 名前の途中かもしれない
+          if (t.v === 'true' || t.v === 'false') return { k: 'bool', v: t.v === 'true' };
+          if (t.v === 'null') return { k: 'null' };
+          return { k: 'ref', name: t.v };
+        }
+        if (t.t === '[') {
+          const r = list(']', t);
+          return { k: 'arr', items: r.items, partial: r.partial };
+        }
+        fail('ここに' + guShow(t) + 'は書けません', t);
+      }
+      function hasPartial(e) {
+        if (e.k === 'pend' || e.partial) return true;
+        if (e.k === 'call') return e.args.some(hasPartial);
+        if (e.k === 'arr') return e.items.some(hasPartial);
+        return false;
+      }
+      while (p < n) {
+        if (toks[p].t === 'nl') { p++; continue; }
+        const p0 = p, t = toks[p];
+        try {
+          if (t.t !== 'id') fail('行の頭には「名前 =」を書きます（' + guShow(t) + 'がありました）', t);
+          if (p + 1 >= n) { if (done) fail('「' + t.v + '」の後に「=」がありません', t); p = n; break; }
+          if (toks[p + 1].t !== '=') fail('「' + t.v + '」の後に「=」が要ります', toks[p + 1]);
+          const name = t.v;
+          p += 2;
+          const e = expr();
+          if (e.k === 'cut') fail('「' + name + ' =」の後に中身がありません', t);
+          const end = p < n ? toks[p] : null;
+          if (end && end.t !== 'nl') fail('文の終わりに余分な' + guShow(end) + 'があります', end);
+          const part = hasPartial(e);
+          if (part && done) fail('「' + name + '」の文が途中で終わっています', t);
+          stmts.push({ name, line: t.line, expr: e, complete: !part && (end !== null || done) });
+        } catch (x) {
+          if (!x || !x.gu) throw x;
+          errors.push({ line: x.line, msg: x.msg });
+          if (p <= p0) p = p0 + 1;
+          while (p < n && !(toks[p].t === 'nl' && (isStart(p + 1) || maybeStart(p + 1)))) p++;
+        }
+      }
+      const defs = new Map();
+      for (const s of stmts) defs.set(s.name, s);   // 同じ名前は後の文が勝つ（直しの差分もこれで効く）
+      return { stmts, defs, errors };
+    }
+
+    // root からたどって木にする。まだ無い名前は wait、一覧に無い部品は unknown にする
+    function guBuild(src, done) {
+      const P = guParse(src, done);
+      const rootName = P.defs.has('root') ? 'root' : (P.stmts.length ? P.stmts[0].name : null);
+      const used = new Set(), waiting = new Set(), unknown = new Set(), loops = new Set();
+      const errors = P.errors.slice();
+      function res(e, stack) {
+        if (e.k === 'ref') {
+          const st = P.defs.get(e.name);
+          if (!st) { waiting.add(e.name); return { k: 'wait', name: e.name }; }
+          if (stack.indexOf(e.name) >= 0) {
+            if (!loops.has(e.name)) { loops.add(e.name); errors.push({ line: st.line, msg: '「' + e.name + '」が自分自身を中に含んでいます' }); }
+            return { k: 'loop', name: e.name };
+          }
+          used.add(e.name);
+          const r = res(st.expr, stack.concat([e.name]));
+          return Object.assign({}, r, { from: e.name, partial: !!r.partial || !st.complete });
+        }
+        if (e.k === 'call') {
+          const spec = Object.prototype.hasOwnProperty.call(GU_LIB, e.name) ? GU_LIB[e.name] : null;
+          if (!spec) { unknown.add(e.name); return { k: 'unknown', name: e.name, partial: !!e.partial }; }
+          const props = {};
+          for (let i = 0; i < spec.length; i++) props[spec[i]] = i < e.args.length ? res(e.args[i], stack) : null;
+          return { k: 'comp', name: e.name, props, partial: !!e.partial };
+        }
+        if (e.k === 'arr') return { k: 'arr', items: e.items.map((x) => res(x, stack)), partial: !!e.partial };
+        return e;
+      }
+      let tree = null;
+      if (rootName) {
+        used.add(rootName);
+        const st = P.defs.get(rootName);
+        const r = res(st.expr, [rootName]);
+        tree = Object.assign({}, r, { from: rootName, partial: !!r.partial || !st.complete });
+      }
+      const orphan = [];
+      for (const name of P.defs.keys()) if (!used.has(name)) orphan.push(name);
+      return {
+        tree, root: rootName,
+        stmts: P.stmts.length,
+        partial: P.stmts.filter((s) => !s.complete).length,
+        waiting: Array.from(waiting), unknown: Array.from(unknown), orphan, errors,
+      };
+    }
+
+    // JSON では、並びの 1 つずつを名前付きの項目にする部品（よくある JSON の画面の書き方に合わせる）
+    const GU_ITEMS = { Stats: ['label', 'value', 'delta'], Steps: ['time', 'text'] };
+
+    // 同じ画面を、よくある JSON の形（type と props）で書いたもの。数を比べるために使う
+    function guToJSON(node) {
+      if (!node) return undefined;
+      if (node.k === 'comp') {
+        const props = {};
+        for (const key of Object.keys(node.props)) {
+          let v = guToJSON(node.props[key]);
+          const f = GU_ITEMS[node.name];
+          if (f && key === 'items' && Array.isArray(v)) {
+            v = v.map((it) => {
+              if (!Array.isArray(it)) return it;
+              const o = {};
+              for (let i = 0; i < f.length && i < it.length; i++) o[f[i]] = it[i];
+              return o;
+            });
+          }
+          if (v !== undefined) props[key] = v;
+        }
+        return { type: node.name, props };
+      }
+      if (node.k === 'arr') return node.items.map((x) => guToJSON(x)).filter((v) => v !== undefined);
+      if (node.k === 'str' || node.k === 'num' || node.k === 'bool') return node.v;
+      if (node.k === 'null') return null;
+      if (node.k === 'unknown') return { type: node.name };
+      return undefined;   // wait・pend・loop
+    }
+
+    // 木を、この書き方の文に戻す（画面に出た部分だけ。root から順に、名前の付いた部品を 1 行ずつ）
+    function guToLang(tree) {
+      if (!tree) return '';
+      const out = [], queue = [tree], seen = new Set([tree.from || 'root']);
+      function body(n, top) {
+        if (n.from && !top) {
+          if (!seen.has(n.from)) { seen.add(n.from); queue.push(n); }
+          return n.from;
+        }
+        if (n.k === 'comp') {
+          const args = GU_LIB[n.name].map((key) => (n.props[key] ? body(n.props[key], false) : undefined));
+          while (args.length && args[args.length - 1] === undefined) args.pop();
+          return n.name + '(' + args.map((a) => (a === undefined ? 'null' : a)).join(', ') + ')';
+        }
+        if (n.k === 'arr') return '[' + n.items.map((x) => body(x, false)).filter((x) => x !== undefined).join(', ') + ']';
+        if (n.k === 'str') return JSON.stringify(n.v);
+        if (n.k === 'num' || n.k === 'bool') return String(n.v);
+        if (n.k === 'null') return 'null';
+        if (n.k === 'unknown') return n.name + '()';
+        return undefined;   // wait・pend・loop
+      }
+      while (queue.length) {
+        const n = queue.shift();
+        const b = body(n, true);
+        if (b !== undefined) out.push((n.from || 'root') + ' = ' + b);
+      }
+      return out.length ? out.join('\n') + '\n' : '';
+    }
+
+    // トークンの目安:英字 8 字・数字 3 桁・かな 2 字・漢字 1 字・記号 2 字までを 1 つと数える
+    const GU_PIECE = /[ ]?[A-Za-z_]{1,8}|\d{1,3}|[\p{Script=Hiragana}\p{Script=Katakana}ー]{1,2}|\p{Script=Han}|\n|[ \t]+|[^\s\p{L}\p{N}]{1,2}|[\s\S]/gu;
+    function guPieces(s) { return s.match(GU_PIECE) || []; }
+    function guTokens(s) { return guPieces(s).length; }
+
+    // 文ごとに切り分ける（行の頭の「名前 =」から、次の文の手前まで）
+    function guSplit(src) {
+      const out = [];
+      let cur = null;
+      for (const ln of src.split('\n')) {
+        const m = /^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(ln);
+        if (m) { cur = { name: m[1], text: ln }; out.push(cur); }
+        else if (cur) cur.text += '\n' + ln;
+        else if (ln.trim()) out.push({ name: null, text: ln });
+      }
+      for (const s of out) s.text = s.text.replace(/\s+$/, '');
+      return out;
+    }
+
+    // 直しの差分をつなぐ: 同じ名前の文は差分の方に置き換え、新しい名前の文は最後に足す
+    function guMerge(base, patch) {
+      const a = guSplit(base), b = guSplit(patch);
+      const byName = new Map();
+      for (const s of b) if (s.name) byName.set(s.name, s.text);
+      const out = [], seen = new Set();
+      for (const s of a) {
+        if (s.name && byName.has(s.name)) {
+          if (!seen.has(s.name)) { out.push(byName.get(s.name)); seen.add(s.name); }
+        } else out.push(s.text);
+      }
+      for (const s of b) if (s.name && !seen.has(s.name)) { out.push(byName.get(s.name)); seen.add(s.name); }
+      return out.join('\n') + '\n';
+    }
+
+    // 差分を受け取っている途中の文: 届き終えた行はつなぐ。届いている最中の行は、新しい名前なら最後に置き、
+    // 前からある名前なら、その行が届き終えるまで前の文のままにする（root の行の途中で、後ろの部品が消えないように）
+    function guPatchView(base, got) {
+      const cut = got.lastIndexOf('\n') + 1;
+      const merged = guMerge(base, got.slice(0, cut));
+      const tail = got.slice(cut);
+      const m = /^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(tail);
+      if (m && guSplit(merged).some((s) => s.name === m[1])) return merged;
+      return merged + tail;
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const srcEl = $('src'), ui = $('ui'), prog = $('prog'), say = $('state');
+    const thumb = !!window.THUMB;
+    if (thumb) document.body.classList.add('thumb');
+
+    // ---- 部品を作る（文字はすべて textContent で入れ、届いた文を HTML としては読まない） ----
+    function h(tag, cls, text) {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text !== undefined && text !== null) el.textContent = String(text);
+      return el;
+    }
+    // 値を取り出す（文字・数・並び。待っている名前や届く途中の名前は undefined）
+    function val(n) {
+      if (!n) return undefined;
+      if (n.k === 'str' || n.k === 'num' || n.k === 'bool') return n.v;
+      if (n.k === 'arr') return n.items.map(val);
+      return undefined;
+    }
+    function kids(n) { return n && n.k === 'arr' ? n.items : []; }
+    function arr(v) { return Array.isArray(v) ? v : []; }
+    function fmt(v) { return typeof v === 'number' ? v.toLocaleString('ja-JP') : (v === undefined || v === null ? '' : String(v)); }
+
+    const PARTS = {
+      Stack(p) {
+        const el = h('div', 'g-stack');
+        for (const c of kids(p.children)) { const r = render(c); if (r) el.append(r); }
+        return el;
+      },
+      Row(p) {
+        const el = h('div', 'g-row');
+        for (const c of kids(p.children)) { const r = render(c); if (r) el.append(r); }
+        return el;
+      },
+      Title(p) {
+        const el = h('header', 'g-title');
+        el.append(h('h3', '', fmt(val(p.title))));
+        const s = val(p.sub);
+        if (s !== undefined) el.append(h('p', '', fmt(s)));
+        return el;
+      },
+      Stats(p) {
+        const el = h('div', 'g-stats');
+        for (const it of arr(val(p.items))) {
+          if (!Array.isArray(it)) continue;
+          const c = h('div', 'g-stat');
+          c.append(h('span', 'g-stat-l', fmt(it[0])), h('strong', 'g-stat-v', fmt(it[1])));
+          if (it[2] !== undefined && it[2] !== '') c.append(h('span', 'g-stat-d', fmt(it[2])));
+          el.append(c);
+        }
+        return el;
+      },
+      Bars(p) {
+        const el = h('figure', 'g-bars');
+        const title = val(p.title), unit = val(p.unit);
+        const labels = arr(val(p.labels)), values = arr(val(p.values));
+        el.append(h('figcaption', '', fmt(title) + (unit ? '（' + unit + '）' : '')));
+        let max = 1;
+        for (const v of values) if (typeof v === 'number' && Math.abs(v) > max) max = Math.abs(v);
+        for (let i = 0; i < labels.length; i++) {
+          if (labels[i] === undefined) continue;
+          const v = values[i];
+          const row = h('div', 'g-bar');
+          const track = h('span', 'g-bar-t');
+          const fill = h('i');
+          fill.style.setProperty('--w', (typeof v === 'number' ? Math.max(0, v) / max * 100 : 0).toFixed(2) + '%');
+          track.append(fill);
+          row.append(h('span', 'g-bar-l', fmt(labels[i])), track, h('span', 'g-bar-v', typeof v === 'number' ? fmt(v) : '…'));
+          el.append(row);
+        }
+        return el;
+      },
+      Table(p) {
+        const box = h('div', 'g-table');
+        const t = h('table');
+        const cols = arr(val(p.columns)), rows = arr(val(p.rows));
+        // 数だけの列は、見出しも右に寄せる
+        const isNum = cols.map((_, i) => rows.some((r) => Array.isArray(r) && typeof r[i] === 'number')
+          && rows.every((r) => !Array.isArray(r) || r[i] === undefined || typeof r[i] === 'number'));
+        const head = h('tr');
+        cols.forEach((c, i) => { const th = h('th', isNum[i] ? 'num' : '', fmt(c)); th.scope = 'col'; head.append(th); });
+        const thead = h('thead');
+        thead.append(head);
+        const tb = h('tbody');
+        for (const r of rows) {
+          if (!Array.isArray(r)) continue;
+          const tr = h('tr');
+          for (let i = 0; i < Math.max(cols.length, r.length); i++) tr.append(h('td', typeof r[i] === 'number' ? 'num' : '', fmt(r[i])));
+          tb.append(tr);
+        }
+        t.append(thead, tb);
+        box.append(t);
+        return box;
+      },
+      Note(p) {
+        const kind = val(p.kind);
+        const k = kind === 'warn' ? 'warn' : kind === 'ok' ? 'ok' : 'info';
+        const el = h('div', 'g-note g-note-' + k);
+        el.setAttribute('role', 'note');
+        el.append(h('b', '', k === 'warn' ? '注意' : k === 'ok' ? '済み' : 'メモ'), h('span', '', fmt(val(p.text))));
+        return el;
+      },
+      Steps(p) {
+        const el = h('ol', 'g-steps');
+        for (const it of arr(val(p.items))) {
+          if (!Array.isArray(it)) continue;
+          const li = h('li');
+          li.append(h('span', 'g-time', fmt(it[0])), h('span', '', fmt(it[1])));
+          el.append(li);
+        }
+        return el;
+      },
+      Gauge(p) {
+        const label = val(p.label), v = val(p.value), mx = val(p.max);
+        const el = h('label', 'g-gauge');
+        const m = h('meter');
+        if (typeof mx === 'number' && mx > 0) m.max = mx;
+        if (typeof v === 'number') m.value = v;
+        let txt = '…';
+        if (typeof v === 'number') {
+          txt = fmt(v);
+          if (typeof mx === 'number' && mx > 0) txt += ' / ' + fmt(mx) + '（' + Math.round(v / mx * 100) + '%）';
+        }
+        el.append(h('span', '', fmt(label)), m, h('span', 'g-gauge-v', txt));
+        return el;
+      },
+      Buttons(p) {
+        const el = h('div', 'g-btns');
+        for (const v of arr(val(p.labels))) {
+          if (v === undefined) continue;
+          const b = h('button', '', fmt(v));
+          b.type = 'button';
+          el.append(b);
+        }
+        return el;
+      },
+    };
+
+    function render(n) {
+      if (!n) return null;
+      let el, key;
+      if (n.k === 'comp') {
+        el = PARTS[n.name](n.props);
+        if (n.partial) el.classList.add('g-part');
+        key = 'comp:' + n.name + ':' + (n.from || '');
+      } else if (n.k === 'wait' || (n.k === 'pend' && n.from)) {
+        // 名前の行がまだ無いときと、「chart = Ba」のように部品の名前が届く途中のときは、同じ枠を出し続ける
+        const name = n.k === 'wait' ? n.name : n.from;
+        el = h('div', 'g-wait', '「' + name + '」を待っています');
+        key = 'wait:' + name;
+      } else if (n.k === 'unknown') {
+        el = h('div', 'g-bad', '「' + n.name + '」は部品の一覧に無いので、描かずに飛ばしました');
+        key = 'unknown:' + n.name + ':' + (n.from || '');
+      } else if (n.k === 'loop') {
+        el = h('div', 'g-bad', '「' + n.name + '」は自分自身を含んでいるので、描きません');
+        key = 'loop:' + n.name;
+      } else if (n.k === 'str') {
+        el = h('p', 'g-text', n.v);
+        key = 'str:' + (n.from || '');
+      } else return null;
+      el.classList.add('g');
+      el.dataset.k = key;
+      return el;
+    }
+
+    // ---- 前の画面との差だけを書き換える（要素を使い回すので、幅の変化が transition で動く） ----
+    function morph(a, b) {
+      for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+      for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+      morphKids(a, b);
+    }
+    function morphKids(a, b) {
+      const bc = Array.from(b.childNodes);
+      // 印（data-k）の付いた部品は、印で前の要素を探す（間に部品が差し込まれても、後ろを作り直さない）
+      const keyed = new Map();
+      for (const x of Array.from(a.childNodes)) if (x.nodeType === 1 && x.dataset.k) keyed.set(x.dataset.k, x);
+      for (let i = 0; i < bc.length; i++) {
+        const y = bc[i], x = a.childNodes[i] || null;
+        const key = y.nodeType === 1 ? y.dataset.k : '';
+        if (key && keyed.has(key)) {
+          const m = keyed.get(key);
+          keyed.delete(key);
+          if (m !== x) a.insertBefore(m, x);
+          morph(m, y);
+          continue;
+        }
+        if (!x) { a.appendChild(y); continue; }
+        const xkey = x.nodeType === 1 ? (x.dataset.k || '') : '';
+        if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || xkey !== (key || '')) { a.insertBefore(y, x); continue; }
+        if (x.nodeType === 1) morph(x, y);
+        else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+      }
+      while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
+    }
+
+    // ---- 文を読み、画面と数字を更新する ----
+    function show(text, done) {
+      const R = guBuild(text, done);
+      const fresh = h('div');
+      const el = render(R.tree);
+      if (el) fresh.append(el);
+      else fresh.append(h('p', 'g-empty', text.trim() ? 'まだ画面に出せる部品がありません' : 'まだ何も届いていません'));
+      morphKids(ui, fresh);
+      $('mStmt').textContent = R.stmts + ' 文' + (R.partial ? '（うち届いている途中 ' + R.partial + '）' : '');
+      $('mWait').textContent = R.waiting.join('、') || 'なし';
+      $('mUnknown').textContent = R.unknown.join('、') || 'なし';
+      $('mOrphan').textContent = R.orphan.join('、') || 'なし';
+      const ul = $('errs');
+      ul.replaceChildren();
+      if (!R.errors.length) ul.append(h('li', 'none', 'なし'));
+      for (const e of R.errors) ul.append(h('li', '', e.line + ' 行目: ' + e.msg));
+      // 画面に出た部分を、この書き方と JSON で書いて比べる
+      const lang = guToLang(R.tree);
+      const jv = guToJSON(R.tree);
+      const json = jv === undefined ? '' : JSON.stringify(jv);
+      const a = guTokens(lang), b = guTokens(json);
+      $('mOwn').textContent = lang.length.toLocaleString('ja-JP') + ' 字・約 ' + a + ' トークン';
+      $('mJson').textContent = json.length.toLocaleString('ja-JP') + ' 字・約 ' + b + ' トークン';
+      $('mSave').textContent = b ? 'トークン ' + Math.round((1 - a / b) * 100) + '%・字数 ' + Math.round((1 - lang.length / json.length) * 100) + '%' : '—';
+      $('json').textContent = jv === undefined ? '' : JSON.stringify(jv, null, 1);
+      return R;
+    }
+
+    // ---- 流す（AI の代わりに、用意した文をトークンの目安ごとに少しずつ渡す） ----
+    let S = null, timer = 0, cur = '', patched = false, tIdx = 0;
+    function rate() { return thumb ? 140 : Number($('rate').value) || 60; }
+    function sample() { return GU_SAMPLES[Number($('sample').value) || 0]; }
+    function halt() { clearTimeout(timer); timer = 0; }
+    function setButtons() {
+      $('fix').disabled = !!S || patched || !cur;
+      $('all').disabled = !S;
+    }
+    function start(mode) {
+      halt();
+      const sm = sample();
+      const text = mode === 'patch' ? sm.patch : sm.text;
+      if (mode === 'text') { cur = ''; patched = false; $('mPatch').textContent = '—'; }
+      S = { mode, pieces: guPieces(text), i: 0, got: '', base: cur, last: performance.now(), acc: 0 };
+      srcEl.readOnly = true;
+      $('srcLabel').textContent = mode === 'patch' ? 'AI から届いている直しの差分' : 'AI から届いている文';
+      $('ask').textContent = '頼み: ' + (mode === 'patch' ? sm.fix : sm.ask);
+      prog.max = text.length;
+      prog.value = 0;
+      say.textContent = '';
+      setButtons();
+      step();
+    }
+    function step() {
+      timer = 0;
+      const now = performance.now();
+      S.acc += Math.min(0.5, (now - S.last) / 1000) * rate();
+      S.last = now;
+      let k = Math.floor(S.acc);
+      S.acc -= k;
+      if (S.i === 0) k = Math.max(1, k);
+      while (k-- > 0 && S.i < S.pieces.length) S.got += S.pieces[S.i++];
+      const end = S.i >= S.pieces.length;
+      srcEl.value = S.got;
+      srcEl.scrollTop = srcEl.scrollHeight;
+      prog.value = S.got.length;
+      if (S.mode === 'patch') {
+        show(guPatchView(S.base, S.got), end);
+        $('mPatch').textContent = '差分 約 ' + guTokens(S.got) + ' トークン';
+      } else show(S.got, end);
+      if (end) finish();
+      else timer = setTimeout(step, 40);
+    }
+    function finish() {
+      halt();
+      const mode = S.mode;
+      const patchTok = mode === 'patch' ? guTokens(S.got) : 0;
+      cur = mode === 'patch' ? guMerge(S.base, S.got) : S.got;
+      if (mode === 'patch') patched = true;
+      S = null;
+      srcEl.value = cur;
+      srcEl.readOnly = false;
+      $('srcLabel').textContent = mode === 'patch' ? '差分をつないだ後の文（書き換えられます）' : 'AI から届いた文（書き換えられます）';
+      const R = show(cur, true);
+      if (mode === 'patch') $('mPatch').textContent = '差分 約 ' + patchTok + ' トークン（全部を書き直すと約 ' + guTokens(cur) + ' トークン）';
+      say.textContent = (mode === 'patch' ? '直しをつなぎました。' : '画面ができました。')
+        + '文 ' + R.stmts + '、誤り ' + R.errors.length + '、一覧に無い部品 ' + R.unknown.length + '。';
+      setButtons();
+      if (thumb) {
+        // 一覧の小窓では、直し → 次の見本、を繰り返して見せる
+        timer = setTimeout(() => {
+          if (mode === 'text') start('patch');
+          else { tIdx = (tIdx + 1) % GU_SAMPLES.length; $('sample').value = String(tIdx); start('text'); }
+        }, mode === 'text' ? 1200 : 2600);
+      }
+    }
+
+    $('play').addEventListener('click', () => start('text'));
+    $('sample').addEventListener('change', () => start('text'));
+    $('fix').addEventListener('click', () => start('patch'));
+    $('all').addEventListener('click', () => {
+      if (!S) return;
+      halt();
+      S.i = S.pieces.length;
+      S.got = S.pieces.join('');
+      step();
+    });
+    // 流し終わった後は、手で書き換えるとその場で組み立て直す（書いている途中の行は誤りにしない）
+    srcEl.addEventListener('input', () => {
+      if (S) return;
+      cur = srcEl.value;
+      show(cur, false);
+      setButtons();
+    });
+    ui.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.g-btns button');
+      if (b) say.textContent = '「' + b.textContent + '」が押されました。この見本では、押されたことを知らせるだけです。';
+    });
+    $('parts').textContent = Object.keys(GU_LIB).map((k) => k + '(' + GU_LIB[k].join(', ') + ')').join('　');
+    start('text');
+  },
+});
