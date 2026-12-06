@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Debian の Hyprland に軽量な PCManFM と Swayimg を入れ、フォルダーと画像を開く既定にする。">
+<title>軽量なファイラーと画像ビューア ― AI コーディングノート</title>
+<style>
+body { margin: 0; font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 68rem; margin: auto; padding: 1.5rem 1rem 4rem; }
+h1, h2 { line-height: 1.25; }
+a { color: inherit; text-underline-offset: .18em; }
+section { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: .65rem; }
+.meta, figcaption { color: var(--ink-2); }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+figure { margin: 0; }
+img { display: block; box-sizing: border-box; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { padding-top: .35rem; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--rule); text-align: left; padding: .35em .75em; }
+pre { padding: .8em; background: var(--paper-2); overflow-x: auto; }
+kbd, code { overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート一覧</a></p>
+<p class="meta">デスクトップ設定 · <time datetime="2026-12-07">2026 年 12 月 7 日</time></p>
+<h1>軽量なファイラーと画像ビューア</h1>
+<p>Debian のパッケージから PCManFM と Swayimg を導入し、Hyprland でフォルダーと画像を開く既定にした。画像を見るときにブラウザーを起動する必要はない。既存の Nautilus と Brave は削除せず、ウェブの関連付けも変更していない。</p>
+<section>
+<h2>使い方</h2>
+<ul>
+<li><kbd>Super</kbd> + <kbd>E</kbd> で PCManFM がホームを開く。</li>
+<li>PNG、JPEG、WebP、GIF、SVG、AVIF をダブルクリックすると Swayimg が開く。</li>
+<li>フォルダー内の画像を並べて見るには <code>swayimg -g ~/Pictures</code>。<kbd>Esc</kbd> で閉じる。</li>
+</ul>
+<div class="shots">
+<figure><img src="filer.png" alt="PCManFM が検証用フォルダーの画像ファイルをサムネイルで一覧表示"><figcaption>PCManFM。6 形式のサンプルをサムネイル表示。</figcaption></figure>
+<figure><img src="viewer.png" alt="Swayimg がダブルクリックした PNG と日本語のファイル名を表示"><figcaption>画像をダブルクリック。日本語のファイル名も表示。</figcaption></figure>
+<figure><img src="gallery.png" alt="Swayimg のギャラリーが画像 6 枚を 2 行で並べて表示"><figcaption>フォルダーを指定した Swayimg のギャラリー。</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>追加したもの</h2>
+<pre><code>sudo apt-get install --no-install-recommends --no-remove pcmanfm swayimg</code></pre>
+<p>この機種では依存込みで新規 12 パッケージ、ダウンロード量 1,395 kB、ディスク増分 5,724 kB。入れ替えや削除はない。PCManFM はファイル管理だけに使い、デスクトップ管理や常駐モードは設定していない。</p>
+<table>
+<thead><tr><th scope="col">アプリ（Debian 版）</th><th scope="col">パッケージ単体</th><th scope="col">検証時のプロセス RSS</th></tr></thead>
+<tbody>
+<tr><th scope="row">PCManFM 1.4.0-1</th><td>1,588 KiB</td><td>52,308 KiB</td></tr>
+<tr><th scope="row">Swayimg 3.8-1+b1</th><td>411 KiB</td><td>22,492 KiB</td></tr>
+</tbody>
+</table>
+<p>RSS は隔離した Wayland 環境で、6 ファイルの一覧と 640×400 の PNG をそれぞれ表示した時点の値。共有ライブラリーも含むプロセス単体の値で、起動時間や他アプリとの速度比較ではない。</p>
+</section>
+<section>
+<h2>設定と検証</h2>
+<p><code>~/.config/hyprland-mimeapps.list</code> で <code>inode/directory</code> と画像 6 形式を Hyprland だけ上書きした。<code>~/.config/swayimg/config</code> では、既定のフォントで四角になった日本語のファイル名に <code>Noto Sans Mono CJK JP</code> を使う。キー割り当てとヘルプは <code>~/.config/hypr/</code> にあり、変更した設定は dotfiles に記録した。</p>
+<p><code>Hyprland --verify-config</code> は本番用と dotfiles 用ともに成功。ライブの <code>hyprctl binds -j</code>、<code>xdg-mime query default</code> と <code>gio mime</code> でキーと関連付けを確認した。画像は Xvfb 上の labwc で両アプリを実際に開いたもの。<code>xdg-open</code> で空白を含むフォルダーを開き、日本語名の PNG をダブルクリック、他の 5 形式を <code>xdg-open</code> から開いた。全 6 形式で表示の中央画素をデコードした参照画像と照合した。ネットワーク越しのフォルダーと大量画像の性能は未検証。</p>
+</section>
+</main>
+</body>
+</html>
