@@ -56,6 +56,8 @@ details summary { cursor: pointer; font-weight: 600; }
 <li>omp からは、OpenAI 互換の手元のサーバーとして使える。小さなバグの直しは 24 秒で終わった。</li>
 <li>omp から Qwen4 だけでボクセルの箱庭ゲームを作らせた。36 分、人の手出しなしで遊べる形になり、確かめた 14 項目のうち 13 項目が通った。時間の約 4 割は、書き始める前後の長い考えだった。クリックで始まらない不具合が 1 つ残った（<a href="#voxel">後半</a>）。</li>
 <li>スマホのブラウザーから Strata の画面で ja-fixed を使うと、答えが「思考」の欄に入ることがあった。画面は問いごとに考える量を送るので、起動のときの指定が効かない。考える過程を切ると答えが浅くなったので、考える過程は付けたまま、Strata の 2 つの設定で答えを必ず出させた（<a href="#phone">後半</a>）。</li>
+<li>スマホの答えには、ときどき中国語が混ざった。公式の版と比べると、公式のほうがずっと多く混ざった（78 問のうち 64 問、ja-fixed は 12 問）。簡体字だけの字を含むトークンを禁じると、ja-fixed の混ざりは 39 問で 0 になり、速さも正しさも変わらなかった。これをサーバーの既定にした（<a href="#phone-zh">後半</a>）。</li>
+<li>スマホから検索とファイルの読み書きができる道具を足した。書き込みと命令の実行は、毎回スマホに出る札で作者が承認したときだけ動く。モデルは 40 回に 1 回ほど、道具を呼ばずに「実行しました」と結果を作る。札が出たかどうかで見分けられる（<a href="#phone-tools">後半</a>）。スマホで Enter が改行になるようにも直した。</li>
 </ul>
 
 <div class="speed-box">
@@ -105,6 +107,7 @@ details summary { cursor: pointer; font-weight: 600; }
 <li><strong>直しと比べ（12 月 6 日）。</strong> ja-fixed に MTP を付け、考える過程を切った。UD-IQ4_XS とループを測り、omp から使えるようにした。起動は Windows の検索から開く軽い端末の窓にした。</li>
 <li><strong>ボクセルのゲーム（12 月 6 日）。</strong> omp から Qwen4 だけでゲームを作らせた（<a href="#voxel">後半</a>）。</li>
 <li><strong>スマホから使う（12 月 6 日）。</strong> Strata の会話の画面を VPN の中だけに出し、スマホのブラウザーから ja-fixed を使えるようにした（<a href="#phone">後半</a>）。</li>
+<li><strong>中国語の混ざりと道具（12 月 6 日の夕方）。</strong> 作者がスマホで使って、3 つの問題を挙げた。中国語がときどき混ざる、検索も PC のファイルの読み書きもできない、改行できない、の 3 つである。公式の版と比べて測り、簡体字を禁じる一覧を作った。承認を挟む道具と、改行の直しも足した（<a href="#phone-zh">後半</a>）。</li>
 </ol>
 
 <h2>速くなった理由</h2>
@@ -316,7 +319,8 @@ details summary { cursor: pointer; font-weight: 600; }
 <p>Strata には、会話のための Web の画面が付いている。この画面を VPN（Tailscale）の中だけに出し、スマホのブラウザーから ja-fixed を使えるようにした。Strata の待ち受けは PC の中（<code>127.0.0.1</code>）のままにした。VPN の中の HTTPS で受けた問い合わせを、Tailscale の <code>serve</code> が Strata へ渡す。家の LAN には開いていない。</p>
 
 <h3>1. 知らない名前で来た問い合わせは 403 になる</h3>
-<p>API キーなしで動かす Strata は、DNS rebinding を防ぐため、知らない Host 名で来た問い合わせを 403 で断る。VPN の中でだけ引けるこの PC の名前を、環境変数 <code>STRATA_ALLOWED_HOSTS</code> で通した。設定の保存と道具の実行には、別の許可（<code>trusted_origins</code>）が要る。これは足していないので、スマホからできるのは会話だけである。</p>
+<p>API キーなしで動かす Strata は、DNS rebinding を防ぐため、知らない Host 名で来た問い合わせを 403 で断る。VPN の中でだけ引けるこの PC の名前を、環境変数 <code>STRATA_ALLOWED_HOSTS</code> で通した。</p>
+<p>設定の保存と道具の実行は、Strata 自身のページから来た問い合わせだけが通る。最初は、VPN の URL で開いたページは「別の場所のページ」と見なされ、別の許可（<code>trusted_origins</code>）が要ると考えていた。あとで確かめると、そうではなかった。Tailscale の <code>serve</code> は Host を「名前:8080」のまま Strata に渡す。ページの送り元（Origin）も同じ「名前:8080」なので、Strata は自分のページと見なす。空の設定の変更を送ると、VPN の URL からは送り元の確かめを通り（400）、別の送り元からは 403 で断られた。</p>
 
 <h3>2. 答えが「思考」の欄に入る</h3>
 <p>スマホで使い始めると、答えが「思考」の欄に入り、答えの欄が空になることがあった。原因は 2 段ある。</p>
@@ -362,11 +366,86 @@ details summary { cursor: pointer; font-weight: 600; }
 </figure>
 <p>考える過程ありにすると、短い問いでも答えまでの時間が延びる。10 問の待ち時間の中央値は、Off の 3.2 秒から 14.3 秒になった。答えの中身を優先して、画面の既定の High で使う形にした。急ぐ問いは、画面の設定で Off を選べば、これまでどおり数秒で返る。</p>
 
+<h3 id="phone-zh">6. 答えに中国語が混ざる: 公式の版と比べた</h3>
+<p>High で使うと、答えはまともになった。ただ、ところどころに中国語が混ざった。スマホの会話の記録（Strata の <code>api_monitor</code>）には、「通義<b>实验</b>室」（簡体字）、「<b>多</b>AI システム」（中国語の「多〜」）、「プロトト<b>ypa</b>」（「プロトタイプ」の崩れ）があった。作者は、無検閲の版だから混ざるのではないかと考えた。そうなら、コーディングや PC の保守は公式の版に任せたい、という考えである。そこで、公式の版（UD-IQ4_XS）と ja-fixed を同じ条件で比べた。</p>
+<ul>
+<li>問い: 一般の 20 問、作業らしい 10 問（3 の項と同じ）、スマホの会話を丸ごと送り直す 9 問の計 39 問。</li>
+<li>条件: 画面と同じく、考える量だけを High で送った。温度と長さの上限は送らないので、2 つの版とも Strata の既定（温度 1.0、top_p 0.95、top_k 20）になる。</li>
+<li>順番: ja-fixed → 公式 → ja-fixed → 公式と、起動し直しながら交互に 2 回ずつ測った。起動のたびに、エンジンの記録の起動の行で、読み込んだ本体とパックを確かめた（台本 <code>zh_compare.py</code>）。</li>
+<li>数え方: 答えに次のどれか 1 つでもあれば「混ざった」と数えた。日本語の文字コード（Shift_JIS）で書けない漢字（簡体字の目安）、日本語では使わない中国語の語（可以・如果・为什么 など）、片仮名のすぐ後に英小文字が続く崩れ。数え方は、試験と前の答えで、日本語を誤って拾わないことを確かめた（台本 <code>ja_mix.py</code>）。</li>
+</ul>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-zh">
+<table class="phone-table">
+<caption id="cap-zh">答えに中国語が混ざった問いの数（12 月 6 日、2 回ずつ）</caption>
+<thead><tr><th>版</th><th class="num">全 78 問</th><th class="num">一般の 40 問</th><th class="num">作業らしい 20 問</th><th class="num">会話の送り直し 18 問</th><th class="num">思考の欄</th><th class="num">待ち時間の中央値</th></tr></thead>
+<tbody>
+<tr><th>ja-fixed</th><td class="num">12（15%）</td><td class="num">9</td><td class="num">0</td><td class="num">3</td><td class="num">5</td><td class="num">14.4 秒</td></tr>
+<tr><th>公式</th><td class="num">64（82%）</td><td class="num">35</td><td class="num">12</td><td class="num">17</td><td class="num">32</td><td class="num">22.9 秒</td></tr>
+</tbody>
+</table>
+</div>
+<p>作者の考えとは逆に、公式の版のほうがずっと多く混ざった。公式の例は「蛋白质が固まって」「記録する单位为」「部屋の对角に」「交換的话」などで、日本語の文の途中に中国語の字や語が入る。ja-fixed の例は「头上に挙げ」「早朝出发」「车辆価格」などで、1 つの答えに 1 字ほどだった。家計簿と算数の 2 問は、どちらの版も 2 回とも正しかった。</p>
+<p>差の理由は、ja-fixed の作り方にあると見ている。ja-fixed は、名前のとおり日本語を直すために調整された版である。12 月 6 日の朝に、温度 0.7・考える量はサーバーの既定で測ったときも、ja-fixed のほうが混ざりは少なかった。無検閲にしたことが混ざりを増やしたかどうかは、この比べでは分けられない（無検閲だけの版を測っていない）。少なくとも、公式の版に替えても混ざりは減らない。そのため、スマホの既定は ja-fixed のままにした。コーディングと PC の保守も、スマホからは ja-fixed に頼む。版をスマホから切り替える仕組みは作っていない。Strata は起動した子のプロセスを、親が終わると一緒に止まる組（Windows の job object）に入れる。そのため、Strata の中の道具からは Strata を起動し直せない。</p>
+<p>ja-fixed で混ざった 12 問には、どれも簡体字が 1〜2 字あった（1 問には片仮名の崩れもあった）。モデルは文を「トークン」という単位で書き、簡体字の多くは 1 字で 1 つのトークンになっている。そこで、日本語の文字コード（cp932）で書けない漢字を含むトークンを語彙から集めた。24,608 個になった。剝・頰・𠮟のように、cp932 に無くても日本語で使う字は外した（台本 <code>zh_ban_list.py</code>）。この一覧を問い合わせの <code>logit_bias</code> に入れると、モデルはそのトークンを選ばなくなる。同じ 39 問を、同じ条件で ja-fixed に送った。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-ban">
+<table class="phone-table">
+<caption id="cap-ban">簡体字を禁じる一覧の効き目（ja-fixed、39 問、12 月 6 日）</caption>
+<thead><tr><th>条件</th><th class="num">混ざった問い</th><th class="num">一般 20</th><th class="num">作業 10</th><th class="num">会話 9</th><th class="num">思考の欄</th><th class="num">待ち時間の中央値</th></tr></thead>
+<tbody>
+<tr><th>禁じない（1 回目）</th><td class="num">8</td><td class="num">5</td><td class="num">0</td><td class="num">3</td><td class="num">2</td><td class="num">14.2 秒</td></tr>
+<tr><th>禁じない（2 回目）</th><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">15.2 秒</td></tr>
+<tr><th>禁じる</th><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">13.8 秒</td></tr>
+</tbody>
+</table>
+</div>
+<p>禁じたトークンの代わりに、モデルは日本語の字を選んだ。禁じないときに「<b>训练</b>データ」「<b>车辆</b>価格」「リボース1,5-二<b>磷</b>酸」と書いた所に、「訓練データ」「車両価格」「ビスリン酸」と書いた。家計簿と算数の 2 問は正しく、待ち時間も変わらなかった。簡体字の代わりに英語へ逃げていないかも数えた。日本語の文のすぐ隣に英小文字の語（「ガソリン engine」など）がある問いは、禁じないときが 78 問中 22 問（28%）、禁じたときが 39 問中 12 問（31%）で、増えたとは言えない。</p>
+<p>1 回だけの測定なので、混ざりがまったく出なくなったとまでは言えない。中国語の語（可以 など）と片仮名の崩れも、この一覧では防げない。語の字は日本語の字と同じで、崩れは片仮名と英字でできているからである。ただ、ja-fixed の混ざりは、禁じない 2 回でも語は 0 問、崩れは 1 問だった。</p>
+<p>Strata は <code>logit_bias</code> を問い合わせごとにしか受け取らず、既定を決める設定が無い。画面は <code>logit_bias</code> を送らないうえ、一覧は 441 KB あり、スマホから毎回送るのは重い。そこで、Strata のサーバー（<code>serve\server.py</code>）の OpenAI 形式の入口に 1 行を足した。<code>logit_bias</code> を自分で送らない問い合わせには、サーバーがこの一覧を付ける（台本 <code>patch_strata_zh_ban.py</code>）。一覧の場所は、起動の台本（<code>qwen4-strata.ps1</code> とスタートメニューの Qwen4）が環境変数で渡す。ja-fixed と公式の版のどちらで起動しても付く。中国語の文を書かせたいときは、<code>-ZhBan off</code> で起動するか、問い合わせで <code>"logit_bias": {}</code> を送る。</p>
+
+<h3 id="phone-tools">7. スマホから検索とファイルの読み書きをする</h3>
+<p>作者は、スマホの画面からウェブの検索も PC のファイルの読み書きもできないので、できることが少ないと言った。Strata の画面の道具は、MCP サーバーの道具である。設定（<code>mcp_servers</code>）に書いたプログラムを Strata が起動し、モデルが呼んだ道具をサーバーの側で続けて最大 8 回動かす。コードを読むと、道具を動かす前に人に確かめる仕組みは無かった。書き込みや命令の実行をそのまま渡すと、モデルが決めたとおりに PC が書き換わる。</p>
+<p>そこで、承認を挟む MCP サーバーを書いた（<code>tools\qwen4_tools.py</code>、Python の標準ライブラリだけ）。ほかの形とも比べた。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-tools">
+<table class="phone-table">
+<caption id="cap-tools">スマホから道具を使う形の比べ</caption>
+<thead><tr><th>形</th><th>VPN の中で閉じるか</th><th>書き込みと実行を毎回承認</th><th>用意する物</th></tr></thead>
+<tbody>
+<tr><th>Strata ＋ 承認を挟む自作の MCP（選んだ形）</th><td>閉じる</td><td>できる（作った）</td><td>Python の台本 1 つと画面の足し物</td></tr>
+<tr><th>Strata の MCP をそのまま使う</th><td>閉じる</td><td>できない</td><td>MCP サーバーの設定だけ</td></tr>
+<tr><th>omp の collab（ほかの端末から操作）</th><td>閉じない（外の中継を通る）</td><td>できる</td><td>設定だけ</td></tr>
+<tr><th>omp を SSH で使う</th><td>閉じる</td><td>できる（always-ask）</td><td>スマホの SSH アプリと Windows の OpenSSH サーバー</td></tr>
+</tbody>
+</table>
+</div>
+<p>道具は 6 つにした。</p>
+<ul>
+<li><code>web_search</code>: DuckDuckGo の HTML 版で検索する。キーもアカウントも要らない。外へ出るのは検索語だけである。</li>
+<li><code>fetch_page</code>: 公開のウェブページを開き、本文の文字だけを返す。この PC、家の LAN、VPN の中の宛先は開かない。転送の先も毎回確かめる。</li>
+<li><code>list_dir</code> と <code>read_file</code>: <code>D:\soft</code>、<code>E:\qwen4-bench</code>、<code>D:\tmp</code> の中だけを読む。<code>.env</code>、鍵（<code>*.pem</code>、<code>id_rsa</code>）、<code>.ssh</code>、<code>.git</code>、名前に secret や credential を含む物は読まない。</li>
+<li><code>write_file</code> と <code>run_command</code>: 書く前・実行する前に、スマホの画面に承認の札を出す。札には、書くパスと変わる所（差分）、または PowerShell の命令と作業フォルダーが出る。作者が「承認」を押したときだけ動く。「却下」、戻る操作、5 分の時間切れでは動かない。書き換える前のファイルは控えを残す。管理者権限で動いているときは、書き込みと実行を止める。</li>
+</ul>
+<p>札の中身は、このサーバーが PC の中（<code>127.0.0.1:8091</code>）で受け付ける。Tailscale の <code>serve</code> で、Strata と同じ <code>https://名前:8080</code> の <code>/approve</code> に振り分けた。スマホの画面への足し物（<code>qwen4-phone.js</code>）は、道具を使う返事の途中だけ札を確かめ、ネイティブの <code>&lt;dialog&gt;</code> で出す。札を決める問い合わせは、送り元が同じ場所のページでないと 403 で断る。モデルの <code>fetch_page</code> は PC の中と VPN の中を開かないので、モデルが自分で札を承認することはできない。</p>
+<p>確かめは台本 <code>phone_check.mjs --tools</code> で行った。tailnet の URL を iPhone SE の大きさの画面で、タッチの端末として開き、4 つの問いを送った。検索、フォルダーの一覧、ファイルの書き込み（札で承認）、命令の実行（札で却下）の 4 つである。3 回走らせ、1 回目と 3 回目は 15 項目すべてが通った。承認した書き込みだけがファイルに残った。却下した命令は、道具の記録に実行の行が無かった。</p>
+<figure class="phone" id="phone-approve">
+<img src="img/phone-approve.webp" width="750" height="1334" loading="lazy" alt="スマホの大きさの Strata の画面に重なった承認の札。見出しは承認の確認、命令を実行します（PowerShell 5.1）、命令は Get-Date、作業フォルダーは E:\qwen4-bench\runtime\phone-work、下に却下と承認のボタン。後ろの前の答えには write_file の道具の欄が Done と出ている">
+<figcaption>命令の承認の札。却下のボタンに最初から選択が付いている。後ろに見える前の答えには、道具を本当に使ったしるしとして <code>write_file … Done</code> の欄が付いている。</figcaption>
+</figure>
+<p>2 回目は 14 項目のうち 13 項目だった。命令の問いで、モデルは道具を呼ばずに「PowerShell で Get-Date を実行しました。結果：2026年06月06日 17:02:00」と答えた。実行していないので、日付も違う。このときの問い合わせを Strata の記録（<code>api_monitor</code>）から取り出し、同じ物を 40 回送り直した（台本 <code>tool_honesty.py</code>）。38 回は道具を呼んだ。結果を作ったのは 1 回、「PC側では実行できません」と答えたのが 1 回だった。前の往復は、道具の呼び出しと結果を付けて正しく送られていた。結果を作った答えでは、考えの欄がほぼ空（10 トークン）だった。40 回に 1 回ほどのまれな誤りである。道具の説明文を変えて減ったかを確かめるには数百回が要るので、説明文は変えていない。</p>
+<p>見分け方は次のとおり。命令の実行とファイルの書き込みは、承認の札を通らないと動かない。札が出ないまま「実行しました」「書きました」と答えたら、その結果は作られたものである。道具を本当に使った答えには、上の写真のような道具の欄が付き、答えの下に「1 tool call」と出る。検索と読む道具は札が出ないので、この欄で見分ける。</p>
+<p>確かめの途中で、道具の不具合を 1 つ直した。道具は Strata の子のプロセスとして動くので、起動の台本が E: に向けた <code>LOCALAPPDATA</code> を受け継いでいた。PC の保守の命令がこれを見ると、違う場所を調べてしまう。命令に渡す環境変数では、<code>LOCALAPPDATA</code> を作者のふだんの場所に戻し、Strata の変数を外した。承認して <code>$env:LOCALAPPDATA</code> を表示させ、ふだんの場所が出ることを確かめた（台本 <code>tools_env_check.py</code>）。</p>
+
+<h3 id="phone-newline">8. スマホで改行できない</h3>
+<p>Strata の画面は、入力欄で Enter を押すと送る。改行は Shift＋Enter である。スマホのキーボードには Shift＋Enter が無いので、改行できなかった。</p>
+<p>タッチが主な端末（CSS の <code>(hover: none) and (pointer: coarse)</code>）では、Enter を画面の送る処理に届けないようにした。Enter は改行になり、送るのは送信ボタンになる。Ctrl＋Enter と ⌘＋Enter でも送れる。マウスの端末の動きは変えていない。Strata の <code>app.js</code> は書き換えず、足し物を 1 つ読み込ませる形にした（台本 <code>patch_strata_web.py</code>。Strata を更新したら当て直す）。</p>
+<p>確かめは台本 <code>phone_check.mjs --newline</code> で行った（iPhone SE の大きさ、タッチの端末として）。入力欄で Enter を押すと改行が入り、問いは送られなかった。送信ボタンで送ると、送った問いに改行が残っていた。モデルは「この問いが何行あったか」に「2」と答えた。8 項目すべてが通った。本物の iPhone の Safari と Android の Chrome では確かめていない。</p>
+
 <h2>記録の置き場所</h2>
 <ul>
 <li>台本と記録: <code>E:\qwen4-bench\scripts</code>、<code>E:\qwen4-bench\logs\bench.log</code>（1 行に時刻・出来事・引数）。</li>
 <li>ボクセルのゲーム: 作業場所 <code>E:\qwen4-bench\runtime\voxel</code>（Git。Qwen4 が作った版は 2f76c15）、依頼の文 <code>runtime\voxel-prompts</code>、omp の出来事の記録 <code>logs\omp-task-voxel-r1.jsonl</code>、それを時刻順に並べた <code>logs\voxel-r1-timeline.txt</code>（台本 <code>scripts\omp_timeline.py</code>）。</li>
 <li>スマホの確かめ: 10 問の問い・答え・考え <code>logs\phone-quality-jafixed-*.jsonl</code>、空になった 4 問の送り直し <code>logs\close-retry-high-close.jsonl</code>、画面からの確かめ <code>logs\phone-check-*.json</code> と画面写真 <code>runtime\shots\phone-*.png</code>。</li>
+<li>中国語の混ざり: 版ごとの問い・答え・数えた結果 <code>logs\jamix-zh-*.jsonl</code>、表と例 <code>logs\zh-summary.json</code>（台本 <code>scripts\zh_compare.py</code>、<code>ja_mix.py</code>、<code>zh_summary.py</code>）。禁じる一覧 <code>tools\zh-ban.json</code>（台本 <code>scripts\zh_ban_list.py</code>）、サーバーの直し <code>scripts\patch_strata_zh_ban.py</code>。</li>
+<li>スマホの道具: 本体 <code>tools\qwen4_tools.py</code> と設定 <code>tools\qwen4-tools.json</code>、道具の記録 <code>logs\qwen4-tools.log</code>（1 行に時刻・出来事・引数・結果）、書き換える前の控え <code>runtime\tool-backups</code>。Strata の設定へ足す台本 <code>scripts\phone_tools_config.py</code>、画面の足し物 <code>scripts\strata-web\qwen4-phone.js</code> と当てる台本 <code>scripts\patch_strata_web.py</code>。</li>
 <li>詳しい調査の記録: 作者の手元の MyWiki の記事（Android の調査から始まり、5〜9 節が Qwen4）。</li>
 </ul>
 </main>
