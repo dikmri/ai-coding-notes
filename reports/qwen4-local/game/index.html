@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>土風 つちかぜ — 一人称ボクセルの箱庭</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="underwater" aria-hidden="true"></div>
+  <div id="hotbar" aria-hidden="true"></div>
+  <div id="blockName" aria-hidden="true"></div>
+  <div id="hint">
+    <h1>土風</h1>
+    <p class="sub">一人称ボクセルの箱庭</p>
+    <ul>
+      <li><b>クリック</b>で始まる（マウス固定）</li>
+      <li><b>WASD</b> 移動 / <b>Space</b> ジャンプ（水中では浮上）</li>
+      <li><b>左クリック</b> 破壊 / <b>右クリック</b> 設置</li>
+      <li><b>1〜9</b> か <b>ホイール</b> でブロックを選ぶ</li>
+      <li><b>Esc</b> でマウス解除</li>
+    </ul>
+    <p class="dev">開発用: window.game（player / getBlock / setBlock / selected）</p>
+  </div>
+  <div id="fallback"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
