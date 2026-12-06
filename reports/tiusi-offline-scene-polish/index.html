@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チー牛・オフライン：扉、舟、夕陽と 60 Hz</title>
+<style>
+body { margin:0; font:16px/1.65 system-ui,sans-serif; }
+main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); }
+header { border-bottom:1px solid var(--rule); }
+h1,h2,h3 { line-height:1.25; }
+h1 { font-size:clamp(1.7rem,4.5vw,3.2rem); margin:.35em 0; }
+h2 { margin-top:1.65em; }
+p { max-width:57rem; }
+a { color:inherit; text-underline-offset:.2em; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap:1rem; }
+figure { margin:0; border:1px solid var(--rule); }
+img { display:block; width:100%; height:auto; }
+figcaption { padding:.65rem .9rem; border-top:1px solid var(--rule); }
+.scroll { overflow:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+th,td { padding:.5rem .75rem; text-align:left; border:1px solid var(--rule); white-space:nowrap; }
+pre { overflow:auto; padding:.85rem; border:1px solid var(--rule); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+<a href="../">実験レポート一覧</a> ／ <a href="../tiusi-offline-visual-baseline/">灰鐘谷の初版と起動手順</a>
+<h1>チー牛・オフライン：扉、舟、夕陽と 60 Hz</h1>
+<p>景観の構図と素材は維持し、建物の開口、水面と舟の位置関係、カメラの露出を調整した。Linux の配布先は更新済み。<kbd>Super</kbd> + <kbd>Space</kbd> から <code>tiusi</code> を選べば起動できる。</p>
+</header>
+<section aria-labelledby="details">
+<h2 id="details">近くで確かめた修正</h2>
+<p>以下はゲームと同じレンダラーを Intel HD Graphics 520 に載せ、確認用カメラで撮影した 1280 × 720 の実描画。絵は加工していない。</p>
+<div class="grid">
+<figure><a href="img/door.png"><img src="img/door.png" width="1280" height="720" alt="土台に開口があり木の扉と石段が見える村の家"></a><figcaption><b>村の扉</b>　石の土台と横の木材に開口を作り、奥に扉枠と閉じた扉を配置。窓に重なっていた筋交いも整理した。</figcaption></figure>
+<figure><a href="img/keep.png"><img src="img/keep.png" width="1280" height="720" alt="石壁の内側に収まる砦の扉と地面につながる二段の石段"></a><figcaption><b>砦の扉</b>　台座・壁から開口を切り分け、石段から敷居までつないだ。</figcaption></figure>
+<figure><a href="img/boat.png"><img src="img/boat.png" width="1280" height="720" alt="川面の上に板張りの床と座席が見える木の舟、係留索と桟橋"></a><figcaption><b>渡し舟</b>　床の高さを水面下 2.5 cm から水面上 11 cm に変更。舟底は浸かり、係留索は桟橋の支柱に結ぶ。</figcaption></figure>
+<figure><a href="img/lens.png"><img src="img/lens.png" width="1280" height="720" alt="川岸から見た夕陽のにじみと光を反射する波"></a><figcaption><b>夕陽</b>　直射光にだけ弱いにじみと内面反射を加え、画面の周縁はわずかに落とした。山や屋根が太陽を遮ると、深度に応じてにじみも弱まる。</figcaption></figure>
+</div>
+<h3>通常アプリの画面</h3>
+<p>Xvfb 上で通常起動し、<kbd>1</kbd>〜<kbd>3</kbd> と <kbd>T</kbd> で切り替えた実画面：<a href="img/village.png">村</a> ／ <a href="img/crossing.png">渡し橋</a> ／ <a href="img/fortress-evening.png">夕方の砦</a>。</p>
+</section>
+<section aria-labelledby="implementation">
+<h2 id="implementation">画を暗くしながらフレームを軽くする</h2>
+<ul>
+<li>空・景物・水面を線形 HDR で合成し、最後に露出とトーンカーブを適用する。露出は昼 0.86、夕方 0.84 倍（それぞれ約 −0.22、−0.25 EV）。舟の縁などの半透明水面も線形空間で混ぜる。</li>
+<li>カメラ効果は全画面 1 パス。太陽の見え具合を確認する深度サンプルをピクセルごとではなく全画面三角形の頂点側で計算する。</li>
+<li>4× MSAA を外し、同じ解像度の高画質表示では輪郭だけを後段で平滑化する。高画質の内部解像度は 16:9 で最大 1280×720、軽量は 960×540。大きなウィンドウではシーンを補間拡大し、出力寸法分の重い景観シェーディングを避ける。</li>
+</ul>
+</section>
+<section aria-labelledby="timings">
+<h2 id="timings">この機体の 60 Hz 描画予算</h2>
+<p>Intel Core i5-6300U、Intel HD Graphics 520（SKL GT2）、Mesa 26.1.6。全て高画質、カメラ移動あり、各時刻の初回描画は予熱に含めた。解像度は出力寸法。1920 × 1080 でも内部は 1280 × 720。</p>
+<h3>実 GPU の処理時間</h3>
+<p>デスクトップを使わず、<code>/dev/dri/renderD128</code> の EGL pbuffer と <code>GL_TIME_ELAPSED</code> で測定。村・橋・砦 × 昼・夕方の各 90 枚。p99 は各条件のうち最大。同期時刻は CPU の送信と <code>glFinish()</code> を含むが、画面への提示は含まない。</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">出力</th><th scope="col">GPU p99</th><th scope="col">GPU 16.67 ms 超</th><th scope="col">CPU＋GPU p99</th><th scope="col">CPU＋GPU 16.67 ms 超</th></tr></thead>
+<tbody>
+<tr><th scope="row">1280×720</th><td>14.15 ms</td><td>0 / 540</td><td>17.47 ms</td><td>1 / 540</td></tr>
+<tr><th scope="row">1920×1080</th><td>10.82 ms</td><td>0 / 540</td><td>12.80 ms</td><td>0 / 540</td></tr>
+</tbody>
+</table></div>
+<p>1280×720 では高画質の輪郭フィルターも計測対象。実測は解像度だけでなく、フィルターの有無や GPU クロックの変動にも左右される。<a href="gpu-times.txt">GPU 計測ログ</a>。</p>
+<h3>VSync を要求した場合の間隔</h3>
+<p>同じ GPU で隔離した labwc / XWayland セッションを使用。送信とスワップを含むアプリ側の間隔を測り、25 ms 超を 60 Hz の 1.5 周期超として数えた。モニターの物理提示時間ではない。</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">出力・条件</th><th scope="col">平均 FPS</th><th scope="col">最長</th><th scope="col">25 ms 超</th></tr></thead>
+<tbody>
+<tr><th scope="row">1280×720・3 視点 × 昼夕</th><td>58.57〜59.22</td><td>21.84 ms</td><td>0 / 1,080</td></tr>
+<tr><th scope="row">1920×1080・村の夕方</th><td>59.01</td><td>23.04 ms</td><td>0 / 600</td></tr>
+</tbody>
+</table></div>
+<p>ネイティブ Wayland も別ビルドで確認したが、隔離セッションでは村 59.08、砦 58.83 FPS で明確な改善はなく、既存配布は引き続き X11/XWayland。実ディスプレイでの連続提示と予熱前のフレームには、この「25 ms 超なし」は適用できない。<a href="swap-times.txt">スワップ計測ログ</a>。</p>
+</section>
+<section aria-labelledby="checks">
+<h2 id="checks">再現と確認範囲</h2>
+<p>作業場所: <code>/home/dikmri/soft/ti-usi-offline</code>。以下は実ウィンドウ上のベンチコマンド。GPU 計測と同じサンプル数でなく、通常アプリの動くカメラと VSync を計測する。</p>
+<pre><code>cmake --build build --parallel
+cmake --install build --prefix dist
+./dist/tiusi_offline --size 1280x720 --view village --light day --quality high \
+  --benchmark 180 --benchmark-motion --benchmark-sync</code></pre>
+<ul>
+<li>Xvfb + xdotool で村・橋・砦の切り替え、夕方、軽量解像度への変更、リサイズ、高画質に戻して終了を確認。<code>MESA_DEBUG=1</code> で描画エラーなし。<code>--benchmark-sync</code> 単独とサンプル数 901 は拒否。</li>
+<li>村から橋を渡り砦中庭まで 413 点で歩行を確認。橋外の水面、欄干、宿、城壁、砦は引き続き通過不可。扉は景観の閉じた扉であり、入室機能は追加していない。</li>
+<li>Windows x64 は PE32+ へのクロスビルドまで。Windows と macOS での起動は未確認。</li>
+</ul>
+</section>
+</main>
+</body>
+</html>
