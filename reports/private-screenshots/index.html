@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Quickshell の上部バーで、Print と Super+Print で撮るときだけ地名と Wi-Fi 名を一般名に差し替える。">
+<title>スクリーンショットに地名と Wi-Fi 名を写さない ― AI コーディングノート</title>
+<style>
+body { margin: 0; font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 60rem; padding: 1.5rem 1rem 4rem; margin: auto; }
+h1, h2 { line-height: 1.25; }
+a { color: inherit; text-underline-offset: .18em; }
+section { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: .6rem; }
+.meta, figcaption { color: var(--ink-2); }
+figure { margin: 1.1rem 0; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { padding-top: .35rem; }
+kbd, code { border: 1px solid var(--rule); border-radius: .25rem; padding: .05em .25em; overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート一覧</a></p>
+<p class="meta">デスクトップ設定 · <time datetime="2026-12-06">2026 年 12 月 6 日</time></p>
+<h1>スクリーンショットに地名と Wi-Fi 名を写さない</h1>
+<p>通常は今までどおりに表示し、撮影直前だけ上部バーの地名を「天気」、接続中の SSID を「Wi-Fi」に置き換える。開いている予報の見出しも対象。天気・気温・時刻は残し、撮影後は元の表示に戻す。</p>
+<section>
+<h2>操作は従来どおり</h2>
+<ul>
+<li><kbd>Print</kbd>：選んだ範囲を画像としてクリップボードへ。選択中に <kbd>Esc</kbd> を押すと何も上書きしない。</li>
+<li><kbd>Super</kbd> + <kbd>Print</kbd>：画面全体を <code>~/Pictures/Screenshots/</code> に PNG で保存。</li>
+</ul>
+<p>対象はこの 2 つのキーと Quickshell の上部バー・予報。アプリの本文や他の撮影ツール、撮影済みの画像は加工しない。</p>
+</section>
+<section>
+<h2>画像で確認</h2>
+<p>下の画像は Xvfb 上の labwc と Quickshell で撮影。地名と Wi-Fi 名は検証用の架空の値で、実機のものではない。</p>
+<figure><img src="normal.png" alt="普段は検証用の地名 QAPrivateCity と Wi-Fi 名 QAPrivateWifi が表示される"><figcaption>普段の表示。</figcaption></figure>
+<figure><img src="capture.png" alt="撮影画像では地名と SSID が天気と Wi-Fi に置き換わる"><figcaption>保存された全画面 PNG の上部。</figcaption></figure>
+<figure><img src="popup.png" alt="撮影中、開いた予報の見出しにも地名がなく、天気と予報だけが残る"><figcaption>予報を開いたまま撮影した画像。</figcaption></figure>
+</section>
+<section>
+<h2>非公開表示を確認してから画像を渡す</h2>
+<p><code>hypr/hyprland.lua</code> のキー割り当てから <code>bin/private-screenshot</code> を呼ぶ。<code>quickshell/shell.qml</code> の IPC に撮影を依頼し、上部バーと開いている予報が非公開表示を描画するまで待つ。<code>grim</code> は一時ファイルに撮り、撮影後も同じ依頼が有効な場合だけ保存・コピーする。IPC 不達や描画が間に合わないときは無加工の画像に切り替えない。通常終了・失敗時は表示を戻し、呼び出しが途中で消えたときはバー側で 15 秒後に戻す。</p>
+<p><code>bash -n</code> と <code>Hyprland --verify-config</code> が成功。実機のバーで連続 2 回の描画確認・復帰を実行した。隔離環境では保存 PNG、範囲指定からのクリップボード PNG、Esc で既存の画像を維持すること、IPC 不達で保存しないこと、地名未設定・有線接続でも撮影できることを確認した。実機はモニター 1 台で検証した。</p>
+</section>
+</main>
+</body>
+</html>
