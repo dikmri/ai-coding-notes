@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>辺境の冒険者：広域マップの本編統合</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.65 system-ui, sans-serif; }
+  main { max-width: 74rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+  h1, h2, h3 { line-height: 1.25; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin: .35em 0; }
+  h2 { margin-top: 1.65em; }
+  p { margin: .5em 0 1em; }
+  a { color: inherit; text-underline-offset: .2em; }
+  header { border-bottom: 1px solid var(--rule); padding-bottom: 1.2rem; }
+  header > p { max-width: 52rem; }
+  .meta, figcaption, caption { color: var(--ink-2); }
+  nav { display: flex; gap: .45rem 1.15rem; flex-wrap: wrap; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .6em .75em; text-align: left; border: 1px solid var(--rule); }
+  thead { background: var(--card); }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+  .atlas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+  figure { margin: 0; border: 1px solid var(--rule); background: var(--card); }
+  figure a { display: block; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { border-top: 1px solid var(--rule); padding: .65em .9em; font-size: .94rem; }
+  figcaption b { color: var(--ink); }
+  pre { overflow-x: auto; border: 1px solid var(--rule); background: var(--card); padding: .9rem; }
+  code { font-size: .92em; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <a href="../">実験レポート一覧</a>
+  <p class="meta"><time datetime="2026-12-06">2026 年 12 月 6 日</time> ／ Rust・raylib</p>
+  <h1>広域マップを本編へ</h1>
+  <p>ノア村の東から歩いて屋外 5 地域をつなぎ、洞窟には連続回避できる戦闘床を設けた。どちらも通常起動から入れる。<code>--gate</code> は引き続き別の検証モード。</p>
+  <nav aria-label="レポート内の目次"><a href="#play">本編の実画面</a><a href="#atlas">全体マップ</a><a href="#implementation">統合の要点</a><a href="#verification">再現・検証</a></nav>
+</header>
+
+<section id="play" aria-labelledby="play-title">
+  <h2 id="play-title">本編の実画面</h2>
+  <p>「通常起動」は空のセーブから Xvfb 上で操作した画面。「場面指定」は同じ本編レンダラーに確認用の状態をセットした画面。</p>
+  <div class="grid">
+    <figure><a href="img/live-forest-arrival.png"><img src="img/live-forest-arrival.png" width="1440" height="900" alt="ノアの森の街道西端。プレイヤーが画面左寄りに立つ"></a><figcaption><b>森の入口・通常起動</b>　西端と村への帰り道を見せるため、カメラは左端で止まる。</figcaption></figure>
+    <figure><a href="img/live-forest-after.png"><img src="img/live-forest-after.png" width="1440" height="900" alt="森の分岐路の先。プレイヤーの照準が上を向く"></a><figcaption><b>森の分岐路・通常起動</b>　先へ歩くと視界が追従。画面上方へマウスを動かすと、照準も上を向く。</figcaption></figure>
+    <figure><a href="img/river-game.png"><img loading="lazy" src="img/river-game.png" width="1600" height="900" alt="せせらぎの川の木橋を渡るプレイヤー"></a><figcaption><b>せせらぎの川・場面指定</b>　水面を遮り、中央の街道橋と北の枝道橋で渡れる。</figcaption></figure>
+    <figure><a href="img/marsh-wisp.png"><img loading="lazy" src="img/marsh-wisp.png" width="1600" height="900" alt="灯火の湿原の木道。鬼火の射線が見える"></a><figcaption><b>灯火の湿原・場面指定</b>　木道と水域。鬼火の弾道の予兆も地形と一緒にスクロールする。</figcaption></figure>
+    <figure><a href="img/live-cave-retreat.png"><img loading="lazy" src="img/live-cave-retreat.png" width="1440" height="900" alt="洞窟の南口に近づき、引き返して村へと表示される"></a><figcaption><b>洞窟 B1-1・通常起動</b>　南側の退路は敵がいても使える。撤退操作後に村へ戻り、セーブを確認。</figcaption></figure>
+    <figure><a href="img/cave-sealed.png"><img loading="lazy" src="img/cave-sealed.png" width="1600" height="900" alt="洞窟第2室にある封印中の格子扉"></a><figcaption><b>洞窟 B1-2・場面指定</b>　先へ進む格子扉には封印の表示。退路と区別し、部屋の敵を倒すと開く。</figcaption></figure>
+    <figure><a href="img/live-cave-return.png"><img loading="lazy" src="img/live-cave-return.png" width="1440" height="900" alt="洞窟からノア村に戻ったプレイヤー"></a><figcaption><b>ノア村・通常起動</b>　村は従来の大きさと施設配置を維持。画面中央に収める。</figcaption></figure>
+  </div>
+</section>
+
+<section id="atlas" aria-labelledby="atlas-title">
+  <h2 id="atlas-title">全体マップ</h2>
+  <p>街道を東へ進むと 森 → 川 → 草原 → リーフ村 → 湿原。戻るときは西の街道口へ。画像は道や地形を俯瞰するための静止画。敵や扉、宝箱はゲーム内で別に描画する。</p>
+  <div class="grid atlas">
+    <figure><a href="img/village.webp"><img loading="lazy" src="img/village.webp" width="320" height="180" alt="ノア村の俯瞰"></a><figcaption>ノア村：東端の街道から出発</figcaption></figure>
+    <figure><a href="img/forest-wide.webp"><img loading="lazy" src="img/forest-wide.webp" width="768" height="512" alt="曲がった街道と北と南の枝道を持つ森"></a><figcaption>ノアの森：林を回る枝道</figcaption></figure>
+    <figure><a href="img/river-wide.webp"><img loading="lazy" src="img/river-wide.webp" width="768" height="512" alt="南北を流れる川と東西をつなぐ2本の橋"></a><figcaption>せせらぎの川：橋が 2 本</figcaption></figure>
+    <figure><a href="img/meadow-wide.webp"><img loading="lazy" src="img/meadow-wide.webp" width="768" height="512" alt="草原の街道と風車"></a><figcaption>風渡りの草原：風車と周回路</figcaption></figure>
+    <figure><a href="img/leaf-wide.webp"><img loading="lazy" src="img/leaf-wide.webp" width="768" height="512" alt="街道を挟んで家が並ぶリーフ村"></a><figcaption>リーフ村：家並みの間を抜ける</figcaption></figure>
+    <figure><a href="img/marsh-wide.webp"><img loading="lazy" src="img/marsh-wide.webp" width="768" height="512" alt="水域を避けて渡る湿原の木道"></a><figcaption>灯火の湿原：木道と篝火</figcaption></figure>
+    <figure><a href="img/cave-1.webp"><img loading="lazy" src="img/cave-1.webp" width="512" height="384" alt="南中央に入口のある洞窟第1室"></a><figcaption>洞窟 1 室目：南中央から入る</figcaption></figure>
+    <figure><a href="img/cave-2.webp"><img loading="lazy" src="img/cave-2.webp" width="512" height="384" alt="南西に入口のある洞窟第2室"></a><figcaption>洞窟 2 室目：南西から入る</figcaption></figure>
+    <figure><a href="img/cave-3.webp"><img loading="lazy" src="img/cave-3.webp" width="512" height="384" alt="南東に入口のある洞窟第3室"></a><figcaption>洞窟 3 室目：南東から入る</figcaption></figure>
+  </div>
+</section>
+
+<section id="implementation" aria-labelledby="implementation-title">
+  <h2 id="implementation-title">統合の要点</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">場所</th><th scope="col">マップ寸法</th><th scope="col">本編での扱い</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">ノア村</th><td>320 × 180 px</td><td>固定画面の拠点。東端から街道、村内の入口から洞窟へ。</td></tr>
+      <tr><th scope="row">屋外 5 地域</th><td>各 1536 × 1024 px</td><td>街道口のみ隣接地域へ移動。林、家、水面などが移動を遮る。</td></tr>
+      <tr><th scope="row">洞窟 3 種</th><td>各 512 × 384 px</td><td>384 × 256 px の床は地形の壁で分断しない。部屋によって敵・罠あり。</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><code>assets/field-layouts.json</code> の道・地形・洞窟の出入口を <code>tools/gen_maps.py</code> と <code>src/maps.rs</code> で共有。見えている壁や橋と衝突判定を別々に手入力しない。</li>
+    <li><code>src/world.rs</code> で移動・回避・弾の境界を場面の寸法に合わせ、敵の配置と街道口を広い座標へ移した。洞窟の先行扉と村への撤退口も別の判定にした。</li>
+    <li><code>src/render25.rs</code> はカメラの 384 × 180 px 分を描き、マップ端で止まる。同じカメラでマウス照準・ダメージ表示・鬼火の表示範囲を計算。HUD と外枠はマウス照準の対象外。</li>
+    <li>従来の CPU キャンバスを取り除き、raylib のフィールド描画へ一本化。通常起動で読み込む地形画像と当たり判定の寸法が違えば起動時にエラーにする。</li>
+  </ul>
+</section>
+
+<section id="verification" aria-labelledby="verification-title">
+  <h2 id="verification-title">再現・検証</h2>
+  <p>作業場所：<code>/home/dikmri/soft/frontier-raylib</code>。通常起動はゲームのルートを作業ディレクトリにする。</p>
+  <pre><code>cd /home/dikmri/soft/frontier-raylib
+python3 tools/gen_maps.py
+cargo test --offline --locked --bin frontier-raylib -- \
+  world::tests render25::tests game::tests save::tests
+cargo build --offline --locked --release
+target/release/frontier-raylib --selftest
+target/release/frontier-raylib</code></pre>
+  <ul>
+    <li><b>関連テスト 86 件成功。</b> 出入口を含む街道を実際の移動更新で東西に往復。枝道と遭遇の当たり判定、川の両橋と水面、旧境界を越えた移動・弾、3 部屋 × 8 方向 × 4 回の回避、封印解除と撤退・次の階への遷移を確認。</li>
+    <li><b>リリースビルド・<code>--selftest</code> 成功。</b> 村・屋外・洞窟の 9 枚すべてをデコードし、定義寸法と一致。</li>
+    <li><b>Xvfb の通常起動。</b> 一時 <code>XDG_DATA_HOME</code> にセーブを分離。<code>Enter</code> で開始し、<code>WASD</code> で村→森→村を往復。洞窟入口で <code>E</code>、南の退路へ戻って <code>E</code> で撤退。移動後の視界とマウス照準、出発・帰還時のセーブ状態を確認。</li>
+    <li><b>確認範囲。</b> 屋外 5 地域の往復と連続回避は自動テスト、通常起動での操作確認は村・森・洞窟入口。物理ゲームパッドでの操作、実 GPU のフレーム時間、通しでの戦闘バランスは未測定。</li>
+  </ul>
+  <h3>場面指定でキャプチャする</h3>
+  <pre><code>game=/home/dikmri/soft/frontier-raylib
+qa=$(mktemp -d)
+ln -s "$game/assets" "$qa/assets"
+(cd "$qa" &amp;&amp; XDG_DATA_HOME="$qa/saves" xvfb-run -a \
+  -s '-screen 0 1600x900x24 -nolisten tcp' \
+  "$game/target/release/frontier-raylib" \
+  --shots river wisp-cast cave-return cave-room-two cave-room-three)
+# 出力: "$qa/shots/"</code></pre>
+</section>
+</main>
+</body>
+</html>
