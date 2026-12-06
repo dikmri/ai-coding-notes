@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チー牛・オフライン：灰鐘谷の本編</title>
+<style>
+body { margin:0; font:16px/1.65 system-ui,sans-serif; }
+main { max-width:72rem; margin:auto; padding:clamp(1rem,4vw,3rem); }
+header { border-bottom:1px solid var(--rule); }
+h1,h2 { line-height:1.25; }
+h1 { font-size:clamp(1.7rem,4.5vw,3.2rem); margin:.35em 0; }
+section { margin-top:2.25rem; }
+p { max-width:62rem; }
+a { color:inherit; text-underline-offset:.2em; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,29rem),1fr)); gap:1rem; }
+figure { margin:0; border:1px solid var(--rule); }
+img,video { display:block; width:100%; height:auto; }
+figcaption { padding:.65rem .9rem; border-top:1px solid var(--rule); }
+.scroll { overflow:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+th,td { padding:.55rem .75rem; text-align:left; border:1px solid var(--rule); }
+pre { overflow:auto; padding:.85rem; border:1px solid var(--rule); }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+<a href="../">実験レポート一覧</a> ／ <a href="../tiusi-offline-scene-polish/">景観と描画の基準</a>
+<h1>チー牛・オフライン：灰鐘谷の本編</h1>
+<p>2026 年 12 月 7 日。<kbd>Super</kbd> + <kbd>Space</kbd> で <code>tiusi</code> を選んで起動。転生した主人公が灰鐘村から黒槍砦へ向かう短編を、既存の景観を使って最後まで遊べるようにした。会話だけで魔王を倒す道、記憶を預ける道、決闘で黒い鐘を断つ道がある。節目のセーブはタイトル画面の <kbd>R</kbd> で再開できる。</p>
+</header>
+<section aria-labelledby="surface">
+<h2 id="surface">ゲーム実画面</h2>
+<p>隔離した Wayland/XWayland セッションを使い、既存のユーザーウィンドウを操作せず Intel HD Graphics 520 で実アプリを起動。PNG は 1280 × 720。会話中は話し手の顔を自動でフレームに入れ、決闘中は画面上部に攻防の状態を出す。</p>
+<div class="grid">
+<figure><a href="img/title.png"><img src="img/title.png" width="1280" height="720" alt="二度目の生を描く日本語の序章画面"></a><figcaption>序章。世界への入り口。</figcaption></figure>
+<figure><a href="img/dialogue.png"><img src="img/dialogue.png" width="1280" height="720" alt="村の案内人リオ、会話の台詞と番号選択肢"></a><figcaption>案内人と対面。番号を選ぶか <kbd>Tab</kbd> で自分の言葉を入れる。</figcaption></figure>
+<figure><a href="img/providers.png"><img src="img/providers.png" width="1280" height="720" alt="四種類の会話方式と NanoGPT の入力欄"></a><figcaption>AI 設定は <kbd>F2</kbd>。設定を開いただけでは外部と通信しない。</figcaption></figure>
+<figure><a href="img/duel.png"><img src="img/duel.png" width="1280" height="720" alt="黒槍砦で魔王が立ち、攻撃を防いだ表示が出ている"></a><figcaption>魔王の打撃を防いだ直後。隙に <kbd>X</kbd> で打ち返す。</figcaption></figure>
+<figure><a href="img/adventure.png"><img src="img/adventure.png" width="1280" height="720" alt="最初の目的を出した状態で村の街路を見渡す"></a><figcaption>探索。景観とライティングの基準は前版から継承。</figcaption></figure>
+<figure><a href="img/ending.png"><img src="img/ending.png" width="1280" height="720" alt="選択を反映した終章のタイトルが出た状態"></a><figcaption>終章。選択を変えるとここに至る経緯と結末が変わる。</figcaption></figure>
+</div>
+</section>
+<section aria-labelledby="motion">
+<h2 id="motion">人物・モンスター・モーション</h2>
+<p>案内人リオ、橋の番人オルド、影のミナ、魔王の 4 体を独立した体形と衣装で作った。歩行と身振りは、<a href="https://mocap.cs.cmu.edu/">CMU Graphics Lab Motion Capture Database</a> の Vicon 120 Hz 収録から生成。歩行は支持足を固定し、地形に合わせて足首と膝を調整する。待機・決闘・被弾・転倒は自作。人体スキャンや市販ゲームのモデルは使っていない。</p>
+<figure><video controls preload="none" width="960" height="540" poster="img/duel.png"><source src="img/combat.webm" type="video/webm"></video><figcaption>実ゲームの短い決闘キャプチャ。攻撃の予備動作、防御、反撃まで。<a href="img/combat.webm">WebM ファイル</a></figcaption></figure>
+<p><code>tools/bake_motion.py</code> に記録済みの ASF/AMC と切り出す区間を渡すと、30 Hz の再生用クリップになる。GUI の編集ツールではない。出典、再配布条件、素材の SHA-256、再生成コマンドは <code>assets/motion/CREDITS.txt</code> に記載した。ゲームを遊ぶだけなら Python は不要。</p>
+</section>
+<section aria-labelledby="ai">
+<h2 id="ai">Skyrim 向け MOD から取り入れた考え方</h2>
+<p><a href="https://github.com/art-from-the-machine/Mantella">Mantella</a> の役柄と履歴を添える会話、<a href="https://github.com/Dwemer-Dynamics/CHIM">CHIM</a> の推論側とゲーム側の分離、<a href="https://github.com/FatelessAI/SkyrimNet-GamePlugin">SkyrimNet</a> の場面に応じた行動制限を参照した。本作は音声入出力、Skyrim の素材、MOD のサーバーに依存しない。AI が返せるのは短い台詞とその場で提示済みの選択肢番号だけ。ゲーム側が入力との一致を検証し、違う番号、タイムアウト、閉じた会話への遅れた返答では進行を変えない。通信なしでもすべての結末に行ける。</p>
+<div class="scroll"><table><thead><tr><th>経路</th><th>検証</th><th>条件・制約</th></tr></thead><tbody>
+<tr><th>オフライン</th><td>日本語の自由入力で協定エンド。戦闘、敗北、再挑戦、ほか二つの結末も通過</td><td>文章の意図判定は定型ルール。任意の行動生成ではない</td></tr>
+<tr><th>Claude Code</th><td>公式 CLI 2.1.335 の既存ログインで日本語の一往復を受信</td><td>管理対象フック・組織ポリシーは適用される場合がある。配布時は Anthropic の条件を確認</td></tr>
+<tr><th>Codex</th><td>公式 CLI 0.174.0 の ChatGPT ログインで日本語の一往復を受信</td><td>この契約は当初の <code>gpt-5.5</code> を拒否。既定を実際に応答した <code>gpt-6.2-sol</code> に変更。別のモデルも指定可</td></tr>
+<tr><th>NanoGPT</th><td>ローカル TLS の検証サーバーで実 curl による送受信を検証</td><td>本番 API への推論リクエストは未実施。利用者のモデル ID・API キーが必要</td></tr>
+</tbody></table></div>
+<p>Claude/Codex は公式 CLI の認証を使い、アプリが OAuth 情報を読み取ることはない。隔離したローカルの通信試験では両 CLI ともリクエストにツール定義が載らないことを確認。NanoGPT のキーはゲームの保存ファイルに含めない。オンラインでは送信を確定した発言と場面情報、直近の発言履歴が選んだプロバイダーに送られる。</p>
+</section>
+<section aria-labelledby="verify">
+<h2 id="verify">フレーム時間と検証範囲</h2>
+<p>Intel HD Graphics 520、出力 1280 × 720、高画質。画面外のキャラを描画前に外し、同じ顔ぶれの間はインデックスを再転送しない。本編は初期予熱を除く 45 フレーム中に 18.5 ms を超える間隔を 5 回検出したら、高画質の照明を維持したまま 3D 解像度の上限を 90%、80% の順に下げる。UI の解像度は変えない。</p>
+<p>同じレンダラー・キャラのスキニング・HUD 描画を使う計測プログラムで、各場面 30 フレーム予熱後、VSync を切って 120 フレームを計測。GL 完了待ち・バッファ交換を含め、16.67 ms を基準にした。</p>
+<div class="scroll"><table><thead><tr><th>場面</th><th>3D 解像度</th><th>平均</th><th>p99</th><th>最大</th><th>閾値超過</th></tr></thead><tbody>
+<tr><th>村の案内人との会話</th><td>1280 × 720</td><td>10.06 ms</td><td>16.38 ms</td><td>24.56 ms</td><td>1 / 120</td></tr>
+<tr><th>夕方の砦で魔王と決闘</th><td>1280 × 720</td><td>10.91 ms</td><td>15.33 ms</td><td>16.03 ms</td><td>0 / 120</td></tr>
+<tr><th>村の案内人との会話</th><td>1024 × 576</td><td>10.44 ms</td><td>20.24 ms</td><td>20.24 ms</td><td>16 / 120</td></tr>
+<tr><th>夕方の砦で魔王と決闘</th><td>1024 × 576</td><td>10.07 ms</td><td>20.43 ms</td><td>20.91 ms</td><td>7 / 120</td></tr>
+</tbody></table></div>
+<p>高画質の短い計測では 240 フレームのうち 239 フレームが予算内。80% の計測では予算超過が残り、解像度の調整だけで待ち時間の長い側は改善しなかった。全行程、実デスクトップでの VSync、有効な自動縮小の効果は別途測定が必要。60 FPS 固定とは扱わない。</p>
+<ul>
+<li>ゲームロジック：開始地点から砦まで道上の 413 点を照合。三つの結末、自動保存の再読込、壊れた記録の拒否、敗北・再開、AI 返答の拒否条件。歩行と会話の動作を 120 フレーム処理して頂点・インデックスを確認。予熱、単発の遅延、連続した遅延、解像度の下限と手動リセットを確認。</li>
+<li>Linux 実アプリ：タイトル → AI 設定 → 村を歩く → 会話 → 日本語を貼り付けて進むところまでキー入力。実際のゲームロジックで作った記録から再開し、魔王との会話から終章に到達。分岐して決闘も撮影。</li>
+<li>Windows：Zig/MinGW で x64 PE をクロスビルド・インストール。実機起動は未確認。macOS：既存の CMake アプリバンドル構成を維持。実機とビルドは未確認。</li>
+<li>音声会話とネイティブ IME の変換 UI は実装していない。日本語の自由入力は他アプリで変換後、<kbd>Ctrl</kbd> + <kbd>V</kbd>（macOS は <kbd>⌘</kbd> + <kbd>V</kbd>）を使う。</li>
+</ul>
+<pre>cd /home/dikmri/soft/ti-usi-offline
+cmake --build build --parallel 4
+cmake --install build --prefix dist
+./dist/tiusi_offline --size 1280x720
+# 景観単独（人物・HUD の計測は含まない）
+./dist/tiusi_offline --view fortress --light evening --benchmark 120</pre>
+</section>
+</main>
+</body>
+</html>
