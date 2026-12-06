@@ -6806,3 +6806,86 @@ test('SSH の鍵: 強さの目安は楕円曲線が N/2 → N/3、RSA は NIST �
   assert.equal(C.artTitle({ label: 'MLDSA44-ED25519', bits: 256, type: '' }), '[MLDSA44-ED25519');
   assert.equal(C.artTitle({ label: 'ABCDEFGHIJKLMNOPQ', bits: null, type: '' }), '[ABCDEFGHIJKLMNO');
 });
+
+const CIPHER = 'tr-20261207-cipher-anneal';
+const CIPHER_NAMES = ['toRomaji', 'cleanLetters', 'buildModel', 'scoreText', 'encrypt', 'prepare', 'makeAnneal', 'annealSteps', 'decode',
+  'correctCount', 'letterAccuracy', 'guessFromKey', 'rngOf', 'shuffled', 'CORPUS_JA', 'CORPUS_EN', 'PLAINS'];
+
+test('換字の暗号: かなをヘボン式に近いローマ字にする（拗音・促音・長音・小さい母音・助詞の は へ を）', () => {
+  const { toRomaji } = trendCore(CIPHER, CIPHER_NAMES);
+  const r = (s) => toRomaji(s).text;
+  assert.equal(r('きょう は はれ'), 'kyou wa hare');
+  assert.equal(r('しゃしん と ちゃわん と じゅうす'), 'shashin to chawan to juusu');
+  assert.equal(r('じゅっぷん まっちゃ きって'), 'juppun matcha kitte');
+  assert.equal(r('カレー と ファイル と ティー'), 'karee to fairu to tii');
+  assert.equal(r('えき へ いく 。 みず を のむ'), 'eki e iku mizu o nomu');
+  assert.equal(r('ほんや さんぽ'), 'honya sanpo');
+  assert.equal(r('Hello, World!'), 'hello world');
+  const k = toRomaji('きょう は 晴れ');
+  assert.equal(k.text, 'kyou wa re');
+  assert.equal(k.skipped, 1);
+});
+
+test('換字の暗号: 4 文字の並びの統計は、どの 3 文字の後でも次の文字の確率の合計が 1 になる', () => {
+  const { buildModel, toRomaji, CORPUS_JA } = trendCore(CIPHER, CIPHER_NAMES);
+  const m = buildModel(toRomaji(CORPUS_JA).text);
+  assert.equal(m.length, 27 ** 4);
+  const code = (s) => Array.from(s, (c) => (c === ' ' ? 26 : c.charCodeAt(0) - 97));
+  for (const ctx of [' no', 'shi', 'kyo', 'qqq', 'xz ', '   ']) {
+    const [a, b, c] = code(ctx);
+    let sum = 0;
+    for (let d = 0; d < 27; d++) sum += Math.exp(m[((a * 27 + b) * 27 + c) * 27 + d]);
+    assert.ok(Math.abs(sum - 1) < 1e-4, ctx + ' の合計 ' + sum);
+  }
+});
+
+test('換字の暗号: 日本語の文は日本語の統計で、英語の文は英語の統計で点数が高く、並べ替えた文より高い', () => {
+  const { buildModel, scoreText, toRomaji, CORPUS_JA, CORPUS_EN, PLAINS } = trendCore(CIPHER, CIPHER_NAMES);
+  const ja = buildModel(toRomaji(CORPUS_JA).text), en = buildModel(toRomaji(CORPUS_EN).text);
+  const j = toRomaji(PLAINS.find((p) => p.id === 'ja1').text).text;
+  const e = toRomaji(PLAINS.find((p) => p.id === 'en1').text).text;
+  assert.ok(scoreText(ja, j) > scoreText(en, j));
+  assert.ok(scoreText(en, e) > scoreText(ja, e));
+  const scrambled = Array.from(j).reverse().join('');
+  assert.ok(scoreText(ja, j) > scoreText(ja, scrambled) + 100);
+});
+
+test('換字の暗号: 正しい鍵で戻すと元の文になり、記号の数と出た回数が合う', () => {
+  const { encrypt, prepare, decode, guessFromKey, correctCount, letterAccuracy, shuffled, rngOf, cleanLetters } = trendCore(CIPHER, CIPHER_NAMES);
+  const plain = cleanLetters('the quick brown fox jumps over the lazy dog, again and again.');
+  const key = shuffled(26, rngOf(5));
+  const sym = encrypt(plain, key);
+  assert.equal(sym.length, plain.length);
+  assert.equal(sym.filter((s) => s < 0).length, (plain.match(/ /g) || []).length);
+  const c = prepare(sym);
+  assert.equal(c.k, 26);
+  assert.equal(c.count.reduce((a, b) => a + b, 0), plain.replace(/ /g, '').length);
+  const g = guessFromKey(c, key);
+  assert.equal(decode(c, g), plain);
+  assert.equal(correctCount(c, g, key), 26);
+  assert.equal(letterAccuracy(c, g, key), 1);
+  const wrong = Array.from(g);
+  [wrong[0], wrong[1]] = [wrong[1], wrong[0]];
+  assert.equal(correctCount(c, wrong, key), 24);
+});
+
+test('換字の暗号: 焼きなまし法は正しい言語の統計なら元の文に着き、違う言語では元の文より点数の高い別の文に着く', () => {
+  const { toRomaji, buildModel, scoreText, encrypt, prepare, makeAnneal, annealSteps, decode, letterAccuracy, shuffled, rngOf, CORPUS_JA, CORPUS_EN, PLAINS } = trendCore(CIPHER, CIPHER_NAMES);
+  const M = { ja: buildModel(toRomaji(CORPUS_JA).text), en: buildModel(toRomaji(CORPUS_EN).text) };
+  // 見本と同じ設定（8 万歩、温度 25 → 0.5）
+  const OPT = { steps: 80000, t0: 25, t1: 0.5 };
+  for (const [id, lang, seed] of [['ja1', 'ja', 11], ['ja2', 'ja', 13], ['en1', 'en', 12]]) {
+    const plain = toRomaji(PLAINS.find((p) => p.id === id).text).text;
+    const key = shuffled(26, rngOf(seed));
+    const c = prepare(encrypt(plain, key));
+    const st = makeAnneal(c, M[lang], { seed: seed * 7, ...OPT });
+    while (!st.done) annealSteps(st, 5000);
+    assert.equal(decode(c, st.bestGuess), plain, id);
+    assert.ok(Math.abs(st.best - scoreText(M[lang], plain)) < 1e-3, id);
+    const other = lang === 'ja' ? 'en' : 'ja';
+    const st2 = makeAnneal(c, M[other], { seed: seed * 7, ...OPT });
+    annealSteps(st2, OPT.steps);
+    assert.ok(letterAccuracy(c, st2.bestGuess, key) < 0.6, id + ' を ' + other + ' の統計で');
+    assert.ok(st2.best > scoreText(M[other], plain), id + ' を ' + other + ' の統計で');
+  }
+});

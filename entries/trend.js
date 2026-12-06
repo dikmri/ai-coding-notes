@@ -46448,3 +46448,822 @@ td button { padding: 0 6px; font-size: 12px; }
     else generate('ecdsa-384', 18);
   },
 });
+
+dekiru.add({
+  id: 'tr-20261207-cipher-anneal', c: 'trend', lv: 2, date: '2026-12-07',
+  t: '記号の暗号文を、文字の並びの統計と焼きなまし法だけで解く（チューリッヒの窓の暗号）',
+  y: 'きごうの あんごうぶんを もじの ならびの とうけいと やきなましほうだけで とく ちゅーりっひの まどの あんごう',
+  tags: ['換字式暗号', '焼きなまし法', 'n-gram', 'ローマ字', 'Canvas'],
+  d: '2026-12-06 の Hacker News で、Doga Tekin さんの記事「Cracking the cryptogram in a Zürich law firm\'s window」が 334 点・58 件のコメントを集めた（12-07 朝の時点）。'
+    + 'チューリッヒの路面電車の停留所の横にある法律事務所の窓に、見慣れない記号の文が並んでいる。筆者は記号を書き写し、同じ 3 つの記号の並びが何度も出ることから、1 つの記号が 1 つの文字を表す換字式暗号だと考えた。'
+    + '手で解くのはあきらめ、焼きなまし法と 4 文字の並び（quadgram）の点数で計算機に解かせた。統計をドイツ語の文から取ると、試すたびに違う読めない文に着いた。'
+    + 'ラテン語の文から取り直すと、どこから始めても同じ文に着き、オウィディウスの『変身物語』の一部と、作者と年を記した奥付が読めた。\n\n'
+    + 'この見本は、その解き方をブラウザの中だけで作り直したもの。文の文字を、この見本のために決めた記号（縦の棒・横の棒・小さな丸の組み合わせ）に置き換えて暗号文を作り、焼きなまし法で解く様子を 1 歩ずつ見せる。'
+    + '1 歩では、2 つの記号の文字を入れ替えるか、使っていない文字に替える。点数が上がれば受け入れ、下がっても温度に応じた確率で受け入れる。温度は試行の初めに高く、終わりに向けて下げる。'
+    + '点数は、文の 4 文字ずつの並び（空白も 1 文字に数える）の出やすさを確率の対数にして足したもの。統計は、この見本に入れた日本語と英語の文（ローマ字にしてそれぞれ約 5300 字と 3400 字）から取る。'
+    + '暗号文の下の文字は今の推測で、合っていれば緑、違えば赤で出す（答えを知っているのは、この見本が暗号を作ったから）。「5 回解く」は、違う出発点から 5 回試し、着いた文を表に並べる。\n\n'
+    + '統計の言語を替えると、記事と同じことが起きる。日本語の文を日本語の統計で解くと、5 回とも同じ文（元の文）に着く。英語の統計で解くと読めない文に着き、5 回の答えが何通りにも分かれる。その点数は元の文の点数より高い。'
+    + '本当の暗号では元の文の点数は分からないが、「何度試しても同じ文に着くか」は分かるので、言語を当てる手がかりになる。「自分で書く」を選ぶと、ひらがな・カタカナ・ローマ字・英語の文を暗号にして解ける。\n\n'
+    + '確かめたこと: node で、組み込みの 3 つの文をそれぞれ 80 通りの鍵で暗号にして解いた。正しい言語の統計なら、3 つの文とも 80 回すべてで全部の記号が当たった（1 回 8 万歩）。'
+    + '違う言語の統計では、16 通りの鍵で 1 回も当たらなかった。違う言語の統計で 1 つの鍵を 5 回解くと、着いた文は 8 通りの鍵のどれでも 3〜5 通りに分かれた。'
+    + '画面を出さない Chrome でもこの見本を動かし、図鑑の自己診断と、3 つの文・2 つの統計・小窓・幅 0 の枠でエラーが出ないことを確かめた。\n\n'
+    + '再現できていない所: 記事の記号（窓の作品の形）・暗号文・ラテン語の文は使っていない。統計を小さな文から取ったので、組み込みの文と同じくらいの長さ（ローマ字で 300 文字ほど）が無いと解けないことが多い。'
+    + '日本語はかなをローマ字にしてから暗号にする。漢字は読めないので飛ばす。かなを 1 字ずつ記号にする暗号は扱わない。',
+  p: '焼きなまし法は、点数の下がる手も時々受け入れることで、途中の「それらしいが違う答え」から抜け出す。受け入れる確率は exp(点数の差 ÷ 温度) で、温度が高いうちは大きく下がる手も受け入れ、温度が下がると上がる手だけを選ぶようになる。'
+    + 'この見本では温度を 25 から 0.5 へ、歩数に対して指数の形で下げる（1 回 8 万歩）。'
+    + '温度を低くすると解けない回が増えた。6 万歩で温度を 15 から 0.3 にすると日本語の文 2 は 40 回中 35 回、4 から 0.05 にすると日本語の文 1 は 16 回中 10 回しか解けなかった。'
+    + '4 文字の並びの点数は、27 の 4 乗（531441 通り）の表に確率の対数を前もって入れておく。統計の文に 1 度も出ない並びもあるので、3 文字・2 文字・1 文字の並びの確率を、その手前の並びを見た回数が少ないほど多く混ぜる。'
+    + '1 歩ごとに文全体の点数を数え直す単純な作りでも、300 文字ほどの文なら 1 歩 1〜2 マイクロ秒で済む。'
+    + '画面は requestAnimationFrame の 1 コマで 10 ms までしか計算しないので、計算の途中でもボタンが効く。',
+  refs: [
+    { title: 'Cracking the cryptogram in a Zürich law firm\'s window（Doga Tekin さん、2026-12-06）', url: 'https://www.dogatekin.com/blog/zurich-cryptogram/' },
+    { title: 'Cracking the cryptogram in a Zürich law firm\'s window（Hacker News）', url: 'https://news.ycombinator.com/item?id=50785014' },
+  ],
+  html: `<div class="wrap">
+  <div class="bar">
+    <label>文 <select id="src">
+      <option value="ja1">日本語の文 1（窓の記号）</option>
+      <option value="ja2">日本語の文 2（星の話）</option>
+      <option value="en1">英語の文</option>
+      <option value="own">自分で書く</option>
+    </select></label>
+    <label>統計 <select id="lang">
+      <option value="ja">日本語（ローマ字）</option>
+      <option value="en">英語</option>
+    </select></label>
+    <label>速さ <select id="speed">
+      <option value="slow">ゆっくり</option>
+      <option value="mid" selected>ふつう</option>
+      <option value="fast">はやい</option>
+    </select></label>
+    <button type="button" id="run">5 回解く</button>
+    <button type="button" id="stop" disabled>止める</button>
+    <button type="button" id="rekey">鍵を作り直す</button>
+  </div>
+  <textarea id="own" rows="3" hidden aria-label="暗号にする文" placeholder="ひらがな・カタカナ・ローマ字・英語で書く（漢字は飛ばす）。300 文字ほどあると解けやすい"></textarea>
+  <p id="note" class="note"></p>
+  <canvas id="panel" role="img" aria-label="暗号文の記号"></canvas>
+  <div id="meters" class="meters">
+    <div><span>試行</span><b id="mRun">0 / 5</b></div>
+    <div><span>歩数</span><b id="mStep">—</b></div>
+    <div><span>温度</span><b id="mTemp">—</b></div>
+    <div class="wide"><span>点数</span><b id="mScore">—</b></div>
+    <div class="wide"><span>元の文の点数</span><b id="mTrue">—</b></div>
+    <div><span>当たった記号</span><b id="mOk">—</b></div>
+  </div>
+  <p id="readout" class="readout"></p>
+  <p id="verdict" class="verdict" role="status"></p>
+  <div class="row2">
+    <figure>
+      <canvas id="chart" role="img" aria-label="試行ごとの点数の移り変わり"></canvas>
+      <figcaption>点数の移り変わり（今の試行は濃い線、点線は元の文の点数）</figcaption>
+    </figure>
+    <figure>
+      <canvas id="keymap" role="img" aria-label="記号と推測した文字の対応"></canvas>
+      <figcaption>記号 → 推測した文字（下の数は出た回数）</figcaption>
+    </figure>
+  </div>
+  <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap">
+    <table>
+      <caption id="cap">試行ごとの結果</caption>
+      <thead><tr><th scope="col">試行</th><th scope="col">点数</th><th scope="col">当たった記号</th><th scope="col">着いた文（先頭）</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>`,
+  css: `:root {
+  --ink: light-dark(#1d2329, #e3e7eb);
+  --sub: light-dark(#66707a, #9aa5af);
+  --line: light-dark(#c9d0d6, #3b444c);
+  --ok: light-dark(#17794a, #6fd59a);
+  --bad: light-dark(#b42318, #ff8b80);
+  --acc: light-dark(#1f5fbf, #7fb0ff);
+  --panel: light-dark(#f4f6f8, #171c21);
+}
+body { margin: 0; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; color: var(--ink); font: 13px/1.5 system-ui, sans-serif; container-type: inline-size; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.bar label { display: inline-flex; gap: 4px; align-items: center; }
+.bar select, .bar button { font: inherit; }
+textarea { font: inherit; width: 100%; box-sizing: border-box; }
+.note { margin: 0; color: var(--sub); font-size: 12px; }
+#panel { display: block; width: 100%; background: var(--panel); border: 1px solid var(--line); box-sizing: border-box; }
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 4px; }
+.meters div { border: 1px solid var(--line); padding: 2px 6px; display: grid; }
+.meters span { font-size: 11px; color: var(--sub); }
+.meters b { font: 600 14px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.readout { margin: 0; font: 13px/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; min-height: 3em; }
+.verdict { margin: 0; min-height: 1.5em; }
+.verdict:empty { display: none; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@container (width >= 640px) { .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+figure { margin: 0; display: grid; align-content: start; gap: 2px; }
+figure canvas { display: block; width: 100%; }
+figcaption { font-size: 11px; color: var(--sub); }
+.table-wrapper { overflow: auto; max-inline-size: 100%; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+caption { text-align: start; font-weight: 600; padding-block-end: 2px; }
+th, td { border: 1px solid var(--line); padding: 2px 6px; text-align: start; vertical-align: top; }
+td.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.good { color: var(--ok); }
+td.off { color: var(--bad); }
+td.txt { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.thumb .wrap { padding: 4px; gap: 4px; }
+.thumb .bar, .thumb #own, .thumb .note, .thumb .readout, .thumb .verdict, .thumb .row2, .thumb .table-wrapper { display: none; }
+.thumb .meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.thumb .meters .wide { display: none; }
+.thumb .meters b { font-size: 12px; }`,
+  core() {
+    // ---- 統計を取るための文（この見本のために書いた。解く文とは別） ----
+    // 日本語はかなの分かち書き（助詞も 1 語）で書き、ローマ字にしてから数える
+    const CORPUS_JA = `
+あさ に なる と まど の そと が すこし ずつ あかるく なって いく 。 わたし は まいにち ろくじ に おきて 、 まず おゆ を わかして おちゃ を のむ 。 それから しんぶん を よんで 、 きょう の てんき を たしかめる 。 あめ の ひ は かさ を もって いえ を でる 。
+えき まで は あるいて じゅっぷん ほど かかる 。 みち の とちゅう に ちいさな パンや が あって 、 いつも やきたて の いい におい が して いる 。 かえり に よって 、 あした の あさごはん を かう こと も ある 。
+でんしゃ は いつも こんで いる 。 すわれない ひ は たった まま ほん を よむ 。 さいきん は むかし の たんていしょうせつ を すこし ずつ よんで いる 。 はんにん が だれ なのか 、 さいご まで わからない ところ が おもしろい 。
+かいしゃ に つく と 、 さき に きて いた どうりょう が こえ を かけて くれる 。 ごぜん ちゅう は かいぎ が おおく 、 ひるごはん の まえ に は もう つかれて しまう 。 ひるやすみ に は こうえん の ベンチ で おべんとう を たべる 。
+こうえん に は おおきな き が あって 、 なつ に なる と せみ が うるさい ほど なく 。 あき に は はっぱ が あかく そまり 、 ふゆ に は えだ だけ に なる 。 はる に は さくら が さいて 、 たくさん の ひと が しゃしん を とり に くる 。
+ごご は しずか に しごと を すすめる 。 けいさんき の がめん に むかって 、 かず を ならべたり 、 ぶんしょう を なおしたり する 。 わからない こと が あれば 、 となり の せき の ひと に きく 。 みんな やさしく おしえて くれる ので たすかる 。
+ゆうがた に なる と そら が オレンジいろ に かわる 。 かいしゃ を でて 、 スーパー に よって ばんごはん の ざいりょう を かう 。 きょう は さかな が やすかった ので 、 しおやき に する こと に した 。 だいこん と ねぎ も かった 。
+いえ に かえる と 、 ねこ が げんかん まで むかえ に きて くれる 。 ねこ と は もう じゅうねん いっしょ に くらして いる 。 なまえ は みかん で 、 あかるい ちゃいろ の けなみ を して いる 。 ひなたぼっこ が すき で 、 ひる は ずっと まど の そば で ねて いる 。
+ばんごはん を つくりながら 、 ラジオ で おんがく を きく 。 むかし の うた が ながれる と 、 がくせい の ころ を おもいだす 。 あの ころ は まいにち ともだち と おそく まで はなして いた 。 いま は それぞれ とおく に すんで いて 、 あう こと は すくない 。
+やすみ の ひ に は 、 よく やま に のぼる 。 ちかく の やま は たかく ない が 、 ちょうじょう から は うみ が みえる 。 はれた ひ に は とおく の しま まで はっきり みえて 、 とても きもち が いい 。 かえり に は ふもと の おんせん に はいる 。
+なつやすみ に は かぞく で うみ へ いった 。 すな の うえ を はだし で あるく と 、 あつくて とびあがり そう に なった 。 こども たち は なみ の なか で ずっと あそんで いた 。 よる に は はなび を みて 、 すいか を たべた 。
+ふゆ の あさ は さむくて 、 ふとん から でる の が つらい 。 にわ の くさ に は しも が おりて 、 しろく なって いる 。 あたたかい スープ を のむ と 、 やっと からだ が うごく よう に なる 。
+としょかん は わたし の すきな ばしょ の ひとつ だ 。 たな に は かぞえきれない ほど の ほん が ならんで いて 、 どれ を よもう か まよって しまう 。 れきし の ほん や うちゅう の ほん 、 りょうり の ほん を かりて かえる 。
+むかし の ひと は 、 だいじな てがみ を ほか の ひと に よまれない よう に 、 もじ を べつ の もじ に おきかえて かいた 。 うけとった ひと は 、 きめて おいた ひょう を つかって もと の ぶん に もどす 。
+まち の まんなか に は ふるい てら が ある 。 にわ に は いけ が あって 、 あかい こい が ゆっくり およいで いる 。 かね の おと が きこえる と 、 なんだか こころ が おちつく 。
+あめ が ふる と 、 みち に みずたまり が できる 。 こども は ながぐつ で わざと その なか を あるく 。 かえる が どこか で ないて いて 、 なつ が ちかい こと を おしえて くれる 。
+しゅうまつ に は ともだち が あそび に きた 。 いっしょ に カレー を つくって 、 ゲーム を して 、 よる おそく まで わらって いた 。 つぎ は わたし が ともだち の いえ に いく やくそく を した 。
+あたらしい こと を はじめる の は すこし こわい 。 でも 、 やって みる と おもった より たのしい こと が おおい 。 しっぱい して も 、 なに が いけなかった の か を かんがえれば 、 つぎ は うまく できる 。
+がっこう で は すうがく が いちばん すき だった 。 せんせい は こたえ だけ で なく 、 かんがえかた を だいじ に して いた 。 むずかしい もんだい が とけた とき の うれしさ は 、 いま でも よく おぼえて いる 。
+はたけ で は トマト や きゅうり や なす を そだてて いる 。 まいあさ みず を やる と 、 すこし ずつ おおきく なって いく の が わかる 。 とれた やさい は となり の ひと に も わけて あげる 。
+ふね に のって ちいさな しま へ わたった 。 しま に は くるま が ほとんど なく 、 みんな じてんしゃ か あるいて いどう する 。 みなと の ちかく の しょくどう で たべた さかな は 、 とても あたらしくて おいしかった 。
+よる に なる と まち の あかり が つぎつぎ に ついて いく 。 たかい ビル の うえ から みる と 、 ひかり の つぶ が どこまで も つづいて いる 。 そら に は つき が でて いて 、 ほし も いくつか みえた 。
+てがみ を かく の は ひさしぶり だった 。 ペン を もつ と 、 なに を かけば いい の か しばらく まよった 。 さいご に は げんき で いて ください と かいて 、 ふうとう に いれた 。
+きのう は かぜ が つよくて 、 せんたくもの が とばされ そう に なった 。 いそいで とりこんだ が 、 タオル が いちまい みつからない 。 あさ に なって 、 となり の にわ に おちて いる の を みつけた 。
+えいが を み に いった 。 うちゅう を たび する ひと たち の はなし で 、 さいご の ばめん で は なみだ が でた 。 かえり の でんしゃ で も 、 ずっと その はなし の こと を かんがえて いた 。
+りょうり の なか で は 、 みそしる を つくる の が いちばん とくい だ 。 だし を とって 、 とうふ と わかめ を いれ 、 さいご に みそ を とかす 。 かんたん だ けれど 、 まいにち のんで も あきない 。
+はる の かぜ は やわらかく 、 どこか あまい におい が する 。 かわ の ほとり を さんぽ する と 、 なのはな が きいろく さいて いた 。 とり の こえ が あちこち から きこえて くる 。
+こども の ころ 、 そふ に しょうぎ を おしえて もらった 。 さいしょ は まけて ばかり だった が 、 なんど も さして いる うち に 、 すこし ずつ かてる よう に なった 。 そふ は いつも わらって ほめて くれた 。
+もり の なか は ひる で も うすぐらい 。 き の は の あいだ から ひかり が もれて 、 じめん に まるい もよう を つくって いる 。 しずか に あるいて いる と 、 りす が えだ から えだ へ とびうつる の が みえた 。
+`;
+
+    const CORPUS_EN = `
+Every morning the old harbor town wakes up slowly. The bakery on the corner opens first, and the smell of fresh bread drifts down the narrow street toward the water. Fishermen check their nets while gulls circle above the boats, waiting for a careless moment. By eight o'clock the buses are full of students and office workers, most of them looking at their phones or staring out of the window at the gray sea.
+My grandmother lived in this town for more than seventy years. She kept a small garden behind her house, where she grew tomatoes, beans, and a few stubborn roses that refused to die even in the coldest winters. When I visited her as a child, she taught me how to read the clouds and guess whether it would rain before noon. She was usually right, and she never let me forget it.
+In the evenings we played cards at the kitchen table. She remembered every card that had been played and always seemed to know what was left in my hand. I asked her once how she did it. She laughed and said that there was no magic in it at all, only patience and careful counting.
+The library is one of my favorite places in the city. The building is old and the floors creak, but the reading room has tall windows that let in the afternoon light. I usually take a book about history or science and sit near the back, where it is quiet enough to hear the pages turn.
+Learning a new language is a strange experience. At first every sentence feels like a locked box, and you can only guess what is inside. Then one day you notice that some short words appear again and again, and you begin to recognize the shape of common endings. Slowly the box opens, and the meaning comes through.
+Mathematics was never easy for me at school. Our teacher did not care much about the final answer. She wanted to see how we had reached it, and she would give us points for a good idea even when the numbers were wrong. Because of her I learned that a problem can be solved in many different ways.
+A good map does more than show roads and rivers. It tells you where you are, where you could go, and how long it might take. Before there were satellites, people made maps by walking, measuring angles, and writing down what they saw. Their work was slow, but many of those old maps are still surprisingly accurate.
+When the first snow falls, the whole town becomes quiet. The children run outside to build snowmen and throw snowballs at each other, while their parents shovel the paths in front of their houses. In the evening the streets glow under the yellow lamps, and you can hear only the soft sound of footsteps.
+Computers do not understand words the way people do. They count letters, compare patterns, and keep track of which pieces often appear together. With enough examples, this simple counting can tell an ordinary sentence from a random string of letters, and it can even guess which language a text is written in.
+The train to the mountains leaves twice a day. It climbs through forests and small villages, crossing bridges over deep valleys. Near the top the air becomes cold and clear, and on a good day you can see the lake far below, shining like a piece of glass. Most travelers fall silent when the view appears.
+On weekends my friends and I sometimes cook dinner together. Each person brings one dish, and we never plan anything in advance. Some nights the table is covered with too much rice and no vegetables at all, but nobody minds. We talk until late, wash the dishes together, and promise to meet again soon.
+`;
+
+    // ---- 解く文（統計の文には入れていない） ----
+    const PLAINS = [
+      { id: 'ja1', label: '日本語の文 1（窓の記号）', lang: 'ja', text: 'まち の かど に ある ビル の まど に 、 みなれない きごう が ならんで いた 。 きごう は ことば の よう に まとまって いて 、 おなじ かたち が なんど も でて くる 。 ひとつ の きごう が ひとつ の もじ を あらわして いる なら 、 もじ の ならび の くせ を かぞえる だけ で 、 かくされた ぶん を よむ こと が できる はず だ 。' },
+      { id: 'ja2', label: '日本語の文 2（星の話）', lang: 'ja', text: 'むかし ある むら に 、 ほし を かぞえる の が すきな こども が いた 。 まいばん やね に のぼって は 、 きのう より ひとつ で も おおく かぞえよう と した 。 ある よる 、 そら から ちいさな ほし が おちて きて 、 こども の てのひら の うえ で しずか に ひかった 。 こども は その ほし を はこ に しまって 、 だれ に も はなさなかった 。' },
+      { id: 'en1', label: '英語の文', lang: 'en', text: 'Behind the glass of an office window in a quiet street, someone noticed rows of strange marks. They looked like letters from an unknown alphabet. The same shapes appeared again and again, and some short groups were repeated many times. That was the first clue that each mark simply stood for one ordinary letter, and that counting which letters follow each other could reveal the hidden message.' },
+    ];
+
+    // ---- かなをローマ字にする（ヘボン式に近い形。単独の「は」「へ」は助詞として wa・e） ----
+    const KANA = 'あいうえおかきくけこがぎぐげごさしすせそざじずぜぞたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわをんゔ';
+    const ROMA = ('a i u e o ka ki ku ke ko ga gi gu ge go sa shi su se so za ji zu ze zo ta chi tsu te to da ji zu de do '
+      + 'na ni nu ne no ha hi fu he ho ba bi bu be bo pa pi pu pe po ma mi mu me mo ya yu yo ra ri ru re ro wa o n vu').split(' ');
+    const SMALL_Y = { 'ゃ': 'a', 'ゅ': 'u', 'ょ': 'o' };
+    const SMALL_V = { 'ぁ': 'a', 'ぃ': 'i', 'ぅ': 'u', 'ぇ': 'e', 'ぉ': 'o' };
+
+    function kanaOf(ch) {
+      const c = ch.codePointAt(0);
+      if (c >= 0x30A1 && c <= 0x30F6) return String.fromCodePoint(c - 0x60); // カタカナ → ひらがな
+      return ch;
+    }
+
+    // 1 語（空白を含まない）をローマ字にする。読めない字の数も返す
+    function wordRomaji(word) {
+      if (word === 'は') return { text: 'wa', skipped: 0 };
+      if (word === 'へ') return { text: 'e', skipped: 0 };
+      const chars = Array.from(word, kanaOf);
+      let out = '';
+      let skipped = 0;
+      let geminate = false;
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        if (/[a-z]/.test(ch)) { out += ch; geminate = false; continue; }
+        if (ch === 'っ') { geminate = true; continue; }
+        if (ch === 'ー') { const m = out.match(/[aiueo](?=[^aiueo]*$)/); if (m) out += m[0]; continue; }
+        const k = KANA.indexOf(ch);
+        let r;
+        if (k >= 0) r = ROMA[k];
+        else if (SMALL_Y[ch]) r = 'y' + SMALL_Y[ch];
+        else if (SMALL_V[ch]) r = SMALL_V[ch];
+        else { skipped++; geminate = false; continue; }
+        const next = chars[i + 1];
+        if (k >= 0 && next && SMALL_Y[next] && r.length > 1 && r.endsWith('i')) {
+          // きゃ → kya、しゃ → sha、ちゃ → cha、じゃ → ja
+          r = (/(sh|ch|j)i$/.test(r) ? r.slice(0, -1) : r.slice(0, -1) + 'y') + SMALL_Y[next];
+          i++;
+        } else if (k >= 0 && next && SMALL_V[next]) {
+          // ふぁ → fa、てぃ → ti、うぃ → wi、しぇ → she
+          if (r === 'u') r = 'w' + SMALL_V[next];
+          else if (r === 'vu') r = 'v' + SMALL_V[next];
+          else if (r.length > 1) r = r.slice(0, -1) + SMALL_V[next];
+          else r += SMALL_V[next];
+          i++;
+        }
+        if (geminate && /^[^aiueon]/.test(r)) out += r.startsWith('ch') ? 't' : r[0];
+        geminate = false;
+        out += r;
+      }
+      return { text: out, skipped };
+    }
+
+    // 文全体をローマ字にする。英字はそのまま小文字にし、句読点や記号は空白にする
+    function toRomaji(text) {
+      const norm = String(text).normalize('NFKC').toLowerCase()
+        .replace(/[、。，．,.!?！？「」『』（）()・:;：；…"'“”‘’\-–—\n\r\t]/g, ' ');
+      let skipped = 0;
+      const words = [];
+      for (const w of norm.split(/\s+/)) {
+        if (!w) continue;
+        const r = wordRomaji(w);
+        skipped += r.skipped;
+        if (r.text) words.push(r.text);
+      }
+      return { text: words.join(' '), skipped };
+    }
+
+    // a〜z と 1 つずつの空白だけにする
+    function cleanLetters(s) {
+      return String(s).toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    }
+
+    // ---- 言葉の統計：4 文字の並び（空白も 1 文字）の出やすさ ----
+    const NA = 27; // a〜z と空白（26）
+    const SP = 26;
+    function codesOf(s) {
+      const t = ' ' + cleanLetters(s) + ' ';
+      const out = new Uint8Array(t.length);
+      for (let i = 0; i < t.length; i++) out[i] = t[i] === ' ' ? SP : t.charCodeAt(i) - 97;
+      return out;
+    }
+
+    // 4 つ前までの文字から次の文字が来る確率の対数。足りない所は短い並びの確率で補う
+    function buildModel(corpus) {
+      const t = codesOf(corpus);
+      const c1 = new Float64Array(NA), c2 = new Float64Array(NA ** 2), c3 = new Float64Array(NA ** 3), c4 = new Float64Array(NA ** 4);
+      const h1 = new Float64Array(NA), h2 = new Float64Array(NA ** 2), h3 = new Float64Array(NA ** 3); // 続きがある回数
+      for (let i = 0; i < t.length; i++) {
+        c1[t[i]]++;
+        if (i >= 1) { c2[t[i - 1] * NA + t[i]]++; h1[t[i - 1]]++; }
+        if (i >= 2) { c3[(t[i - 2] * NA + t[i - 1]) * NA + t[i]]++; h2[t[i - 2] * NA + t[i - 1]]++; }
+        if (i >= 3) { c4[((t[i - 3] * NA + t[i - 2]) * NA + t[i - 1]) * NA + t[i]]++; h3[(t[i - 3] * NA + t[i - 2]) * NA + t[i - 1]]++; }
+      }
+      const n = t.length;
+      const K = 2; // 少ない回数しか見ていない並びは、短い並びの確率を多めに混ぜる
+      const model = new Float32Array(NA ** 4);
+      for (let a = 0; a < NA; a++) for (let b = 0; b < NA; b++) for (let c = 0; c < NA; c++) {
+        const ab = a * NA + b, abc = ab * NA + c, bc = b * NA + c;
+        const n3 = h3[abc], n2 = h2[bc], n1 = h1[c];
+        for (let d = 0; d < NA; d++) {
+          let p = (c1[d] + 0.5) / (n + NA * 0.5);
+          if (n1 > 0) { const w = n1 / (n1 + K); p = w * c2[c * NA + d] / n1 + (1 - w) * p; }
+          if (n2 > 0) { const w = n2 / (n2 + K); p = w * c3[bc * NA + d] / n2 + (1 - w) * p; }
+          if (n3 > 0) { const w = n3 / (n3 + K); p = w * c4[abc * NA + d] / n3 + (1 - w) * p; }
+          model[abc * NA + d] = Math.log(p);
+        }
+      }
+      return model;
+    }
+
+    // 並びの点数（確率の対数の合計。0 に近いほど、その言葉らしい）
+    function scoreCodes(model, t) {
+      let s = 0;
+      let i3 = (t[0] * 27 + t[1]) * 27 + t[2];
+      for (let i = 3; i < t.length; i++) {
+        const idx = i3 * 27 + t[i];
+        s += model[idx];
+        i3 = idx % 19683; // 27^3
+      }
+      return s;
+    }
+    function scoreText(model, s) { return scoreCodes(model, codesOf(s)); }
+
+    // ---- 換字式暗号 ----
+    // 乱数（種が同じなら同じ並び）
+    function rngOf(seed) {
+      let a = seed >>> 0;
+      const imul = Math.imul;
+      return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = imul(t ^ (t >>> 15), t | 1);
+        t ^= t + imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // 0〜n-1 を並べ替えた配列
+    function shuffled(n, rng) {
+      const a = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+
+    // 平文を記号の列にする。key[文字 0〜25] = 記号の番号 0〜25。空白は -1
+    function encrypt(plain, key) {
+      const t = cleanLetters(plain);
+      return Array.from(t, (ch) => (ch === ' ' ? -1 : key[ch.charCodeAt(0) - 97]));
+    }
+
+    // 暗号文（記号の列）を解く準備。使われている記号だけを 0〜k-1 に詰める
+    function prepare(symbols) {
+      const ids = [];
+      const pos = new Map();
+      const count = [];
+      for (const s of symbols) {
+        if (s < 0 || pos.has(s)) continue;
+        pos.set(s, ids.length);
+        ids.push(s);
+        count.push(0);
+      }
+      const sym = new Int16Array(symbols.length + 2).fill(-1); // 前後に空白を 1 つずつ
+      symbols.forEach((s, i) => { if (s >= 0) { sym[i + 1] = pos.get(s); count[pos.get(s)]++; } });
+      return { ids, sym, count, k: ids.length };
+    }
+
+    // 焼きなまし法の状態を作る。guess[記号] = 文字 0〜25
+    function makeAnneal(cipher, model, opt) {
+      const rng = rngOf(opt.seed);
+      const perm = shuffled(26, rng);
+      const guess = perm.slice(0, cipher.k);
+      const st = {
+        cipher, model, rng, guess,
+        unused: perm.slice(cipher.k),
+        plain: new Uint8Array(cipher.sym.length),
+        step: 0, total: opt.steps, t0: opt.t0, t1: opt.t1,
+        cur: 0, best: -Infinity, bestGuess: guess.slice(), accepted: 0, done: false,
+      };
+      st.cur = annealScore(st);
+      st.best = st.cur;
+      return st;
+    }
+    function annealScore(st) {
+      const sym = st.cipher.sym, p = st.plain, g = st.guess;
+      for (let i = 0; i < sym.length; i++) p[i] = sym[i] < 0 ? SP : g[sym[i]];
+      return scoreCodes(st.model, p);
+    }
+    function tempAt(st) { return st.t0 * Math.pow(st.t1 / st.t0, st.step / st.total); }
+
+    // n 歩進める。1 歩は「2 つの記号の文字を入れ替える」か「使っていない文字に替える」
+    function annealSteps(st, n) {
+      // 重いループの中では Math を毎回引かない（テストの素の vm で遅くなるため）
+      const g = st.guess, un = st.unused, k = st.cipher.k, rng = st.rng;
+      const floor = Math.floor, exp = Math.exp, pow = Math.pow, ratio = st.t1 / st.t0;
+      for (let s = 0; s < n && st.step < st.total; s++, st.step++) {
+        const T = st.t0 * pow(ratio, st.step / st.total);
+        const i = floor(rng() * k);
+        let j = -1, u = -1, old = g[i];
+        if (un.length && rng() < 0.3) {
+          u = floor(rng() * un.length);
+          g[i] = un[u];
+          un[u] = old;
+        } else {
+          j = floor(rng() * (k - 1));
+          if (j >= i) j++;
+          if (j < 0 || j >= k) continue;
+          g[i] = g[j];
+          g[j] = old;
+        }
+        const next = annealScore(st);
+        const d = next - st.cur;
+        if (d >= 0 || rng() < exp(d / T)) {
+          st.cur = next;
+          st.accepted++;
+          if (next > st.best) { st.best = next; st.bestGuess = g.slice(); }
+        } else if (u >= 0) {
+          un[u] = g[i];
+          g[i] = old;
+        } else {
+          g[j] = g[i];
+          g[i] = old;
+        }
+      }
+      if (st.step >= st.total) st.done = true;
+      return st;
+    }
+
+    // 推測した対応で記号の列を文字に戻す（空白はそのまま）
+    function decode(cipher, guess) {
+      let s = '';
+      for (let i = 1; i < cipher.sym.length - 1; i++) {
+        const c = cipher.sym[i];
+        s += c < 0 ? ' ' : String.fromCharCode(97 + guess[c]);
+      }
+      return s;
+    }
+
+    // 正しく当たった記号の数（本当の鍵 key[文字] = 記号 と比べる）
+    function correctCount(cipher, guess, key) {
+      let n = 0;
+      for (let c = 0; c < cipher.k; c++) if (key[guess[c]] === cipher.ids[c]) n++;
+      return n;
+    }
+    // 正しく読めた文字の割合（空白を除く）
+    function letterAccuracy(cipher, guess, key) {
+      let ok = 0, all = 0;
+      for (let i = 0; i < cipher.sym.length; i++) {
+        const c = cipher.sym[i];
+        if (c < 0) continue;
+        all++;
+        if (key[guess[c]] === cipher.ids[c]) ok++;
+      }
+      return all ? ok / all : 0;
+    }
+
+    // 鍵（文字 → 記号）を記号 → 文字の推測の形にする。正解の点数を出すのに使う
+    function guessFromKey(cipher, key) {
+      return cipher.ids.map((id) => key.indexOf(id));
+    }
+  },
+  js() {
+    const $ = (id) => document.getElementById(id);
+    const THUMB = !!window.THUMB;
+    if (THUMB) document.body.classList.add('thumb');
+
+    const RUNS = 5;          // 1 回の「解く」で試す回数（毎回ちがう出発点から）
+    const STEPS = 80000;     // 1 回の試行の歩数
+    const T0 = 25, T1 = 0.5; // 温度は T0 から T1 へ少しずつ下げる
+    const REC = 300;         // グラフに残す間隔（歩）
+    const SPEED = { slow: 80, mid: 800 };
+
+    // ---- 言葉の統計は、使うときに 1 度だけ作る ----
+    const models = {};
+    function modelOf(lang) {
+      if (!models[lang]) models[lang] = buildModel(toRomaji(lang === 'ja' ? CORPUS_JA : CORPUS_EN).text);
+      return models[lang];
+    }
+
+    // ---- 色（light-dark() の値は、隠した要素に塗って読む） ----
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    let C = {};
+    function readColors() {
+      const get = (v) => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+      C = { ink: get('--ink'), sub: get('--sub'), ok: get('--ok'), bad: get('--bad'), line: get('--line'), acc: get('--acc') };
+    }
+    readColors();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); drawAll(); });
+
+    // ---- 状態 ----
+    let keySeed = THUMB ? 20261207 : (Math.random() * 4294967296) >>> 0;
+    let plain = '', key = null, cipher = null, trueGuess = null, trueScore = 0, skipped = 0;
+    let runs = [];        // { st, hist, text, score, ok }
+    let cur = -1;
+    let raf = 0;
+    let lang = 'ja';
+
+    function source() {
+      const v = $('src').value;
+      if (v === 'own') return $('own').value;
+      return PLAINS.find((p) => p.id === v).text;
+    }
+
+    function setup() {
+      stop();
+      const r = toRomaji(source());
+      plain = r.text;
+      skipped = r.skipped;
+      key = shuffled(26, rngOf(keySeed));
+      cipher = prepare(encrypt(plain, key));
+      trueGuess = guessFromKey(cipher, key);
+      lang = $('lang').value;
+      trueScore = plain ? scoreText(modelOf(lang), plain) : 0;
+      runs = [];
+      cur = -1;
+      $('rows').replaceChildren();
+      $('verdict').textContent = '';
+      const letters = plain.replace(/ /g, '').length;
+      let note = '記号 ' + cipher.k + ' 種類、文字 ' + letters + ' 個。';
+      if (skipped) note += '漢字など読めない字 ' + skipped + ' 個は飛ばしました。';
+      if (letters && letters < 120) note += '短い文は統計の手がかりが少なく、解けないことが多い。';
+      if (!letters) note = 'ひらがな・カタカナ・ローマ字・英語で文を書いてください。';
+      $('note').textContent = note;
+      $('run').disabled = !letters;
+      drawAll();
+    }
+
+    function stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      $('run').disabled = false;
+      $('stop').disabled = true;
+    }
+
+    function startAll() {
+      if (!cipher || !cipher.k) return;
+      stop();
+      runs = [];
+      $('rows').replaceChildren();
+      $('verdict').textContent = '';
+      cur = 0;
+      beginRun();
+      $('run').disabled = true;
+      $('stop').disabled = false;
+      raf = requestAnimationFrame(frame);
+    }
+
+    function beginRun() {
+      const st = makeAnneal(cipher, modelOf(lang), { seed: (keySeed ^ Math.imul(cur + 1, 0x9E3779B1)) >>> 0, steps: STEPS, t0: T0, t1: T1 });
+      runs[cur] = { st, hist: [[0, st.cur]], text: '', score: 0, ok: 0 };
+    }
+
+    // 1 コマ分だけ進める。どの速さでも 1 コマは 10 ms ほどで区切り、画面の操作を止めない
+    function frame() {
+      raf = 0;
+      const run = runs[cur];
+      const st = run.st;
+      const sp = $('speed').value;
+      const t0 = performance.now();
+      let budget = SPEED[sp] || Infinity;
+      while (budget > 0 && !st.done && performance.now() - t0 < 10) {
+        const n = Math.min(budget, REC - (st.step % REC));
+        annealSteps(st, n);
+        budget -= n;
+        if (st.step % REC === 0 || st.done) run.hist.push([st.step, st.cur]);
+      }
+      if (st.done) finishRun();
+      drawAll();
+      if (cur >= 0 && cur < RUNS) raf = requestAnimationFrame(frame);
+      else allDone();
+    }
+
+    function finishRun() {
+      const run = runs[cur];
+      run.text = decode(cipher, run.st.bestGuess);
+      run.score = run.st.best;
+      run.ok = correctCount(cipher, run.st.bestGuess, key);
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.textContent = cur + 1;
+      const td = (text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.append(c); };
+      tr.append(th);
+      td(run.score.toFixed(1), 'num');
+      td(run.ok + ' / ' + cipher.k, 'num ' + (run.ok === cipher.k ? 'good' : 'off'));
+      td(run.text.length > 64 ? run.text.slice(0, 64) + '…' : run.text, 'txt');
+      $('rows').append(tr);
+      cur++;
+      if (cur < RUNS) beginRun();
+    }
+
+    function allDone() {
+      $('run').disabled = false;
+      $('stop').disabled = true;
+      const done = runs.filter((r) => r.text);
+      if (!done.length) return;
+      const best = done.reduce((a, b) => (b.score > a.score ? b : a));
+      const same = done.filter((r) => r.text === best.text).length;
+      const kinds = new Set(done.map((r) => r.text)).size;
+      let v = kinds === 1 ? done.length + ' 回とも同じ文に着いた。'
+        : done.length + ' 回で着いた文は ' + kinds + ' 通りに分かれた（点数が一番高い文に着いたのは ' + same + ' 回）。';
+      if (best.score > trueScore + 0.05) {
+        v += '一番高い点数 ' + best.score.toFixed(1) + ' は、元の文の点数 ' + trueScore.toFixed(1) + ' より高い。'
+          + 'この統計では元の文が一番それらしい文にならないので、統計の言語が合っていない可能性が高い。';
+      } else if (best.ok === cipher.k) {
+        v += 'その文は元の文と同じで、記号 ' + cipher.k + ' 種類すべての文字が当たった。';
+      } else {
+        v += 'まだ元の文には着いていない（当たった記号 ' + best.ok + ' / ' + cipher.k + '）。もう一度解くか、歩数の多い試行を重ねると着くことがある。';
+      }
+      $('verdict').textContent = v;
+      if (THUMB) setTimeout(() => { keySeed = (keySeed * 1103515245 + 12345) >>> 0; setup(); startAll(); }, 2500);
+    }
+
+    // ---- 記号の形（この見本のために決めた 30 通りから 26 個を使う） ----
+    // 真ん中の縦の棒に、上・中・下のどれかの高さで左か右へ横の棒が付き、先が曲がる。角に小さな丸が付くことがある
+    function drawGlyph(ctx, id, x, y, w, h) {
+      const cx = x + w / 2, lv = id % 3, dir = Math.floor(id / 3) % 2 ? 1 : -1, dot = Math.floor(id / 6);
+      const by = y + h * (0.25 + 0.25 * lv);
+      const ex = cx + dir * w * 0.38;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + h * 0.08);
+      ctx.lineTo(cx, y + h * 0.92);
+      ctx.moveTo(cx, by);
+      ctx.lineTo(ex, by);
+      ctx.lineTo(ex, by + (lv === 2 ? -1 : 1) * h * 0.15);
+      ctx.stroke();
+      if (dot) {
+        const dx = dot === 1 || dot === 3 ? -1 : 1, dy = dot <= 2 ? -1 : 1;
+        ctx.beginPath();
+        ctx.arc(cx + dx * w * 0.36, y + h / 2 + dy * h * 0.4, Math.max(1, w * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ---- 描画 ----
+    function fit(cv, cssH) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, cv.clientWidth);
+      cv.style.height = cssH + 'px';
+      const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(cssH * dpr));
+      if (cv.width !== W) cv.width = W;
+      if (cv.height !== H) cv.height = H;
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, cssH);
+      return { ctx, w };
+    }
+
+    function shownGuess() {
+      if (cur >= 0 && cur < RUNS && runs[cur]) return runs[cur].st.guess;
+      const done = runs.filter((r) => r.text);
+      if (done.length) return done.reduce((a, b) => (b.score > a.score ? b : a)).st.bestGuess;
+      return null;
+    }
+
+    // 暗号文：記号を並べ、下に今の推測の文字を書く（合っていれば緑、違えば赤）
+    function drawPanel() {
+      const cv = $('panel');
+      const cw = THUMB ? 11 : 14, gh = THUMB ? 15 : 20, lh = THUMB ? 29 : 38, pad = 6;
+      const width = Math.max(1, cv.clientWidth);
+      const per = Math.max(4, Math.floor((width - pad * 2) / cw));
+      // 語ごとに折り返す（1 行に入らない語は途中で切る）
+      const lines = [[]];
+      let col = 0;
+      const sym = cipher ? Array.from(cipher.sym.slice(1, -1)) : [];
+      const words = [];
+      let wd = [];
+      for (const s of sym) { if (s < 0) { if (wd.length) words.push(wd); wd = []; } else wd.push(s); }
+      if (wd.length) words.push(wd);
+      for (let w of words) {
+        while (w.length) {
+          const need = (col ? 1 : 0) + w.length;
+          if (col && need > per - col) { lines.push([]); col = 0; continue; }
+          const take = Math.min(w.length, per - col - (col ? 1 : 0));
+          if (col) { lines[lines.length - 1].push(-1); col++; }
+          lines[lines.length - 1].push(...w.slice(0, take));
+          col += take;
+          w = w.slice(take);
+          if (w.length) { lines.push([]); col = 0; }
+        }
+      }
+      const H = THUMB ? Math.max(60, window.innerHeight - $('meters').offsetHeight - 18) : Math.max(60, lines.length * lh + pad * 2);
+      const { ctx } = fit(cv, H);
+      const g = shownGuess();
+      ctx.lineWidth = THUMB ? 1.4 : 1.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = (THUMB ? 11 : 13) + 'px ui-monospace, Consolas, monospace';
+      lines.forEach((ln, r) => {
+        const y = pad + r * lh;
+        if (y + lh > H) return;
+        ln.forEach((s, i) => {
+          if (s < 0) return;
+          const x = pad + i * cw;
+          ctx.strokeStyle = C.ink;
+          ctx.fillStyle = C.ink;
+          drawGlyph(ctx, cipher.ids[s], x + 1, y, cw - 2, gh);
+          if (g) {
+            const ch = String.fromCharCode(97 + g[s]);
+            ctx.fillStyle = g[s] === trueGuess[s] ? C.ok : C.bad;
+            ctx.fillText(ch, x + cw / 2, y + gh + (THUMB ? 11 : 14));
+          }
+        });
+      });
+      cv.setAttribute('aria-label', '暗号文の記号 ' + sym.filter((s) => s >= 0).length + ' 個' + (g ? '。いまの推測: ' + decode(cipher, g) : ''));
+    }
+
+    // 点数の移り変わり（試行ごとの線と、元の文の点数の線）
+    function drawChart() {
+      const cv = $('chart');
+      if (THUMB) return;
+      const { ctx, w } = fit(cv, 170);
+      const L = 46, R = 8, T = 10, B = 22, ph = 170 - T - B, pw = Math.max(1, w - L - R);
+      let lo = Infinity, hi = trueScore;
+      for (const r of runs) for (const [, s] of r.hist) { lo = Math.min(lo, s); hi = Math.max(hi, s); }
+      if (!isFinite(lo)) { lo = trueScore * 3; }
+      if (hi - lo < 1) lo = hi - 1;
+      const X = (s) => L + (s / STEPS) * pw, Y = (v) => T + (hi - v) / (hi - lo) * ph;
+      ctx.strokeStyle = C.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(L, T, pw, ph);
+      ctx.fillStyle = C.sub;
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hi.toFixed(0), L - 4, T + 4);
+      ctx.fillText(lo.toFixed(0), L - 4, T + ph - 4);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('歩数 0', L + 18, T + ph + 5);
+      ctx.fillText(STEPS.toLocaleString('ja-JP'), L + pw - 22, T + ph + 5);
+      // 元の文の点数
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = C.ok;
+      ctx.beginPath();
+      ctx.moveTo(L, Y(trueScore));
+      ctx.lineTo(L + pw, Y(trueScore));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = C.ok;
+      ctx.textAlign = 'right';
+      const ty = Y(trueScore);
+      ctx.textBaseline = ty - 14 < T ? 'top' : 'bottom';
+      ctx.fillText('元の文の点数 ' + trueScore.toFixed(1), L + pw - 4, ty - 14 < T ? ty + 3 : ty - 2);
+      runs.forEach((r, i) => {
+        ctx.strokeStyle = i === cur ? C.acc : C.sub;
+        ctx.globalAlpha = i === cur ? 1 : 0.55;
+        ctx.lineWidth = i === cur ? 1.8 : 1.2;
+        ctx.beginPath();
+        r.hist.forEach(([s, v], j) => (j ? ctx.lineTo(X(s), Y(v)) : ctx.moveTo(X(s), Y(v))));
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    // 記号 → 文字の対応表（多く出る記号から）
+    function drawKeymap() {
+      const cv = $('keymap');
+      if (THUMB || !cipher) return;
+      const order = Array.from({ length: cipher.k }, (_, i) => i).sort((a, b) => cipher.count[b] - cipher.count[a]);
+      const cw = 34, ch = 56;
+      const per = Math.max(1, Math.floor((Math.max(1, cv.clientWidth) - 4) / cw));
+      const rows = Math.ceil(order.length / per);
+      const { ctx } = fit(cv, Math.max(1, rows * ch + 4));
+      const g = shownGuess();
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.textAlign = 'center';
+      order.forEach((s, i) => {
+        const x = 2 + (i % per) * cw, y = 2 + Math.floor(i / per) * ch;
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = C.ink;
+        ctx.fillStyle = C.ink;
+        drawGlyph(ctx, cipher.ids[s], x + 9, y + 5, cw - 18, 18);
+        ctx.font = '14px ui-monospace, Consolas, monospace';
+        ctx.textBaseline = 'alphabetic';
+        if (g) {
+          ctx.fillStyle = g[s] === trueGuess[s] ? C.ok : C.bad;
+          ctx.fillText(String.fromCharCode(97 + g[s]), x + cw / 2, y + 38);
+        }
+        ctx.fillStyle = C.sub;
+        ctx.font = '10px system-ui, sans-serif';
+        ctx.fillText(cipher.count[s], x + cw / 2, y + 50);
+      });
+    }
+
+    function drawMeters() {
+      const run = cur >= 0 && cur < RUNS ? runs[cur] : null;
+      const g = shownGuess();
+      $('mRun').textContent = (run ? cur + 1 : runs.filter((r) => r.text).length) + ' / ' + RUNS;
+      $('mStep').textContent = run ? run.st.step.toLocaleString('ja-JP') : '—';
+      $('mTemp').textContent = run ? tempAt(run.st).toFixed(2) : '—';
+      $('mScore').textContent = run ? run.st.cur.toFixed(1) : (g ? Math.max(...runs.filter((r) => r.text).map((r) => r.score)).toFixed(1) : '—');
+      $('mTrue').textContent = cipher && cipher.k ? trueScore.toFixed(1) : '—';
+      $('mOk').textContent = g ? correctCount(cipher, g, key) + ' / ' + cipher.k : '— / ' + (cipher ? cipher.k : 0);
+      $('readout').textContent = g ? decode(cipher, g) : '（まだ解いていない）';
+    }
+
+    function drawAll() {
+      if (!cipher) return;
+      drawPanel();
+      drawChart();
+      drawKeymap();
+      drawMeters();
+    }
+
+    // ---- 操作 ----
+    $('src').addEventListener('change', () => {
+      const v = $('src').value;
+      $('own').hidden = v !== 'own';
+      const p = PLAINS.find((x) => x.id === v);
+      if (p) $('lang').value = p.lang;
+      setup();
+    });
+    $('lang').addEventListener('change', setup);
+    let ownTimer = 0;
+    $('own').addEventListener('input', () => { clearTimeout(ownTimer); ownTimer = setTimeout(setup, 300); });
+    $('run').addEventListener('click', startAll);
+    $('stop').addEventListener('click', () => { stop(); drawAll(); });
+    $('rekey').addEventListener('click', () => { keySeed = (Math.random() * 4294967296) >>> 0; setup(); });
+    let lastW = 0;
+    new ResizeObserver(() => {
+      const w = $('panel').clientWidth;
+      if (w === lastW) return;
+      lastW = w;
+      if (!raf) requestAnimationFrame(() => { if (!raf) drawAll(); });
+    }).observe($('panel'));
+
+    setup();
+    if (THUMB) startAll();
+  },
+});
