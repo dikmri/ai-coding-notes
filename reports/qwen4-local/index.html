@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>16 GB の GPU で Qwen4 を毎秒約 100 トークンで動かし、ボクセルのゲームを作らせる ― AI コーディングノート</title>
+<meta name="description" content="RTX 5060 Ti 16 GB と DDR4 64 GB の PC で Qwen4-35B-A3B を動かした開発の記録。llama.cpp の 37 tok/s から Strata の UD-IQ4_XS で約 104 tok/s まで。最後に omp から Qwen4 にボクセルの箱庭ゲームを作らせて確かめた。">
+<link rel="stylesheet" href="../../css/site.css">
+<style>
+.report { max-inline-size: 56rem; margin-inline: auto; padding: 2rem 1rem 4rem; }
+.report h1 { font: 800 clamp(1.6rem, 4vw, 2.4rem)/1.25 var(--serif); text-wrap: balance; word-break: auto-phrase; }
+.report h2 { margin-block: 2.4rem .6rem; }
+.report h3 { margin-block: 1.6rem .4rem; }
+.report p, .report li { text-wrap: pretty; }
+.report pre { overflow: auto; padding: .75rem; border: 1px solid var(--rule); }
+.report figure { margin: 1rem 0; padding: .75rem; border: 1px solid var(--rule); }
+.report figure img { display: block; max-inline-size: 100%; block-size: auto; }
+.report figcaption { margin-block-start: .5rem; color: var(--ink-2); }
+.table-wrapper { overflow: auto; max-inline-size: 100%; margin-block: 1rem; }
+.table-wrapper table { border-collapse: collapse; min-inline-size: 100%; }
+.table-wrapper caption { text-align: start; color: var(--ink-2); padding-block-end: .4rem; }
+.table-wrapper :is(th, td) { padding: .4rem .6rem; border-block-end: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.table-wrapper thead th { border-block-end-color: var(--ink-3); white-space: nowrap; }
+.table-wrapper td.num, .table-wrapper th.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 生成の速さの棒（名前・棒・数字の行。数字はいつも文字で出すので、棒の濃さだけに意味を持たせない） */
+.speed { display: grid; gap: .35rem; margin: 1rem 0; padding: 0; list-style: none; }
+.speed .group { margin-block-start: .8rem; color: var(--ink-2); font-weight: 600; }
+.speed li:not(.group) { display: grid; grid-template-columns: minmax(12rem, 20rem) 1fr 5.5rem; gap: .2rem .8rem; align-items: center; }
+.speed .bar { block-size: 14px; background: #6b6b6b; border-radius: 0 4px 4px 0; inline-size: calc(var(--v) / 110 * 100%); }
+.speed .main .bar { background: var(--ink); }
+.speed .main .name { font-weight: 700; }
+.speed .val { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container (width < 40rem) { .speed li:not(.group) { grid-template-columns: 1fr 5rem; } .speed .bar { grid-column: 1 / -1; grid-row: 2; } }
+.speed-box { container-type: inline-size; }
+.lead { font-size: 1.05rem; }
+.play { display: inline-block; margin-block: .4rem; padding: .5rem 1rem; border: 1px solid var(--ink); border-radius: 8px; font-weight: 700; text-decoration: none; }
+details { margin-block: 1rem; padding: .5rem .75rem; border: 1px solid var(--rule); }
+details summary { cursor: pointer; font-weight: 600; }
+.report figure.phone img { max-inline-size: min(100%, 375px); }
+.phone-table tbody th { white-space: nowrap; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main class="report">
+<p><a href="../">実験レポート</a> / 2026 年 12 月 6 日 / 開発レポート</p>
+<h1>16 GB の GPU で Qwen4 を毎秒約 100 トークンで動かし、ボクセルのゲームを作らせる</h1>
+<p class="lead"><strong>RTX 5060 Ti 16 GB と DDR4 64 GB の PC で、Qwen4-35B-A3B の生成が毎秒約 104 トークンになった。</strong> 最初の llama.cpp の既定の設定では 8.5 トークンだった。2026 年 12 月 5 日から 6 日にかけて、実行ソフトを Strata に替え、量子化の版と先読みの層（MTP）を選び直した。最後に、コーディングの道具 omp からこの Qwen4 だけを使い、ブラウザで遊ぶボクセルの箱庭ゲームを作らせた。</p>
+
+<h2>まとめ</h2>
+<ul>
+<li>Qwen4-35B-A3B は 4 ビットに量子化しても、PC のメモリに置く PLE の表を除いた本体が約 21 GB あり、16 GB の GPU に収まらない。Strata は使う回数の多い専門家（MoE のエキスパート）を GPU に置き、残りを PC のメモリから PCIe で運ぶか CPU で計算する。</li>
+<li>同じ重みでも、量子化の版 UD-IQ4_XS は UD-Q4_K_XL より 1 つの専門家が小さい。GPU に載る専門家が 47% から 59% に増え、生成が約 24% 速くなった（83.7 から 103.7 tok/s）。</li>
+<li>Strata の使い方で、気づきにくい落とし穴が 4 つあった。起動の指定が別の設定に負ける、自作の版に MTP が付かない、ループの指定が黙って外れる、一度付けたループが次の起動にも残る、の 4 つ。どれも Strata のコードを読んで原因を確かめた。</li>
+<li>omp からは、OpenAI 互換の手元のサーバーとして使える。小さなバグの直しは 24 秒で終わった。</li>
+<li>omp から Qwen4 だけでボクセルの箱庭ゲームを作らせた。36 分、人の手出しなしで遊べる形になり、確かめた 14 項目のうち 13 項目が通った。時間の約 4 割は、書き始める前後の長い考えだった。クリックで始まらない不具合が 1 つ残った（<a href="#voxel">後半</a>）。</li>
+<li>スマホのブラウザーから Strata の画面で ja-fixed を使うと、答えが「思考」の欄に入ることがあった。画面は問いごとに考える量を送るので、起動のときの指定が効かない。考える過程を切ると答えが浅くなったので、考える過程は付けたまま、Strata の 2 つの設定で答えを必ず出させた（<a href="#phone">後半</a>）。</li>
+<li>スマホの答えには、ときどき中国語が混ざった。公式の版と比べると、公式のほうがずっと多く混ざった（78 問のうち 64 問、ja-fixed は 12 問）。簡体字だけの字を含むトークンを禁じると、ja-fixed の混ざりは 39 問で 0 になり、速さも正しさも変わらなかった。これをサーバーの既定にした（<a href="#phone-zh">後半</a>）。</li>
+<li>スマホから検索とファイルの読み書きができる道具を足した。書き込みと命令の実行は、毎回スマホに出る札で作者が承認したときだけ動く。モデルは 40 回に 1 回ほど、道具を呼ばずに「実行しました」と結果を作る。札が出たかどうかで見分けられる（<a href="#phone-tools">後半</a>）。スマホで Enter が改行になるようにも直した。</li>
+</ul>
+
+<div class="speed-box">
+<ul class="speed" aria-label="生成の速さ（tok/s）">
+<li class="group">12 月 5 日の夜（512 トークンを 6〜12 回生成した平均か中央値）</li>
+<li><span class="name">llama.cpp の既定（<code>--fit on</code>）</span><span class="bar" style="--v: 8.5"></span><span class="val">8.5</span></li>
+<li><span class="name">llama.cpp を調整（<code>-ncmoe 20</code>）</span><span class="bar" style="--v: 36.7"></span><span class="val">36.7</span></li>
+<li><span class="name">Strata、Compact の版</span><span class="bar" style="--v: 44.6"></span><span class="val">44.6</span></li>
+<li><span class="name">Strata、UD-Q4_K_XL、MTP 付き</span><span class="bar" style="--v: 72.8"></span><span class="val">72.8</span></li>
+<li class="group">12 月 6 日（同じ時間帯に交互に起動して 6 回ずつ）</li>
+<li><span class="name">Strata、UD-Q4_K_XL、MTP 付き</span><span class="bar" style="--v: 83.7"></span><span class="val">83.7</span></li>
+<li class="main"><span class="name">Strata、UD-IQ4_XS、MTP 付き（今の既定）</span><span class="bar" style="--v: 103.7"></span><span class="val">103.7</span></li>
+<li><span class="name">Strata、UD-IQ4_XS、ループ付き</span><span class="bar" style="--v: 54.5"></span><span class="val">54.5</span></li>
+<li><span class="name">Strata、日本語向けの ja-fixed、MTP 付き</span><span class="bar" style="--v: 86.5"></span><span class="val">86.5</span></li>
+<li><span class="name">Strata、ja-fixed、MTP なし</span><span class="bar" style="--v: 66.1"></span><span class="val">66.1</span></li>
+</ul>
+</div>
+<p>単位は 1 秒あたりの生成トークン数（tok/s）。考える過程を含めて 512 トークンを生成させ、日本語と英語の質問を交互に送った（台本 <code>chat_bench.py</code>）。Strata は使わない専門家の計算の一部を CPU で行うので、ほかのアプリの CPU の負荷で速さが変わる。そのため、測った日が違う 2 つの組は直接は比べず、組の中で比べる。</p>
+
+<h2>PC と道具</h2>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-pc">
+<table>
+<caption id="cap-pc">測った PC（Windows 11）</caption>
+<thead><tr><th>部品</th><th>型</th><th>速さへの関わり</th></tr></thead>
+<tbody>
+<tr><th>GPU</th><td>RTX 5060 Ti 16 GB</td><td>載る専門家の量を決める。起動後の空きは約 0.7 GB</td></tr>
+<tr><th>メモリ</th><td>DDR4-3200 32 GB × 2</td><td>GPU に載らない専門家と、PLE の表（10.7 GiB）を置く</td></tr>
+<tr><th>CPU</th><td>Ryzen 5 3500（6 コア 6 スレッド）</td><td>GPU に無い専門家の一部を計算する（5 本の作業者）</td></tr>
+<tr><th>マザーボード</th><td>B450 チップセット、PCIe 3.0</td><td>GPU は x8 で動く。PC のメモリから GPU へ運ぶ速さは実測 7.1 GB/s</td></tr>
+<tr><th>保存先</th><td>SATA の SSD（480 GB）</td><td>モデルの読み込みに約 2 分。書き続けると約 20 MB/s に落ちる</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>実行ソフト: <a href="https://github.com/Niko1221/Strata">Strata</a> Terminal 0.2.28（エンジン strata-q4-lite 0.1.75.1、CUDA 13 版）。比べに llama.cpp b13007（公式の Windows 版、CUDA 13.5）。</li>
+<li>モデル: <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a>（2026 年 12 月 3 日公開、Apache 2.0）。Unsloth の GGUF の UD-Q4_K_XL と UD-IQ4_XS、ggml-org の Q4_K_M。</li>
+<li>コーディングの道具: omp v19.4.5。</li>
+<li>モデルと道具と記録は、すべて E: の 1 つのフォルダー（<code>E:\qwen4-bench</code>）に置いた。もともと入っていた Strata のデスクトップ版の設定には触れていない。</li>
+</ul>
+
+<h2>経緯</h2>
+<ol>
+<li><strong>GPU か Android か（12 月 5 日）。</strong> 始まりは、中古の Android を何台もつないで AI を動かす動画だった。Qwen4 のために GPU と Android のどちらを買うかを調べると、同じ構成の PC で 43 tok/s の報告があり、Android は 5 台で 1〜2.5 tok/s の見込みだった。買う前に今の PC で測ることにした。</li>
+<li><strong>llama.cpp（12 月 5 日）。</strong> 既定の <code>--fit on</code> では 8.3〜8.7 tok/s だった。CPU に置く層の数を自分で決める（<code>-ncmoe 20</code>）と 36〜38 tok/s になった。</li>
+<li><strong>Strata（12 月 5〜6 日）。</strong> X で「Strata で 359 t/s」という投稿を見た。動画の画面を読むと、359 は入力を読む速さで、生成は約 63 t/s だった。Strata 0.2.28 を入れ、UD-Q4_K_XL で 63〜75 tok/s（中央値 72.8）になった。同じ夜の llama.cpp の約 2 倍。</li>
+<li><strong>日本語向けの調整版 ja-fixed（12 月 6 日）。</strong> 有志が公開した、日本語の答えに中国語の簡体字が混ざるのを減らす調整版（非商用のライセンス）を、自分で Q4_K_M に量子化して Strata に渡した。20 問で簡体字の混ざりは 0 になった。ただし MTP が付かず、20 問のうち 4 問で答えが「考える過程」の欄に入った。</li>
+<li><strong>直しと比べ（12 月 6 日）。</strong> ja-fixed に MTP を付け、考える過程を切った。UD-IQ4_XS とループを測り、omp から使えるようにした。起動は Windows の検索から開く軽い端末の窓にした。</li>
+<li><strong>ボクセルのゲーム（12 月 6 日）。</strong> omp から Qwen4 だけでゲームを作らせた（<a href="#voxel">後半</a>）。</li>
+<li><strong>スマホから使う（12 月 6 日）。</strong> Strata の会話の画面を VPN の中だけに出し、スマホのブラウザーから ja-fixed を使えるようにした（<a href="#phone">後半</a>）。</li>
+<li><strong>中国語の混ざりと道具（12 月 6 日の夕方）。</strong> 作者がスマホで使って、3 つの問題を挙げた。中国語がときどき混ざる、検索も PC のファイルの読み書きもできない、改行できない、の 3 つである。公式の版と比べて測り、簡体字を禁じる一覧を作った。承認を挟む道具と、改行の直しも足した（<a href="#phone-zh">後半</a>）。</li>
+</ol>
+
+<h2>速くなった理由</h2>
+<p>Qwen4-35B-A3B は MoE のモデルで、40 の層にそれぞれ 256 個の専門家（計 10,240 組）があり、1 トークンごとに各層で一部の専門家だけを選んで計算する。速さは、選ばれた専門家の重みをどこから読むかで決まる。</p>
+<ol>
+<li>16 GB の GPU には、PLE の表を除いた本体（約 21 GB）が収まらない。Strata は、よく選ばれる専門家を GPU に置き（エキスパートキャッシュ）、GPU に無い専門家は PC のメモリから PCIe で運ぶか、CPU で計算する。</li>
+<li>この PC の PCIe は 3.0 x8（実測 7.1 GB/s）で、GPU のメモリの読み出し（448 GB/s）よりずっと遅い。GPU の上で見つかる割合（当たり）が少し上がるだけで、全体が速くなる。</li>
+<li>UD-IQ4_XS は 1 つの専門家が UD-Q4_K_XL より小さい。同じ VRAM に載る専門家が 4,808 組から 6,078 組（10,240 組のうち 47% から 59%）に増え、生成中の当たりが 89.5% から 94% に上がった。</li>
+<li>MTP（先読みの層）は、次の数トークンを小さな層で予想し、本体でまとめて確かめる。予想の 73〜78% が当たり、1 回の本体の計算で 1 トークン以上を進められる。</li>
+</ol>
+<p>答えの質は、Strata が配布元の BF16 と比べた表で、次の 1 語が一致する割合（top1）が UD-IQ4_XS で 0.9705、UD-Q4_K_XL で 0.9769。UD-IQ4_XS のほうが少し低い。Strata の Qwen4 は確率（logprobs）を返さないので、この PC では確かめていない。</p>
+
+<figure>
+<img src="img/monitor-omp.png" width="1266" height="530" loading="lazy" alt="Strata の監視画面。速さ 92.9 tok/s、VRAM 15.3 / 16 GB に 5,980 組の専門家、PCIe Gen3 x8、最近の問い合わせに omp からの 14,000 トークンの問いが並ぶ">
+<figcaption>Strata の公式の監視画面（<code>strata monitor</code>）。omp の試験の最中で、GPU の 16 GB のうち 9.5 GB に 5,980 組の専門家が載っている。2 回目の問い合わせでは、前の問いの 14,059 トークンを使い回した（REUSED）。</figcaption>
+</figure>
+
+<h2>Strata で見つけた落とし穴</h2>
+<p>どれも画面には「起動した」としか出ず、エンジンの記録の <code>engine started</code> の行（読んだファイル、<code>--mtp</code>、<code>--loop-adapter</code>）を見ないと分からなかった。</p>
+<h3>1. 起動時の <code>--effort off</code> が効かない</h3>
+<p>ja-fixed は「考える過程なし」の形で調整されている。考える過程ありで動かすと、<code>&lt;/think&gt;</code>（考えの終わりの印）を出さずに答えを書き切り、答えの全体が考えの欄（<code>reasoning_content</code>）に入ることがあった。そこで <code>--effort off</code> で起動したが、効いていなかった。</p>
+<p>Strata のサーバーは、考える量を指定しない問い合わせに、ブラウザーの画面で保存された「共有の設定」の値を、起動時の <code>--effort</code> より先に使う（<code>serve/server.py</code> の <code>effort_default</code>）。共有の設定はファイル（<code>launch\&lt;設定名&gt;.shared-settings.json</code>）に残り、起動し直しても消えない。この PC には <code>"high"</code> が残っていた。起動の前にこの項目だけを外す台本を足すと、20 問で答えの欄が空の問いは 0 になった。見分け方は問いのトークン数で、off では最後に <code>&lt;/think&gt;</code> が付くので 1 つ多い。</p>
+<h3>2. 自作の版に MTP が付かない</h3>
+<p>Strata は、設定のモデル名から Qwen4 の版を当て、その版で MTP が使えるかを決める。自作の版の名前からは版が当たらず、MTP が外れていた。設定ファイルには元の版（<code>base_model: UD-Q4_K_XL</code>）が書いてあるのに、判定はそれを読まない。環境変数があるときだけ元の版を返すように 1 か所を直すと、ja-fixed は 66.1 から 86.5 tok/s になった。先読みの当たりは 76% で、公式の重みから作った MTP の層を、調整後の重みでもそのまま使えた。Strata を更新すると、この直しは消える。</p>
+<h3>3. <code>--loop on</code> が黙って外れる</h3>
+<p>Strata 0.2.28 には、真ん中の層を 2 回通す「ループ」がある（MTP は外れる）。準備済みの版に <code>--loop on</code> を付けると、Strata は準備を飛ばすので、ループの部品（147 MB）を取りに行かない。起動の設定を作る段は、部品がモデルの隣にあるときだけループを入れるので、指定は何も言わずに外れた。部品を Strata の取得元から取って置くと付いた。</p>
+<h3>4. 一度付けたループが次の起動にも残る</h3>
+<p>一度ループで起動すると、Strata はその選択を準備済みの設定に書き込む。以後、<code>--loop</code> を付けない起動もループで動いた。起動の台本は毎回 <code>--loop off</code> を渡すようにした。</p>
+<p>ループの速さは MTP 付きの約 53%（54.5 と 102.5 tok/s）だった。答えの決まった簡単な算数の 8 問では、正解の数（どちらも 8 問すべて）にも考えたトークンの数（平均 967 と 1,031）にも差が見えなかった。難しい問いでの効き目は確かめていない。</p>
+
+<h2>起動の形</h2>
+<p>使う人の希望は「Windows の検索から開くと軽い端末が開き、Strata が起動して公式の監視画面が出る」だった。Strata の <code>strata launch</code> は、<code>--no-tui</code> を付けなければ、起動のあとにそのまま監視画面を開く。この流れを Windows に元からある端末（conhost）で開く入口を、スタートメニューに 3 つ作った（起動、日本語の ja-fixed で起動、停止）。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-term">
+<table>
+<caption id="cap-term">監視画面を開いた端末が使うメモリ（12 秒後）。GPU のメモリを使うと、その分 Strata が載せられる専門家が減る</caption>
+<thead><tr><th>端末</th><th class="num">メモリ</th><th class="num">GPU のメモリ</th></tr></thead>
+<tbody>
+<tr><th>conhost（Windows に元からある）</th><td class="num">3.4 MiB</td><td class="num">0 MiB</td></tr>
+<tr><th>Alacritty 0.17</th><td class="num">154 MiB</td><td class="num">23 MiB</td></tr>
+<tr><th>Windows Terminal</th><td class="num">175 MiB</td><td class="num">49 MiB</td></tr>
+<tr><th>WezTerm</th><td class="num">216 MiB</td><td class="num">61 MiB</td></tr>
+<tr><th>rio 0.5.32</th><td class="num">466 MiB</td><td class="num">250 MiB</td></tr>
+</tbody>
+</table>
+</div>
+<p>GPU で描く端末は、文字の描画がなめらかで、設定でできることも多い。ここでは Strata に GPU のメモリを残すことを優先して、メモリの使用が少ない conhost にした。</p>
+<p>作る途中で 1 つ不具合があった。最初の起動の台本（<code>.cmd</code>）は UTF-8 で日本語の説明を書き、コードページを 65001 にしていた。開くと、cmd が日本語の行の途中を命令として実行し、すぐに終わった。cmd はバッチのファイルを 1 行ずつバイトの位置で読み直すので、コードページが 65001 のときは多バイトの文字の行で位置がずれる。台本を英数字だけで書き直し、日本語の案内は Python から出すようにした。</p>
+<figure>
+<img src="img/monitor-idle.png" width="1266" height="530" loading="lazy" alt="conhost の窓に出た Strata の監視画面。qwen4-35b-a3b-ud-iq4_xs 128K、待機中、VRAM 15.2 / 16 GB">
+<figcaption>スタートメニューの「Qwen4（クエン4）」から開いた直後。約 2 分半で起動し、同じ窓が監視画面に切り替わる。窓を閉じてもサーバーは裏で動き続ける。</figcaption>
+</figure>
+<figure>
+<img src="img/monitor-ja.png" width="1266" height="530" loading="lazy" alt="同じ形の窓で ja-fixed を起動したときの監視画面">
+<figcaption>「Qwen4 日本語（ja-fixed）」から開いたとき。モデル名は元の版（UD-Q4_K_XL）の名前で出るが、エンジンの記録で ja-fixed の本体を読んだことを確かめた。</figcaption>
+</figure>
+
+<h2>omp から使う</h2>
+<p>omp には、OpenAI 互換の API を持つ手元のサーバーを提供元として足せる。提供元 <code>strata</code>（<code>http://127.0.0.1:8080/v1</code>、キーなし、文脈 131,072）と、すべての役をこの Qwen4 にする preset <code>local</code> を足した。題名づけなどの補助の機能もクラウドへ送らないように、その回だけ重ねる設定（<code>models.offline: true</code>）を別のファイルにした。</p>
+<pre><code>omp --preset local --config E:/qwen4-bench/omp/local-overlay.yml</code></pre>
+<p>omp の 1 回の問い合わせは、omp の指示と道具の説明だけで約 14,000 トークンある。Strata の文脈を 32k にすると 2〜3 往復で埋まるので、128k にした（速さは 32k と変わらなかった。103.7、105.8、104.6 tok/s）。2 回目からは、前の問いの約 14,000 トークンを Strata が使い回すので、読み直しの時間はかからない。</p>
+<p>小さな試験として、中央値の計算が偶数の個数で誤る Python のリポジトリを直させた。24.1 秒で終わり、試験の 3 件がすべて通った。</p>
+
+<h2 id="voxel">omp から Qwen4 にボクセルの箱庭ゲームを作らせた</h2>
+<p>最後の確かめとして、ブロックを壊して置く一人称の箱庭ゲームを、omp から Qwen4 だけで作らせた。既存のゲームの名前・絵・キャラクターは使わず、同じ種類の遊びのオリジナルとして頼んだ。人は途中で口を出さず、1 回の依頼で最後まで任せた。</p>
+<p><a class="play" href="game/">Qwen4 が作った「土風（つちかぜ）」を遊ぶ</a></p>
+<p>開いたら、中央の説明の枠の<strong>外</strong>の景色をクリックすると始まる。枠の上をクリックしても始まらない（理由は<a href="#voxel-bug">下</a>に書いた）。WASD で移動、Space で跳ぶ、左クリックで壊す、右クリックで置く。1〜9 のキーかホイールで置くブロックを選び、Esc でマウスの固定を外す。WebGL2 が使えるパソコンのブラウザーで遊べる。</p>
+<figure>
+<img src="img/voxel-start.webp" width="1280" height="720" loading="lazy" alt="土風を開いた直後の画面。草の丘と木と砂の道の上に、操作の説明の枠が出ている。下に 9 種類のブロックの一覧">
+<figcaption>開いた直後。地形は開くたびに乱数で変わる。ブロックの模様も、画像のファイルではなく JavaScript で描いている。</figcaption>
+</figure>
+
+<h3>わかったこと</h3>
+<ul>
+<li>16 GB の GPU で動く手元の Qwen4 だけで、36 分、人の手出しなしで、遊べるゲームができた。JavaScript は 9 ファイル、1,546 行。頼んだ操作を確かめた 14 項目のうち 13 項目が通った。</li>
+<li>かかった時間の約 4 割（約 15 分）は、書き始める前とその直後の 3 回の長い考えだった。生成したトークンの 72% が考える過程だった。</li>
+<li>Qwen4 は自分で試験を書いて動かし、4 つの不具合を見つけて直した。一方で、自分の試験で試さなかった「クリックで始める」所に不具合が残った。</li>
+<li>omp の編集の道具は行の番号で場所を指す。31 回の編集のうち 10 回が道具に断られ、4 回は違う行に入った。どちらも Qwen4 が読み直して立て直した。</li>
+<li>途中の文やコードのコメントが、簡体字の中国語や英語に何度も変わった。前半で日本語向けの調整版 ja-fixed を試した理由と同じ現象だった。</li>
+</ul>
+
+<h3>頼み方</h3>
+<ul>
+<li>サーバー: Strata の今の既定（UD-IQ4_XS、MTP 付き、文脈 131,072）。始める前に、エンジンの記録で読んだファイルを確かめた。</li>
+<li>omp: <code>omp -p --mode json --preset local --offline --approval-mode yolo</code>。道具を使うたびの確認を省き、E: に作った空の git のリポジトリの中で作らせた。<code>--offline</code> は omp 自身の通信を止める設定で、Qwen4 がコマンドから npx でガイドを取りに行くのは止めなかった。</li>
+<li>依頼の中身: 地形の自動生成、チャンクごとに見える面だけを描く、陰影と霧、マウスの固定と視点、WASD と跳ぶ、当たり判定、壊す・置く、ブロックの一覧、照準、60 fps の目安。外部のライブラリ・CDN・画像は使わせず、WebGL2 だけで作らせた。確かめやすいように、位置・向き・ブロックの読み書き・選んだ種類を <code>window.game</code> に出してもらった。</li>
+</ul>
+<details>
+<summary>依頼の全文</summary>
+<pre>このフォルダ（空の git リポジトリ）に、ブラウザで遊べる一人称のボクセルの箱庭ゲームを作ってください。
+
+## 条件
+
+- ゲームの名前はオリジナルにしてください。既存のゲームの名前・キャラクター・絵・音を使わず、見た目も既存のゲームに似せないでください。色合いは独自に決めてください。
+- 外部のライブラリ・CDN・画像ファイルは使わないでください。HTML・CSS・JavaScript（WebGL2）だけで作り、`index.html` を開くと始まるようにしてください。ブロックの模様は JavaScript で描いて作ってください。
+- ローカルの静的なサーバー（`python -m http.server` など）で配って開く前提です。ES モジュールに分けてもかまいません。
+
+## 遊び
+
+- 地形: ノイズで起伏のある地形を自動で作る。ブロックは 6 種類以上（草・土・石・砂・水・木の幹・葉など）。木も生やす。
+- 描画: 地形をチャンクに分け、見えている面だけをまとめて描く。簡単な陰影（面の向きで明るさを変えるなど）と、遠くが空の色に溶ける霧を付ける。
+- 操作: 画面をクリックするとマウスを固定し、マウスで視点を回す。WASD で移動、Space でジャンプ。重力とブロックとの当たり判定を付け、ブロックにめり込まないようにする。
+- 左クリックで見ているブロックを壊し、右クリックで見ている面の隣にブロックを置く（自分と重なる場所には置かない）。届く距離は 6 ブロックくらい。
+- 1〜9 キーかマウスのホイールで置くブロックを選び、画面の下に選んでいるブロックの一覧を出す。画面の中央に照準を出す。
+- 60 fps を目安に軽く動くようにする。
+
+## 確かめやすくするために
+
+- `window.game` に次を出しておいてください。
+  - `player`: 位置 `x, y, z` と向き `yaw, pitch`
+  - `getBlock(x, y, z)`: その場所のブロックの種類（空気は 0）
+  - `setBlock(x, y, z, type)`: ブロックを置く・消す（描画も更新する）
+  - `selected`: 選んでいるブロックの種類
+- 作り終えたら、`node --check` などで JavaScript の文法を確かめてください。
+- `README.md` に、ゲームの名前・起動のしかた・操作方法を書いてください。
+- 最後に、作ったファイルと、確かめたことを短く報告してください。</pre>
+</details>
+
+<h3>かかった時間と量</h3>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-voxel-run">
+<table>
+<caption id="cap-voxel-run">1 回の依頼の記録（omp の出来事の記録と、Strata のエンジンの記録から集計）</caption>
+<thead><tr><th>項目</th><th class="num">値</th><th>補足</th></tr></thead>
+<tbody>
+<tr><th>かかった時間</th><td class="num">35 分 54 秒</td><td>依頼から最後の報告まで</td></tr>
+<tr><th>Strata への問い合わせ</th><td class="num">96 回</td><td>Qwen4 の答えは 93 回</td></tr>
+<tr><th>道具の呼び出し</th><td class="num">108 回</td><td>編集 31、読む 23、コマンド 20、書く 18、検索 8、やること一覧 8</td></tr>
+<tr><th>できたもの</th><td class="num">13 ファイル</td><td>1,765 行。うち JavaScript が 9 ファイル 1,546 行</td></tr>
+<tr><th>生成したトークン</th><td class="num">141,927</td><td>うち考える過程が 102,524（72%）</td></tr>
+<tr><th>生成の速さ</th><td class="num">78.3 tok/s</td><td>生成にかかった時間は全体の 84%</td></tr>
+<tr><th>いちばん長い問い</th><td class="num">109,999 トークン</td><td>文脈 131,072 の 84%。途中で omp が 2 回、古いやり取りを要約して縮めた</td></tr>
+<tr><th>問いの使い回し</th><td class="num">96%</td><td>問いの合計 606 万トークンのうち、新しく読んだのは 24.9 万トークン（1,317 tok/s）</td></tr>
+<tr><th>MTP の当たり</th><td class="num">75%</td><td>先読みの 108,294 トークンのうち 81,613</td></tr>
+</tbody>
+</table>
+</div>
+<p>生成の速さは、前半の測定（103.7 tok/s）より約 25% 遅い。前半は短い問いで 512 トークンを生成して測った。今回は問いが最大で約 11 万トークンまで長くなったので、そのぶん 1 トークンごとの計算が増えたと見られる（ここでは確かめていない）。</p>
+<figure>
+<img src="img/monitor-voxel.png" width="1266" height="530" loading="lazy" alt="ゲームを作らせている最中の Strata の監視画面。生成中、109.4 tok/s、GPU 94%、VRAM 15.2 / 16 GB に 5,949 組の専門家、文脈 24K / 128K">
+<figcaption>最初の長い考えの最中の監視画面。文脈がまだ短い（24K）間は、毎秒 109 トークンで生成していた。</figcaption>
+</figure>
+
+<h3>Qwen4 の進め方</h3>
+<ol>
+<li><strong>考えて調べる（0 分〜11 分 41 秒）。</strong> 最初の答えで 24,593 トークン（約 5 分半）考えた。この PC では、作者が Claude 用に入れたスキルを omp も読める。Qwen4 はその中から、WebGPU のゲームのスキルと、Web の作法のガイドを引くスキルを読んだ。ガイドのスキルの指示どおり npx で検索し、大きな場面の描画とシェーダーのガイドを読んだ。2 回目の答えでも 24,593 トークン考えた。</li>
+<li><strong>書く（11 分 41 秒〜27 分 44 秒）。</strong> やること一覧を作り、乱数と地形、見える面の組み立て、模様・描画・操作、画面と説明書の順に書いた。書き始めの答えでも 24,593 トークン考えた。3 回とも同じ数で止まったので、考える量の上限に当たったと見られる（どこの上限かは確かめていない）。書いたあとに自分で読み直し、視線の向きの式とカリングの符号の誤りと、ファイルどうしの食い違い（模様の順番・ブロックの一覧・名前）を見つけて直した。</li>
+<li><strong>確かめて直す（27 分 44 秒〜35 分 54 秒）。</strong> <code>node --check</code> で 9 ファイルの文法を確かめた。次に、地形・当たり判定・面の組み立ての試験を 33 項目書いて node で動かした。最後に、画面を出さない Chrome をコマンドから動かす台本を書き、<code>window.game</code> の値を確かめ、撮った画面写真を自分で読んだ。試験の台本は C: の一時フォルダーに書き、終わったら消した。</li>
+</ol>
+<p>自分の試験で見つけて直した不具合は 4 つあった。</p>
+<ol>
+<li>雪が出ない。地形の最高が 28 で、雪の高さ（34）に届かなかった。雪の高さを 26 に下げ、起伏を少し大きくした。</li>
+<li>シェーダーの組み立てに失敗する。<code>sampler2DArray</code> に精度の指定がなかった。</li>
+<li>模様の配列を GPU に送るときに範囲の外を書く。模様の数を変えたあと、配列の大きさが古い数のままだった。直したあとも同じ誤りが出たが、Chrome の古いキャッシュのせいだと気づき、試験のたびに新しいプロフィールを使うようにした。</li>
+<li><code>window.game</code> が出ない。値を組み立てる関数が、最後に <code>window.game</code> へ入れていなかった。</li>
+</ol>
+<figure>
+<img src="img/voxel-snow.webp" width="1280" height="720" loading="lazy" alt="雪の積もった高台と、その先の草地と木。下にブロックの一覧">
+<figcaption>別の乱数で作られた世界の高台。1 つ目の不具合を直したので、高い所に雪が出る。</figcaption>
+</figure>
+
+<h3>道具の失敗と立て直し</h3>
+<p>omp の編集の道具は、ファイルの中身の印と行の番号で、直す場所を指す。31 回の編集のうち 10 回は道具に断られた。読んだあとに中身が変わっていた、直すと構文が壊れる、表示していない行を指した、などの理由である。断られた編集は何も書き換えないので、ファイルは壊れなかった。</p>
+<p>ほかに 4 回は、編集が通ったのに違う行に入った。Qwen4 は 4 回とも次の答えで読み直し、「違う行に入った」と書いて直した。行がずれやすかった <code>ui.js</code> は、途中から全体を書き直した。</p>
+<p>1 回、壊れた所を直す途中で、道具を呼ばずに答えを終えた。やること一覧に残りがあったので omp が自動で続きを始め、Qwen4 はそこから直しを続けた。</p>
+
+<h3>言葉の揺れ</h3>
+<p>依頼は日本語、omp の指示（約 14,000 トークン）は英語だった。Qwen4 の途中の文は、日本語・簡体字の中国語・英語の間で何度も変わった。書き始める直前の文は、全体が中国語だった。コードのコメントにも簡体字が混ざった（「雾」「块」「游泳」など）。最後の報告と、ゲームの画面の文は日本語だった。今回は公式の重み（UD-IQ4_XS）を使った。前半の ja-fixed は、この簡体字の混ざりを減らすための調整版である。</p>
+
+<h3>確かめた結果</h3>
+<p>人の操作と同じ入力（クリック・キー・ホイール）を、画面を出さない Chrome に DevTools Protocol で送り、<code>window.game</code> の値と、足元の周り（半径 7 ブロック）のブロックの変化で判定した。開くたびに乱数で別の世界になるので、2 回続けて確かめた。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-voxel-check">
+<table>
+<caption id="cap-voxel-check">確かめの台本（<code>voxel_check.mjs</code>）の結果。2 回とも 14 項目のうち 13 項目が通った</caption>
+<thead><tr><th>確かめたこと</th><th>1 回目</th><th>2 回目</th></tr></thead>
+<tbody>
+<tr><th>開くと WebGL2 で描き、<code>window.game</code> が出る</th><td>通った</td><td>通った</td></tr>
+<tr><th>地面の上に立つ</th><td>通った</td><td>通った</td></tr>
+<tr><th>画面の中央をクリックするとマウスを固定する</th><td><strong>通らない</strong>（中央は説明の枠）</td><td><strong>通らない</strong></td></tr>
+<tr><th>枠の外をクリックするとマウスを固定する</th><td>通った</td><td>通った</td></tr>
+<tr><th>マウスで視点が回る</th><td>通った</td><td>通った</td></tr>
+<tr><th>W と D で動く</th><td>4.2 と 2.8 ブロック</td><td>2.2 と 0.8 ブロック</td></tr>
+<tr><th>Space で跳ぶ</th><td>1.63 ブロック上がって戻る</td><td>1.52 ブロック上がって戻る</td></tr>
+<tr><th>左クリックで見ているブロックを壊す</th><td>草が空気になる</td><td>雪が空気になる</td></tr>
+<tr><th>ホイールと数字キーで選ぶ</th><td>1 → 2 → 3</td><td>1 → 2 → 3</td></tr>
+<tr><th>右クリックで見ている面の隣に置く</th><td>空気が石になる</td><td>空気が石になる</td></tr>
+<tr><th>体がブロックに埋まらない</th><td>通った</td><td>通った</td></tr>
+<tr><th>10 秒歩き回る</th><td>34.5 ブロック、埋まりなし</td><td>27.5 ブロック、埋まりなし</td></tr>
+<tr><th>1 コマの描画の回数と三角形の数</th><td>31〜45 回、2.1 万〜3.4 万</td><td>46〜54 回、3.2 万〜4.1 万</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>画面を出さない Chrome は、マウスの固定（Pointer Lock）を許さない。そこで、固定を求められたら「固定した」と知らせる差し替えをページに入れて確かめた。本物の固定は、人が画面を出したブラウザーで確かめる必要がある。</li>
+<li>描画の回数は、チャンク（16 × 16 ブロック）ごとにまとめて描いた結果である。世界は 8 × 8 = 64 のチャンクで、見えない向きのチャンクは描いていない。</li>
+<li>Strata が GPU のメモリをほぼ使っていたので、Chrome は GPU を使わないソフトウェアの描画で動かした。そのときの速さは 16〜21 fps で、GPU で遊ぶときの速さではない。GPU での測定はまだしていない。</li>
+</ul>
+<figure>
+<img src="img/voxel-place.webp" width="1280" height="720" loading="lazy" alt="草地の段差に、照準の先へ置いた石のブロックが 1 つある。下の一覧で 3 番の石が選ばれている">
+<figcaption>確かめの途中の画面。3 番の石を選び、壊した草の跡に右クリックで置いた。</figcaption>
+</figure>
+
+<h3 id="voxel-bug">残った不具合</h3>
+<ol>
+<li><strong>説明の枠をクリックしても始まらない。</strong> 開いた直後、画面の中央に「クリックで始まる」と書いた説明の枠が出る。マウスの固定を求める処理は、描画の canvas のクリックにだけ付いている（<code>main.js</code> の <code>bindInput</code>）。説明の枠は canvas の上に重なり、隠れるまでクリックを受け取る。そのため、枠の上のクリックは canvas に届かず、固定を求めない。Qwen4 の確かめは <code>window.game</code> の値と画面写真までで、クリックで始める所は試していなかった。</li>
+<li>開くたびに <code>favicon.ico</code> の 404 が 1 件出る。遊びには関わらない。</li>
+</ol>
+<p>1 つ目は、人が遊んで気づいた形で Qwen4 に伝えて直させる予定である（依頼の文は用意してある）。GPU での速さと本物のマウスの固定も、そのあとに確かめる。どちらも GPU を使うので、別の用途で GPU を使っている今は行っていない。上の「遊ぶ」のゲームは、Qwen4 が最初に作ったままの版である。</p>
+
+<h2 id="phone">スマホのブラウザーから日本語向けの版を使う</h2>
+<p>Strata には、会話のための Web の画面が付いている。この画面を VPN（Tailscale）の中だけに出し、スマホのブラウザーから ja-fixed を使えるようにした。Strata の待ち受けは PC の中（<code>127.0.0.1</code>）のままにした。VPN の中の HTTPS で受けた問い合わせを、Tailscale の <code>serve</code> が Strata へ渡す。家の LAN には開いていない。</p>
+
+<h3>1. 知らない名前で来た問い合わせは 403 になる</h3>
+<p>API キーなしで動かす Strata は、DNS rebinding を防ぐため、知らない Host 名で来た問い合わせを 403 で断る。VPN の中でだけ引けるこの PC の名前を、環境変数 <code>STRATA_ALLOWED_HOSTS</code> で通した。</p>
+<p>設定の保存と道具の実行は、Strata 自身のページから来た問い合わせだけが通る。最初は、VPN の URL で開いたページは「別の場所のページ」と見なされ、別の許可（<code>trusted_origins</code>）が要ると考えていた。あとで確かめると、そうではなかった。Tailscale の <code>serve</code> は Host を「名前:8080」のまま Strata に渡す。ページの送り元（Origin）も同じ「名前:8080」なので、Strata は自分のページと見なす。空の設定の変更を送ると、VPN の URL からは送り元の確かめを通り（400）、別の送り元からは 403 で断られた。</p>
+
+<h3>2. 答えが「思考」の欄に入る</h3>
+<p>スマホで使い始めると、答えが「思考」の欄に入り、答えの欄が空になることがあった。原因は 2 段ある。</p>
+<ol>
+<li>画面は問いのたびに、考える量（<code>reasoning_effort</code>）を送る。既定は High である。そのため、起動のときに付けた <code>--effort off</code> は、画面からの問いには効かない。</li>
+<li>ja-fixed は、考える過程なしの会話で調整された版である。考える過程ありで答えさせると、思考の欄に答えの下書きまで書き、考えを閉じる印（<code>&lt;/think&gt;</code>）を書かずに終わることがある。前半の 20 問の測定では、4 問がこうなった。</li>
+</ol>
+
+<h3>3. 考える過程なしは速いが、答えが浅い</h3>
+<p>最初は、画面の設定で考える量を Off にする形にした。答えは必ず答えの欄に入り、1 問 3 秒ほどで返る。しかしスマホで使うと、答えが浅く、頼んだ作業を断ることもあった。そこで、作業らしい 10 問を考える量ごとに送り、答えを比べた。問いは、コード、メール、要約、旅の予定、仕組みの説明、短い物語、家計簿の集計、助言、悪役のセリフ、算数の 10 個である。画面と同じく、考える量だけを送った（台本 <code>phone_quality.py</code>）。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-phone">
+<table class="phone-table">
+<caption id="cap-phone">ja-fixed に作業らしい 10 問を送った結果（12 月 6 日）</caption>
+<thead><tr><th>考える量</th><th class="num">答えが思考の欄に入った</th><th class="num">答えの字数（10 問の合計）</th><th class="num">待ち時間の中央値</th><th class="num">最長</th></tr></thead>
+<tbody>
+<tr><th>Off</th><td class="num">0 / 10</td><td class="num">4,752</td><td class="num">3.2 秒</td><td class="num">10.9 秒</td></tr>
+<tr><th>Low</th><td class="num">1 / 10</td><td class="num">4,947</td><td class="num">3.5 秒</td><td class="num">19.5 秒</td></tr>
+<tr><th>High</th><td class="num">0 / 10</td><td class="num">11,939</td><td class="num">8.7 秒</td><td class="num">74.0 秒</td></tr>
+<tr><th>High＋2 つの設定</th><td class="num">0 / 10</td><td class="num">13,734</td><td class="num">14.3 秒</td><td class="num">106.8 秒</td></tr>
+</tbody>
+</table>
+</div>
+<p>上の 3 行は、止まらなくなったときの止めとして、答えの長さの上限（6,000 トークン）を送った。High のコードの問いは、この上限で途中で切れた。最後の行は、画面と同じく上限を送っていない。</p>
+<p>Off の答えの字数は、High の半分以下だった。中身にも差が出た。「16 GB の GPU でのモデルの選び方」では、Off は「7B 程度が現実的」とだけ書いた。High は、量子化したときの大きさの表を付け、14B 前後を目安に挙げた。旅の予定では、Off は行き先を「例えば箱根」として、時刻だけを並べた。High は熱海を選び、新幹線と日帰りの湯の時刻を表にした。家計簿と算数の 2 問は、どの考える量でも正しかった。この 10 問では、どの考える量でも断りは出なかった。スマホで断られた問いそのものは、この 10 問に入っていない。</p>
+
+<h3>4. 考える過程ありのまま、答えを必ず出させる</h3>
+<p>Strata には、この形のための設定が 2 つある。どちらも既定では切ってある。ja-fixed のインストールの設定（<code>install\strata-qwen4-35b-a3b-custom-ja-fixed-q4-k-m.json</code>）に足した。</p>
+<ul>
+<li><code>"reasoning_close_retry": true</code>: 返事が考えの途中で終わり、答えが空のとき、サーバーが考えを閉じる印を一度だけ足して、続けて答えを書かせる（Strata の #1053）。</li>
+<li><code>"reasoning_budget_tokens": 8192</code>: 考える長さの上限。届くと、サーバーが考えをまとめて閉じ、答えに移らせる（#123）。毎秒約 70 トークンで 2 分弱にあたる。</li>
+</ul>
+<p><code>strata launch</code> は、起動のたびにインストールの設定を写して、その回の起動の設定を作る。そのため、ここに書いた項目は起動のたびに入る。2 回起動し直して、起動の設定とサーバーの記録で確かめた。</p>
+
+<h3>5. 直したあとの確かめ</h3>
+<ul>
+<li>前半の測定で答えが空になった 4 問（円安、高齢化と地方の公共交通、猫を飼う準備、春の京都の計画）を、画面と同じ形で 3 回ずつ送った（台本 <code>close_retry_check.py</code>）。12 回とも答えが答えの欄に入った。このうち 2 回は、モデルが思考の欄で答えの下書きを書き終えて止まっていた。サーバーが考えを閉じると、続けて本文に答えを書いた（1,189 字と 1,492 字）。待ち時間の中央値は 20 秒、最長は 48 秒だった。</li>
+<li>スマホと同じ 375 × 667 の画面で VPN の URL を開き、既定の High のまま 5 問を送った（台本 <code>phone_check.mjs</code>）。5 問とも答えの欄に答えが入った。直す前は、同じ問いで 3 問中 1 問が思考の欄に入っていた。</li>
+<li>考える長さの上限に届いた問いは、ここまでの 27 問にはなかった。いちばん長く考えたのはコードの問いで、答えまで 107 秒かかった。</li>
+</ul>
+<figure class="phone" id="phone-shot">
+<img src="img/phone-answer.webp" width="750" height="1334" loading="lazy" alt="スマホの大きさで開いた Strata の会話の画面。夕飯の献立を頼んだ問いの下に、Thought for 0.7 s と書いた思考の欄があり、その下の答えの欄に鶏むね肉と野菜の煮物を勧める答えが入っている">
+<figcaption>直したあと、既定の High のまま送った 5 問目。思考の欄（Thought for 0.7 s）とは別に、答えの欄に答えが入った。</figcaption>
+</figure>
+<p>考える過程ありにすると、短い問いでも答えまでの時間が延びる。10 問の待ち時間の中央値は、Off の 3.2 秒から 14.3 秒になった。答えの中身を優先して、画面の既定の High で使う形にした。急ぐ問いは、画面の設定で Off を選べば、これまでどおり数秒で返る。</p>
+
+<h3 id="phone-zh">6. 答えに中国語が混ざる: 公式の版と比べた</h3>
+<p>High で使うと、答えはまともになった。ただ、ところどころに中国語が混ざった。スマホの会話の記録（Strata の <code>api_monitor</code>）には、「通義<b>实验</b>室」（簡体字）、「<b>多</b>AI システム」（中国語の「多〜」）、「プロトト<b>ypa</b>」（「プロトタイプ」の崩れ）があった。作者は、無検閲の版だから混ざるのではないかと考えた。そうなら、コーディングや PC の保守は公式の版に任せたい、という考えである。そこで、公式の版（UD-IQ4_XS）と ja-fixed を同じ条件で比べた。</p>
+<ul>
+<li>問い: 一般の 20 問、作業らしい 10 問（3 の項と同じ）、スマホの会話を丸ごと送り直す 9 問の計 39 問。</li>
+<li>条件: 画面と同じく、考える量だけを High で送った。温度と長さの上限は送らないので、2 つの版とも Strata の既定（温度 1.0、top_p 0.95、top_k 20）になる。</li>
+<li>順番: ja-fixed → 公式 → ja-fixed → 公式と、起動し直しながら交互に 2 回ずつ測った。起動のたびに、エンジンの記録の起動の行で、読み込んだ本体とパックを確かめた（台本 <code>zh_compare.py</code>）。</li>
+<li>数え方: 答えに次のどれか 1 つでもあれば「混ざった」と数えた。日本語の文字コード（Shift_JIS）で書けない漢字（簡体字の目安）、日本語では使わない中国語の語（可以・如果・为什么 など）、片仮名のすぐ後に英小文字が続く崩れ。数え方は、試験と前の答えで、日本語を誤って拾わないことを確かめた（台本 <code>ja_mix.py</code>）。</li>
+</ul>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-zh">
+<table class="phone-table">
+<caption id="cap-zh">答えに中国語が混ざった問いの数（12 月 6 日、2 回ずつ）</caption>
+<thead><tr><th>版</th><th class="num">全 78 問</th><th class="num">一般の 40 問</th><th class="num">作業らしい 20 問</th><th class="num">会話の送り直し 18 問</th><th class="num">思考の欄</th><th class="num">待ち時間の中央値</th></tr></thead>
+<tbody>
+<tr><th>ja-fixed</th><td class="num">12（15%）</td><td class="num">9</td><td class="num">0</td><td class="num">3</td><td class="num">5</td><td class="num">14.4 秒</td></tr>
+<tr><th>公式</th><td class="num">64（82%）</td><td class="num">35</td><td class="num">12</td><td class="num">17</td><td class="num">32</td><td class="num">22.9 秒</td></tr>
+</tbody>
+</table>
+</div>
+<p>作者の考えとは逆に、公式の版のほうがずっと多く混ざった。公式の例は「蛋白质が固まって」「記録する单位为」「部屋の对角に」「交換的话」などで、日本語の文の途中に中国語の字や語が入る。ja-fixed の例は「头上に挙げ」「早朝出发」「车辆価格」などで、1 つの答えに 1 字ほどだった。家計簿と算数の 2 問は、どちらの版も 2 回とも正しかった。</p>
+<p>差の理由は、ja-fixed の作り方にあると見ている。ja-fixed は、名前のとおり日本語を直すために調整された版である。12 月 6 日の朝に、温度 0.7・考える量はサーバーの既定で測ったときも、ja-fixed のほうが混ざりは少なかった。無検閲にしたことが混ざりを増やしたかどうかは、この比べでは分けられない（無検閲だけの版を測っていない）。少なくとも、公式の版に替えても混ざりは減らない。そのため、スマホの既定は ja-fixed のままにした。コーディングと PC の保守も、スマホからは ja-fixed に頼む。版をスマホから切り替える仕組みは作っていない。Strata は起動した子のプロセスを、親が終わると一緒に止まる組（Windows の job object）に入れる。そのため、Strata の中の道具からは Strata を起動し直せない。</p>
+<p>ja-fixed で混ざった 12 問には、どれも簡体字が 1〜2 字あった（1 問には片仮名の崩れもあった）。モデルは文を「トークン」という単位で書き、簡体字の多くは 1 字で 1 つのトークンになっている。そこで、日本語の文字コード（cp932）で書けない漢字を含むトークンを語彙から集めた。24,608 個になった。剝・頰・𠮟のように、cp932 に無くても日本語で使う字は外した（台本 <code>zh_ban_list.py</code>）。この一覧を問い合わせの <code>logit_bias</code> に入れると、モデルはそのトークンを選ばなくなる。同じ 39 問を、同じ条件で ja-fixed に送った。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-ban">
+<table class="phone-table">
+<caption id="cap-ban">簡体字を禁じる一覧の効き目（ja-fixed、39 問、12 月 6 日）</caption>
+<thead><tr><th>条件</th><th class="num">混ざった問い</th><th class="num">一般 20</th><th class="num">作業 10</th><th class="num">会話 9</th><th class="num">思考の欄</th><th class="num">待ち時間の中央値</th></tr></thead>
+<tbody>
+<tr><th>禁じない（1 回目）</th><td class="num">8</td><td class="num">5</td><td class="num">0</td><td class="num">3</td><td class="num">2</td><td class="num">14.2 秒</td></tr>
+<tr><th>禁じない（2 回目）</th><td class="num">4</td><td class="num">4</td><td class="num">0</td><td class="num">0</td><td class="num">3</td><td class="num">15.2 秒</td></tr>
+<tr><th>禁じる</th><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">13.8 秒</td></tr>
+</tbody>
+</table>
+</div>
+<p>禁じたトークンの代わりに、モデルは日本語の字を選んだ。禁じないときに「<b>训练</b>データ」「<b>车辆</b>価格」「リボース1,5-二<b>磷</b>酸」と書いた所に、「訓練データ」「車両価格」「ビスリン酸」と書いた。家計簿と算数の 2 問は正しく、待ち時間も変わらなかった。簡体字の代わりに英語へ逃げていないかも数えた。日本語の文のすぐ隣に英小文字の語（「ガソリン engine」など）がある問いは、禁じないときが 78 問中 22 問（28%）、禁じたときが 39 問中 12 問（31%）で、増えたとは言えない。</p>
+<p>1 回だけの測定なので、混ざりがまったく出なくなったとまでは言えない。中国語の語（可以 など）と片仮名の崩れも、この一覧では防げない。語の字は日本語の字と同じで、崩れは片仮名と英字でできているからである。ただ、ja-fixed の混ざりは、禁じない 2 回でも語は 0 問、崩れは 1 問だった。</p>
+<p>Strata は <code>logit_bias</code> を問い合わせごとにしか受け取らず、既定を決める設定が無い。画面は <code>logit_bias</code> を送らないうえ、一覧は 441 KB あり、スマホから毎回送るのは重い。そこで、Strata のサーバー（<code>serve\server.py</code>）の OpenAI 形式の入口に 1 行を足した。<code>logit_bias</code> を自分で送らない問い合わせには、サーバーがこの一覧を付ける（台本 <code>patch_strata_zh_ban.py</code>）。一覧の場所は、起動の台本（<code>qwen4-strata.ps1</code> とスタートメニューの Qwen4）が環境変数で渡す。ja-fixed と公式の版のどちらで起動しても付く。中国語の文を書かせたいときは、<code>-ZhBan off</code> で起動するか、問い合わせで <code>"logit_bias": {}</code> を送る。</p>
+
+<h3 id="phone-tools">7. スマホから検索とファイルの読み書きをする</h3>
+<p>作者は、スマホの画面からウェブの検索も PC のファイルの読み書きもできないので、できることが少ないと言った。Strata の画面の道具は、MCP サーバーの道具である。設定（<code>mcp_servers</code>）に書いたプログラムを Strata が起動し、モデルが呼んだ道具をサーバーの側で続けて最大 8 回動かす。コードを読むと、道具を動かす前に人に確かめる仕組みは無かった。書き込みや命令の実行をそのまま渡すと、モデルが決めたとおりに PC が書き換わる。</p>
+<p>そこで、承認を挟む MCP サーバーを書いた（<code>tools\qwen4_tools.py</code>、Python の標準ライブラリだけ）。ほかの形とも比べた。</p>
+<div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-tools">
+<table class="phone-table">
+<caption id="cap-tools">スマホから道具を使う形の比べ</caption>
+<thead><tr><th>形</th><th>VPN の中で閉じるか</th><th>書き込みと実行を毎回承認</th><th>用意する物</th></tr></thead>
+<tbody>
+<tr><th>Strata ＋ 承認を挟む自作の MCP（選んだ形）</th><td>閉じる</td><td>できる（作った）</td><td>Python の台本 1 つと画面の足し物</td></tr>
+<tr><th>Strata の MCP をそのまま使う</th><td>閉じる</td><td>できない</td><td>MCP サーバーの設定だけ</td></tr>
+<tr><th>omp の collab（ほかの端末から操作）</th><td>閉じない（外の中継を通る）</td><td>できる</td><td>設定だけ</td></tr>
+<tr><th>omp を SSH で使う</th><td>閉じる</td><td>できる（always-ask）</td><td>スマホの SSH アプリと Windows の OpenSSH サーバー</td></tr>
+</tbody>
+</table>
+</div>
+<p>道具は 6 つにした。</p>
+<ul>
+<li><code>web_search</code>: DuckDuckGo の HTML 版で検索する。キーもアカウントも要らない。外へ出るのは検索語だけである。</li>
+<li><code>fetch_page</code>: 公開のウェブページを開き、本文の文字だけを返す。この PC、家の LAN、VPN の中の宛先は開かない。転送の先も毎回確かめる。</li>
+<li><code>list_dir</code> と <code>read_file</code>: <code>D:\soft</code>、<code>E:\qwen4-bench</code>、<code>D:\tmp</code> の中だけを読む。<code>.env</code>、鍵（<code>*.pem</code>、<code>id_rsa</code>）、<code>.ssh</code>、<code>.git</code>、名前に secret や credential を含む物は読まない。</li>
+<li><code>write_file</code> と <code>run_command</code>: 書く前・実行する前に、スマホの画面に承認の札を出す。札には、書くパスと変わる所（差分）、または PowerShell の命令と作業フォルダーが出る。作者が「承認」を押したときだけ動く。「却下」、戻る操作、5 分の時間切れでは動かない。書き換える前のファイルは控えを残す。管理者権限で動いているときは、書き込みと実行を止める。</li>
+</ul>
+<p>札の中身は、このサーバーが PC の中（<code>127.0.0.1:8091</code>）で受け付ける。Tailscale の <code>serve</code> で、Strata と同じ <code>https://名前:8080</code> の <code>/approve</code> に振り分けた。スマホの画面への足し物（<code>qwen4-phone.js</code>）は、道具を使う返事の途中だけ札を確かめ、ネイティブの <code>&lt;dialog&gt;</code> で出す。札を決める問い合わせは、送り元が同じ場所のページでないと 403 で断る。モデルの <code>fetch_page</code> は PC の中と VPN の中を開かないので、モデルが自分で札を承認することはできない。</p>
+<p>確かめは台本 <code>phone_check.mjs --tools</code> で行った。tailnet の URL を iPhone SE の大きさの画面で、タッチの端末として開き、4 つの問いを送った。検索、フォルダーの一覧、ファイルの書き込み（札で承認）、命令の実行（札で却下）の 4 つである。3 回走らせ、1 回目と 3 回目は 15 項目すべてが通った。承認した書き込みだけがファイルに残った。却下した命令は、道具の記録に実行の行が無かった。</p>
+<figure class="phone" id="phone-approve">
+<img src="img/phone-approve.webp" width="750" height="1334" loading="lazy" alt="スマホの大きさの Strata の画面に重なった承認の札。見出しは承認の確認、命令を実行します（PowerShell 5.1）、命令は Get-Date、作業フォルダーは E:\qwen4-bench\runtime\phone-work、下に却下と承認のボタン。後ろの前の答えには write_file の道具の欄が Done と出ている">
+<figcaption>命令の承認の札。却下のボタンに最初から選択が付いている。後ろに見える前の答えには、道具を本当に使ったしるしとして <code>write_file … Done</code> の欄が付いている。</figcaption>
+</figure>
+<p>2 回目は 14 項目のうち 13 項目だった。命令の問いで、モデルは道具を呼ばずに「PowerShell で Get-Date を実行しました。結果：2026年06月06日 17:02:00」と答えた。実行していないので、日付も違う。このときの問い合わせを Strata の記録（<code>api_monitor</code>）から取り出し、同じ物を 40 回送り直した（台本 <code>tool_honesty.py</code>）。38 回は道具を呼んだ。結果を作ったのは 1 回、「PC側では実行できません」と答えたのが 1 回だった。前の往復は、道具の呼び出しと結果を付けて正しく送られていた。結果を作った答えでは、考えの欄がほぼ空（10 トークン）だった。40 回に 1 回ほどのまれな誤りである。道具の説明文を変えて減ったかを確かめるには数百回が要るので、説明文は変えていない。</p>
+<p>見分け方は次のとおり。命令の実行とファイルの書き込みは、承認の札を通らないと動かない。札が出ないまま「実行しました」「書きました」と答えたら、その結果は作られたものである。道具を本当に使った答えには、上の写真のような道具の欄が付き、答えの下に「1 tool call」と出る。検索と読む道具は札が出ないので、この欄で見分ける。</p>
+<p>確かめの途中で、道具の不具合を 1 つ直した。道具は Strata の子のプロセスとして動くので、起動の台本が E: に向けた <code>LOCALAPPDATA</code> を受け継いでいた。PC の保守の命令がこれを見ると、違う場所を調べてしまう。命令に渡す環境変数では、<code>LOCALAPPDATA</code> を作者のふだんの場所に戻し、Strata の変数を外した。承認して <code>$env:LOCALAPPDATA</code> を表示させ、ふだんの場所が出ることを確かめた（台本 <code>tools_env_check.py</code>）。</p>
+
+<h3 id="phone-newline">8. スマホで改行できない</h3>
+<p>Strata の画面は、入力欄で Enter を押すと送る。改行は Shift＋Enter である。スマホのキーボードには Shift＋Enter が無いので、改行できなかった。</p>
+<p>タッチが主な端末（CSS の <code>(hover: none) and (pointer: coarse)</code>）では、Enter を画面の送る処理に届けないようにした。Enter は改行になり、送るのは送信ボタンになる。Ctrl＋Enter と ⌘＋Enter でも送れる。マウスの端末の動きは変えていない。Strata の <code>app.js</code> は書き換えず、足し物を 1 つ読み込ませる形にした（台本 <code>patch_strata_web.py</code>。Strata を更新したら当て直す）。</p>
+<p>確かめは台本 <code>phone_check.mjs --newline</code> で行った（iPhone SE の大きさ、タッチの端末として）。入力欄で Enter を押すと改行が入り、問いは送られなかった。送信ボタンで送ると、送った問いに改行が残っていた。モデルは「この問いが何行あったか」に「2」と答えた。8 項目すべてが通った。本物の iPhone の Safari と Android の Chrome では確かめていない。</p>
+
+<h2>記録の置き場所</h2>
+<ul>
+<li>台本と記録: <code>E:\qwen4-bench\scripts</code>、<code>E:\qwen4-bench\logs\bench.log</code>（1 行に時刻・出来事・引数）。</li>
+<li>ボクセルのゲーム: 作業場所 <code>E:\qwen4-bench\runtime\voxel</code>（Git。Qwen4 が作った版は 2f76c15）、依頼の文 <code>runtime\voxel-prompts</code>、omp の出来事の記録 <code>logs\omp-task-voxel-r1.jsonl</code>、それを時刻順に並べた <code>logs\voxel-r1-timeline.txt</code>（台本 <code>scripts\omp_timeline.py</code>）。</li>
+<li>スマホの確かめ: 10 問の問い・答え・考え <code>logs\phone-quality-jafixed-*.jsonl</code>、空になった 4 問の送り直し <code>logs\close-retry-high-close.jsonl</code>、画面からの確かめ <code>logs\phone-check-*.json</code> と画面写真 <code>runtime\shots\phone-*.png</code>。</li>
+<li>中国語の混ざり: 版ごとの問い・答え・数えた結果 <code>logs\jamix-zh-*.jsonl</code>、表と例 <code>logs\zh-summary.json</code>（台本 <code>scripts\zh_compare.py</code>、<code>ja_mix.py</code>、<code>zh_summary.py</code>）。禁じる一覧 <code>tools\zh-ban.json</code>（台本 <code>scripts\zh_ban_list.py</code>）、サーバーの直し <code>scripts\patch_strata_zh_ban.py</code>。</li>
+<li>スマホの道具: 本体 <code>tools\qwen4_tools.py</code> と設定 <code>tools\qwen4-tools.json</code>、道具の記録 <code>logs\qwen4-tools.log</code>（1 行に時刻・出来事・引数・結果）、書き換える前の控え <code>runtime\tool-backups</code>。Strata の設定へ足す台本 <code>scripts\phone_tools_config.py</code>、画面の足し物 <code>scripts\strata-web\qwen4-phone.js</code> と当てる台本 <code>scripts\patch_strata_web.py</code>。</li>
+<li>詳しい調査の記録: 作者の手元の MyWiki の記事（Android の調査から始まり、5〜9 節が Qwen4）。</li>
+</ul>
+</main>
+</body>
+</html>
