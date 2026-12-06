@@ -31,6 +31,16 @@ pre { overflow:auto; padding:.85rem; border:1px solid var(--rule); }
 <h1>チー牛・オフライン：灰鐘谷</h1>
 <p>灰鐘村から川を渡り、黒槍砦の門を抜ける 3D 景観試作。先に描画と地形の基準を作るため、Godot や Skyrim の実行環境を使わず、C++20 と OpenGL 3.3 Core で組んだ。実行時のネット接続は不要。</p>
 </header>
+<section aria-labelledby="launcher">
+<h2 id="launcher">アプリランチャーから起動</h2>
+<p><kbd>Super</kbd> + <kbd>Space</kbd> → <code>tiusi</code> または「チー牛」で検索 → <kbd>Enter</kbd>。既存の Fuzzel の割り当ては変更していない。</p>
+<div class="grid">
+<figure><a href="img/launcher-search-ascii.png"><img src="img/launcher-search-ascii.png" width="1024" height="768" alt="Fuzzel で tiusi を入力するとチー牛・オフラインが選ばれる"></a><figcaption><b>英字検索</b>　日本語入力に切り替えずに探せる。</figcaption></figure>
+<figure><a href="img/launcher-search-ja.png"><img src="img/launcher-search-ja.png" width="1024" height="768" alt="Fuzzel の検索欄にチー牛と表示され、ゲームが候補に並ぶ"></a><figcaption><b>日本語検索</b>　タイトルの一部で絞り込み。</figcaption></figure>
+<figure><a href="img/launcher-launched.png"><img src="img/launcher-launched.png" width="1024" height="768" alt="ランチャーの確定後に開いたゲームのウィンドウ"></a><figcaption><b>起動後</b>　端末を開かずに灰鐘村に入る。</figcaption></figure>
+</div>
+<p><code>~/.local/share/applications/tiusi-offline.desktop</code> から既存の <code>dist/tiusi_offline</code> を起動する。<code>desktop-file-validate</code> と <code>fuzzel --check-config</code> が成功。Xvfb 内の独立した labwc セッションに同じキー割り当てを用意し、Fuzzel の検索結果と起動後の描画を確認した。設定の控えは <code>~/dotfiles/applications/tiusi-offline.desktop</code>。</p>
+</section>
 <section aria-labelledby="screens">
 <h2 id="screens">Linux で撮影した実画面</h2>
 <p>1280 × 720、Xvfb 上で起動したアプリ本体。<kbd>1</kbd>〜<kbd>3</kbd> で構図を切り替え、<kbd>T</kbd> で時刻、<kbd>G</kbd> で画質を切り替えた。画像を開くと元サイズ。</p>
