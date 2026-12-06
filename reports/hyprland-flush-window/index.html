@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Hyprland の作業場 4 だけ白い枠と隙間をなくし、上部バーを残して Foot を敷き詰める設定。">
+<title>Hyprland の作業場 4 を隙間なく ― AI コーディングノート</title>
+<style>
+body { margin: 0; font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 66rem; margin: auto; padding: 1.5rem 1rem 4rem; }
+h1, h2 { line-height: 1.25; }
+a { color: inherit; text-underline-offset: .2em; }
+section { margin-top: 2rem; padding-top: .65rem; border-top: 1px solid var(--rule); }
+.meta, figcaption { color: var(--ink-2); }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+figure { margin: 0; }
+img { display: block; box-sizing: border-box; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { padding-top: .4rem; }
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: .35em .8em; border: 1px solid var(--rule); }
+pre { background: var(--paper-2); padding: .8em; overflow-x: auto; }
+code { overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート一覧</a></p>
+<p class="meta">デスクトップ設定 · <time datetime="2026-12-06">2026 年 12 月 6 日</time></p>
+<h1>Hyprland の作業場 4 を隙間なく</h1>
+<p>操作中の Foot は作業場 4 にあった。白い線は Foot ではなく Hyprland のアクティブ枠で、さらにその外に余白があった。作業場 4 だけを例外にし、上部バーは残して画面の残りを埋める。</p>
+<section>
+<h2>見た目の比較</h2>
+<div class="shots">
+<figure><img src="before.png" alt="上部バーより下に白い枠と隙間がある既定の Foot"><figcaption>既定の枠と隙間：作業場 5 の左上。</figcaption></figure>
+<figure><img src="flush.png" alt="白い枠がなくバー直下まで埋まる作業場 4 の左上"><figcaption>変更後：作業場 4 の左上。</figcaption></figure>
+<figure><img src="right-edge.png" alt="白い枠がなくバー直下まで埋まる作業場 4 の右上"><figcaption>変更後：作業場 4 の右上。</figcaption></figure>
+</div>
+<p>Xvfb 上の入れ子の Hyprland は描画用プロトコルまたはバッファの割り当てが揃わず起動できなかった。そこで実画面から上部バーと窓の境目だけを <code>grim -g</code> で切り出し、元の作業場へ戻した。バー自身の細い区切り線は残している。</p>
+</section>
+<section>
+<h2>適用範囲</h2>
+<p><code>~/.config/hypr/hyprland.lua</code> と <code>~/dotfiles/hypr/hyprland.lua</code> に同じ規則を入れた。端末アプリや全画面切り替えではなく作業場の規則なので、作業場 4 に別のタイルを置いても窓同士に隙間ができない。他の作業場と Foot の内側の文字余白は変更していない。</p>
+<pre><code>hl.workspace_rule({
+    workspace   = "4",
+    gaps_in     = 0,
+    gaps_out    = 0,
+    border_size = 0,
+    no_rounding = true,
+})</code></pre>
+</section>
+<section>
+<h2>実際の端末で確認</h2>
+<table>
+<thead><tr><th scope="col">作業場</th><th scope="col">変更前：位置 / サイズ</th><th scope="col">変更後：位置 / サイズ</th></tr></thead>
+<tbody>
+<tr><th scope="row">4</th><td>(10, 40) / 1516×814</td><td>(0, 30) / 1536×834</td></tr>
+<tr><th scope="row">3</th><td>(10, 40) / 1516×814</td><td>(10, 40) / 1516×814</td></tr>
+</tbody>
+</table>
+<p>数値は 125% 表示の論理 px。Quickshell が上に確保した高さ 30 を除く有効範囲と、作業場 4 の端末の矩形が一致した。元の端末プロセスのまま、全画面状態にもなっていない。</p>
+<p><code>Hyprland --verify-config -c &lt;ファイル&gt;</code> を稼働用・dotfiles 用の両方で実行し、どちらも <samp>config ok</samp>。<code>hyprctl reload config-only</code> 後は <code>hyprctl configerrors</code> にエラーがなく、<code>hyprctl clients -j</code>、<code>monitors -j</code>、<code>layers -j</code> で位置・寸法とバーを確認した。戻すときは作業場 4 の規則を削除して設定を再読み込みする。</p>
+</section>
+</main>
+</body>
+</html>
