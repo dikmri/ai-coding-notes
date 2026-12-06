@@ -1,0 +1,147 @@
+/* reports/nora-ai/ のページの体裁。css/site.css の上に重ね、最後に ../monochrome.css が色を白黒に直す。
+   記事の部品は reports/kaishu/ と同じ。練習の作業台は、枠の細い、詰めた操作盤の形にする。 */
+[hidden] { display: none !important; }
+
+body { font-size: 0.9375rem; }
+.report { max-inline-size: 64rem; margin-inline: auto; padding: 2rem 1rem 5rem; }
+.report :is(p, ul, ol, .note, details) { max-inline-size: 46rem; }
+.report p, .report li { text-wrap: pretty; }
+.report a { overflow-wrap: anywhere; }
+.kicker { margin: 0; color: var(--ink-2); font-weight: 600; font-size: 0.875rem; }
+.report h1 { margin: 0.2em 0 0.4em; font: 800 clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem)/1.3 var(--serif); text-wrap: balance; }
+.lede { font-size: 1.0625rem; }
+.report h2 { margin: 3.5rem 0 1rem; padding-top: 0.6em; border-top: 2px solid var(--ink); font: 700 clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem)/1.4 var(--serif); text-wrap: balance; }
+.report h3 { margin: 2.2rem 0 0.6rem; font-size: 1.0625rem; }
+.report h4 { margin: 1.6rem 0 0.4rem; font-size: 1rem; }
+.small { color: var(--ink-2); font-size: 0.875rem; }
+.note { margin: 1.5rem 0; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+.note > :first-child { margin-top: 0; }
+.note > :last-child { margin-bottom: 0; }
+.code { margin: 0.8rem 0 1.2rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); font: 0.8125rem/1.7 var(--mono); max-inline-size: 100%; overflow: auto; tab-size: 2; white-space: pre; }
+.foot { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.875rem; }
+.report ol.refs { padding-inline-start: 1.6em; }
+.report ol.refs li { margin: 0 0 0.6rem; max-inline-size: 46rem; }
+.report sup a { text-decoration: none; }
+
+/* 目次と章の一覧 */
+.toc ol { columns: 2 16rem; column-gap: 2rem; padding-inline-start: 1.4em; margin: 1rem 0 0; }
+.toc li { break-inside: avoid; }
+.chapters { list-style: none; padding: 0; }
+.chapters li { margin: 0 0 0.5rem; padding-inline-start: 4.2rem; text-indent: -4.2rem; }
+.chapters b { margin-inline-end: 0.4em; }
+a.t { display: inline-block; min-inline-size: 3.4rem; font: 0.8125rem/1.4 var(--mono); font-variant-numeric: tabular-nums; text-indent: 0; }
+
+/* 根拠の印。色を使わず、線と塗りで分ける */
+.ev { display: inline-block; margin: 0 0.25em 0.2em 0; padding: 0 0.4em; border: 1px solid var(--ink-3); border-radius: 3px; font: 600 0.75rem/1.6 var(--mono); white-space: nowrap; color: var(--ink); }
+.ev[data-ev="doc"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ev[data-ev="screen"] { border-style: double; border-width: 3px; line-height: 1.2; }
+.ev[data-ev="guess"] { border-style: dashed; color: var(--ink-2); }
+.ev[data-ev="unv"] { border-style: dotted; color: var(--ink-2); text-decoration: line-through; }
+.ev-legend { list-style: none; padding: 0; }
+.ev-legend li { margin: 0 0 0.35rem; }
+
+/* 表 */
+.table-wrap { overflow: auto; max-inline-size: 100%; margin: 1rem 0 1.5rem; container-type: inline-size; }
+.table-wrap:focus-visible { outline-offset: 2px; }
+.report table { border-collapse: collapse; font-size: 0.9375rem; inline-size: 100%; }
+.report caption { text-align: start; font-weight: 700; padding-bottom: 0.4rem; }
+.report th, .report td { padding: 0.45em 0.7em; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.report thead th { border-bottom: 2px solid var(--ink-3); text-wrap: balance; }
+.report tbody th { font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end !important; }
+table.terms tbody th { inline-size: 14rem; }
+table.terms td:nth-child(2) { inline-size: 14rem; }
+table.terms td:last-child { inline-size: 8.5rem; }
+table.terms q { display: block; quotes: "「" "」"; }
+table.terms q + q { margin-top: 0.15em; }
+table.terms tr.ch-row th { padding-top: 1.2em; border-bottom: 2px solid var(--ink-3); font: 700 0.875rem/1.4 var(--mono); color: var(--ink-2); }
+@container (width < 40rem) {
+  .report table.stack, .report table.stack :is(caption, tbody, tr, th, td) { display: block; inline-size: auto; }
+  .report table.stack thead { display: none; }
+  .report table.stack tr { padding: 0.6em 0; border-bottom: 1px solid var(--rule); }
+  .report table.stack :is(th, td) { padding: 0.15em 0; border: 0; }
+  .report table.stack td[data-label]::before { content: attr(data-label) "　"; color: var(--ink-2); font-size: 0.8125rem; font-weight: 600; }
+  table.terms tr.ch-row { border-bottom: 2px solid var(--ink-3); }
+}
+.term-tools { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin: 1rem 0 0.4rem; font-size: 0.875rem; }
+.term-tools input[type="search"] { inline-size: 16rem; max-inline-size: 100%; }
+.term-tools output { font: 0.8125rem var(--mono); color: var(--ink-2); }
+
+/* 操作盤の共通部品 */
+.report :is(input, select, textarea) { padding: 0.25em 0.45em; border: 1px solid var(--ink-3); border-radius: 3px; background: var(--paper); color: var(--ink); }
+.report button, .lab-file, .lab-link { padding: 0.3em 0.75em; border: 1px solid var(--ink-3); border-radius: 3px; background: var(--card); color: var(--ink); font-size: 0.8125rem; line-height: 1.5; cursor: pointer; }
+.report button:hover:not(:disabled), .lab-file:hover, .lab-link:hover { border-color: var(--ink); }
+.report button:disabled { opacity: 0.45; cursor: default; }
+.lab-link { text-decoration: none; display: inline-block; }
+
+.lab { margin: 1rem 0 1.5rem; border: 1px solid var(--ink-3); border-radius: 4px; background: var(--card); font-size: 0.875rem; }
+.lab-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.lab-name { font: 700 0.75rem/1 var(--mono); letter-spacing: 0.08em; padding: 0.35em 0.5em; border: 1px solid var(--ink); }
+.lab-field { display: inline-flex; align-items: center; gap: 0.35em; font-size: 0.8125rem; }
+.lab-field input[type="number"] { inline-size: 6em; font-family: var(--mono); }
+.lab-field input:not([type]) { font-family: var(--mono); font-size: 0.8125rem; }
+.lab-file { position: relative; overflow: hidden; }
+.lab-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.lab-file:focus-within { outline: 3px solid var(--shu); outline-offset: 2px; }
+.lab-stat { margin-inline-start: auto; font: 0.75rem/1.4 var(--mono); color: var(--ink-2); }
+.lab-body { padding: 0.7rem; display: grid; gap: 0.9rem; }
+.lab-cap { margin: 0 0 0.3rem; font: 600 0.75rem/1.4 var(--mono); color: var(--ink-2); max-inline-size: none !important; }
+.lab .table-wrap { margin: 0; }
+.lab table.mini { font: 0.75rem/1.45 var(--mono); }
+.lab table.mini :is(th, td) { padding: 0.25em 0.5em; white-space: nowrap; }
+.lab table.mini td.wrap { white-space: normal; overflow-wrap: anywhere; min-inline-size: 16rem; }
+.lab table.mini thead th { font-weight: 600; color: var(--ink-2); }
+.bar { display: inline-block; block-size: 0.6em; background: var(--ink-2); vertical-align: baseline; }
+.lab pre.dump { margin: 0; padding: 0.5rem 0.6rem; max-block-size: 14rem; overflow: auto; border: 1px solid var(--rule); background: var(--paper); font: 0.75rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 練習 1 */
+.fl-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-inline-size: none !important; }
+.fl-step { border: 1px solid var(--rule); border-radius: 3px; background: var(--paper); }
+.fl-step[data-done="1"] { border-color: var(--ink-3); }
+.fl-head { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 0.2rem 0.6rem; align-items: center; padding: 0.45rem 0.6rem; }
+.fl-no { font: 700 0.875rem/1 var(--mono); text-align: center; padding: 0.3em 0; border: 1px solid var(--ink-3); }
+.fl-step[data-done="1"] .fl-no { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.fl-title { font-weight: 700; }
+.fl-method { display: block; font: 0.75rem/1.4 var(--mono); color: var(--ink-2); font-weight: 400; }
+.fl-what { grid-column: 2 / -1; margin: 0; color: var(--ink-2); font-size: 0.8125rem; }
+.fl-out { padding: 0 0.6rem 0.6rem 3.4rem; display: grid; gap: 0.5rem; }
+.fl-out:empty { display: none; }
+.fl-out p { margin: 0; }
+.fl-find { padding: 0.35rem 0.5rem; border-inline-start: 3px solid var(--ink); background: var(--paper-2); }
+.fl-notes ol { margin: 0; padding-inline-start: 1.6em; font-size: 0.8125rem; }
+.fl-notes li.empty { list-style: none; margin-inline-start: -1.6em; color: var(--ink-2); }
+@media (width < 40rem) {
+  .fl-out { padding-inline-start: 0.6rem; }
+  .fl-head { grid-template-columns: 2.2rem 1fr; }
+  .fl-head button { grid-column: 1 / -1; justify-self: start; }
+}
+
+/* 練習 2 */
+.hd-paste summary { cursor: pointer; font-size: 0.8125rem; }
+.hd-paste textarea { inline-size: 100%; font: 0.75rem/1.5 var(--mono); resize: vertical; }
+.hd-panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0.7rem; }
+.hd-pane { min-inline-size: 0; }
+#hd-frame { display: block; inline-size: 100%; block-size: 24rem; border: 1px solid var(--rule); background: #fff; color-scheme: light; }
+.hd-tool { block-size: 24rem; overflow: auto; padding: 0.6rem 0.7rem; border: 1px solid var(--rule); background: var(--paper); font: 0.8125rem/1.65 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hd-tool mark.hid { background: var(--mark); outline: 1px dashed var(--ink); outline-offset: 1px; border-radius: 0; padding: 0 2px; }
+.hd-tool .empty { color: var(--ink-2); }
+
+/* 練習 3 */
+#lg-prog { inline-size: 100%; block-size: 0.5rem; }
+.lg-out { display: grid; gap: 0.9rem; }
+.lg-out:empty { display: none; }
+.lg-sum { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; max-inline-size: none !important; }
+.lg-sum li { padding: 0.25em 0.55em; border: 1px solid var(--rule); font: 0.75rem/1.4 var(--mono); }
+.lg-sum b { font-size: 0.875rem; }
+.lg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0.9rem; }
+.lg-grid > * { min-inline-size: 0; }
+.trap-gen { margin: 0.8rem 0 1rem; }
+.trap-gen pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.copy-row { display: flex; gap: 0.5rem; align-items: center; }
+
+/* 等幅の書体（Cascadia Code など）の合字で、<!-- や => が矢印に変わらないようにする */
+code, pre, kbd, .code, .lab, a.t { font-variant-ligatures: none; }
+.lab table.mini td.lines { white-space: pre-line; overflow-wrap: anywhere; min-inline-size: 14rem; }
+.lg-grid .lab-cap:not(:first-child) { margin-top: 0.8rem; }
+@media (width < 40rem) { .fl-what { grid-column: 1 / -1; } }
+.lg-grid > .wide { grid-column: 1 / -1; }
