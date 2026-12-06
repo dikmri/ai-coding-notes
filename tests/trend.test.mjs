@@ -6585,3 +6585,224 @@ test('画面の設計図: トークンの目安は、元の文をすき間なく
   assert.deepEqual(Array.from(X.guPieces('Stack([12345, "売上です"])')), ['Stack', '([', '123', '45', ',', ' ', '"', '売', '上', 'です', '"]', ')']);
   assert.equal(X.guTokens(''), 0);
 });
+
+// ---- SSH の鍵と randomart（tr-20261206-ssh-randomart） ----
+// 正解は手元の OpenSSH 10.2 の ssh-keygen -lv の出力（試しに作って捨てた鍵の公開鍵）。sk- の 2 つは既存の点から組んだ公開鍵
+const SSH_ART = 'tr-20261206-ssh-randomart';
+const SSH_FIX = [
+  {
+    "name": "ecdsab384",
+    "line": "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBHEFSiF1GTfNyHJqio5RNeqrwp7p7x1ghDk2ndzoO+NhlNmu8rPexLVgcLWwh/v5uoHloIttf2xalZxeuE84F8DrV3gqVFmwV/KZUVheOf5dyvjtiva7YgTxZQruslRfwg== test@ecdsab384",
+    "bits": 384,
+    "fp": "SHA256:2dEGkrAMe2mXVbSbKsQMf5W9jUqLewsBacebnEzxEIw",
+    "kind": "ECDSA",
+    "art": "+---[ECDSA 384]---+\n|    . ...+*+o    |\n|     + oE*.* +   |\n|    . B * = B .  |\n|     o B O B o + |\n|        S X + o .|\n|       . . = o   |\n|        . + o    |\n|         . o.    |\n|          ....   |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "ecdsab256",
+    "line": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBH+HYpNBnjQDVc2Vrhv/4uRuQTWj+j7iWNKoYaY5vOCTx0kd2lrU6iqug2mnDItO8hhdR/J7Zb7d3iN5X2jxHWU= test@ecdsab256",
+    "bits": 256,
+    "fp": "SHA256:PxvkNeolmH7oK7g+oincUhehQul1jtszynkwk8/rYs0",
+    "kind": "ECDSA",
+    "art": "+---[ECDSA 256]---+\n|  .              |\n| o . o           |\n|o . = .          |\n| o o o           |\n|  . + . S . o    |\n|   B =   * o .   |\n|. + %.o o.B .    |\n|.+.BoE.....*     |\n|+.oo*=.o+oo      |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "ecdsab521",
+    "line": "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBABjFvgWflowWZseIrQtM8+0N4DXSxoF2uZ1KAZtjhWSFKgszTp94qrFT9L3OShBZ+npzM/n+yCbJ8Mh45zXHlMzfwG0IwDj2pvAMVpZ0Xbf9kMqntLdYrTA/Kxv9MH2dAPikhY0U2Aj5O6Kli1n2CtVwsQQXDRIII3skLaHkPoHqiVzeg== test@ecdsab521",
+    "bits": 521,
+    "fp": "SHA256:DiaKiAFsBIJ9x7XtGlRWBySJd+twtTIvgoKp/Bs9Q8w",
+    "kind": "ECDSA",
+    "art": "+---[ECDSA 521]---+\n|=o   . ...+++..  |\n|= . . o .=o....  |\n|.o . .  o... o . |\n|o    o . .. = .  |\n|.   .oE S..+ +   |\n|oo .o=.o.o. o .  |\n|+.... +.o  . .   |\n|  o  . o         |\n|   .o.           |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "ed25519",
+    "line": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL7ywedna8RfS6VZU5zl3AeWUtXeCOKhnO9qNu4RsQAw test@ed25519",
+    "bits": 256,
+    "fp": "SHA256:OvCKeujBXMJICEYjANt16NiL2LWrOTz6FpM6ZJdne6k",
+    "kind": "ED25519",
+    "art": "+--[ED25519 256]--+\n|O+  ...          |\n|=o....           |\n|o..+             |\n|+ . +            |\n|.= =oo  S        |\n|+oOoo= .         |\n|oB.oo.= .        |\n|+ Bo.o +         |\n|+O=+.Eo          |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "rsab3072",
+    "line": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQD13fICBte3xXIyJghJqNOCb5YVLG1BuPxW82x4OUUAjwriWCl0SR9OMXU0KRTBBQlhCwx6AtHi9d3Ip1oZOiIHsrRv8BW3xZqs/f15uIjuf/wNp85uYmcSJqQu/zwy5uUZUezkZ59niC7fu2sOg3yBNHzRL9gPClbAFmEfLTvU1RtWAleJWpgDPi1mumy5Hdmov9Lb6qqpeX3xxTZQcjLpkIr5mb/nMJONmwIFxbUi40XwDC5lHScUdcrQI/wNjDyHQc5eCUXEerKurs/St1JIgcJaAmZcWqIE0vJfvclTxjAYNiM/MXvyAKKv3I7WXJlvWLPq3+2VymGiLquzflwJqk7GyeHCVvEj7Ya94DbrHiXOyS/Mw+XmNRADX2Uqo0dFZFTe/A0Sxoi6pm8L4tqYi+qaclB2kZwkxu7ON2o+l9GrsyVOP5x+VZTG3nszUzUmMziFbjKJ6+VzDDaFcJvztBBbssq9hB2hf/RA3qlbRjJxXTcNd1Yd/MaL1GqXbyc= test@rsab3072",
+    "bits": 3072,
+    "fp": "SHA256:PUmbRkZk7jouJu5aJxo6InoD9Eg8YlCeZzs58Jt5KT0",
+    "kind": "RSA",
+    "art": "+---[RSA 3072]----+\n| ..      .+      |\n|.. .     +       |\n|o + o     =      |\n|.* = o   * +     |\n|= + *   S O      |\n|.. . B . o .     |\n| .. B E o        |\n|+.o+.=oo .       |\n|*oo=oo ..        |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "rsab1024",
+    "line": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAAAgQC+OZ7oXUzka/f99NBLTfZNiwo0LOtoWFwZ59H2KrcOUapb4UmxIAt5P7MzgKMbYMQ0dvU8fm64LugN5Z7ukEBQJ1OTfAQxmtDXiBekib9v9Z28AuBTLh85TD3Cg8LzrefHOeMA9fRPTv323mk3V2R/J+slrTuMn5MC9yH5WfQKkQ== test@rsab1024",
+    "bits": 1024,
+    "fp": "SHA256:pN2ro55xc/ZYcIkMLNgeNbyl00OJymxQ2+o8RXGlWD4",
+    "kind": "RSA",
+    "art": "+---[RSA 1024]----+\n|     ...+.oo.    |\n|    .o =oB+.     |\n|    .+=.B*E      |\n|     .=O++oo .   |\n|     .+ S.=.o    |\n|     o .   +     |\n|      = o + .    |\n|       =.= +     |\n|     .+.... .    |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "sked",
+    "line": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIL7ywedna8RfS6VZU5zl3AeWUtXeCOKhnO9qNu4RsQAwAAAABHNzaDo= test@sked",
+    "bits": 256,
+    "fp": "SHA256:HGvZOomP5y5rtTYSwxU5Rn0STdPskfK1DAaFl8ZuFT8",
+    "kind": "ED25519-SK",
+    "art": "+[ED25519-SK 256]-+\n|       ..o.=B+.o.|\n|        = o.+O=.o|\n|       ..o o=++Eo|\n|       ..=   ooo.|\n|     . .S . .    |\n|      +o.o       |\n|      .++.       |\n|      +o=.       |\n|     .oO+.       |\n+----[SHA256]-----+"
+  },
+  {
+    "name": "skec",
+    "line": "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBH+HYpNBnjQDVc2Vrhv/4uRuQTWj+j7iWNKoYaY5vOCTx0kd2lrU6iqug2mnDItO8hhdR/J7Zb7d3iN5X2jxHWUAAAAEc3NoOg== test@skec",
+    "bits": 256,
+    "fp": "SHA256:CkHTdToxOodCsNUZ+IhwMSOhtMcslwFkZ+GFlwQ0gqA",
+    "kind": "ECDSA-SK",
+    "art": "+-[ECDSA-SK 256]--+\n|BBB@X*o++ .      |\n|B.XO*++o =       |\n|E=.O+o+ +        |\n|  = .o.o .       |\n|    .   S        |\n|     . .         |\n|      .          |\n|                 |\n|                 |\n+----[SHA256]-----+"
+  }
+];
+const sshSha = (b) => new Uint8Array(createHash('sha256').update(b).digest());
+const SSH_NAMES = ['b64enc', 'b64dec', 'mpint', 'bitLength', 'blobOf', 'parseBlob', 'parseLine', 'parseText', 'splitTokens', 'fingerprint', 'artTitle', 'artLines', 'walk', 'stepInfo', 'strength', 'relation', 'sshString', 'ascii', 'cat'];
+
+test('SSH の鍵: 指紋と randomart が ssh-keygen -lv の出力と 1 字も違わない（8 種類）', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  for (const f of SSH_FIX) {
+    const { info, blob } = C.parseLine(f.line);
+    assert.equal(info.label, f.kind, f.name);
+    assert.equal(info.bits, f.bits, f.name);
+    const dg = sshSha(blob);
+    assert.equal(C.fingerprint(dg), f.fp, f.name);
+    assert.equal(C.artLines(dg, C.artTitle(info)).lines.join('\n'), f.art, f.name);
+  }
+});
+
+test('SSH の鍵: 読んだ中身から組み直すと元の並びと同じになり、内訳の大きさの合計は全体の大きさ', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  for (const f of SSH_FIX) {
+    const { info, blob } = C.parseLine(f.line);
+    const sum = Array.from(info.parts, (p) => p.size).reduce((a, b) => a + b, 0);
+    assert.equal(sum, blob.length, f.name);
+    assert.equal(C.b64enc(blob), f.line.split(' ')[1], f.name);
+    let key = null;
+    if (info.fam === 'ed25519') key = { kind: 'ed25519', pk: info.pk };
+    if (info.fam === 'ecdsa') key = { kind: 'ecdsa', curve: info.curve, q: info.q };
+    if (info.fam === 'rsa') key = { kind: 'rsa', e: info.e, n: info.n };
+    if (key) assert.equal(Buffer.from(C.blobOf(key)).toString('hex'), Buffer.from(blob).toString('hex'), f.name);
+  }
+  // Web Crypto の JWK の n は先頭に 00 が無い。組むときに mpint が 00 を足す
+  const rsa = C.parseLine(SSH_FIX.find((f) => f.name === 'rsab3072').line).info;
+  assert.equal(rsa.n[0], 0);
+  const again = C.blobOf({ kind: 'rsa', e: new Uint8Array([1, 0, 1]), n: rsa.n.slice(1) });
+  assert.equal(C.parseBlob(again).bits, 3072);
+});
+
+test('SSH の鍵: Base64 は Node の Buffer と同じ。= の埋めなし・Base64url も読み、変な字は断る', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24;
+  for (let len = 0; len <= 40; len++) {
+    const b = Uint8Array.from({ length: len }, rnd);
+    const want = Buffer.from(b).toString('base64');
+    assert.equal(C.b64enc(b), want, 'len ' + len);
+    assert.equal(C.b64enc(b, false), want.replace(/=+$/, ''), 'len ' + len);
+    assert.equal(Buffer.from(C.b64dec(want)).toString('hex'), Buffer.from(b).toString('hex'), 'len ' + len);
+    assert.equal(Buffer.from(C.b64dec(Buffer.from(b).toString('base64url'))).toString('hex'), Buffer.from(b).toString('hex'), 'url ' + len);
+  }
+  assert.throws(() => C.b64dec('AB*C'));
+  assert.throws(() => C.b64dec('ABCDE'));
+});
+
+test('SSH の鍵: mpint は先頭の 0 を外し、先頭のビットが 1 なら 00 を足す。ビットの長さを数える', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  const h = (a) => Buffer.from(C.mpint(new Uint8Array(a))).toString('hex');
+  assert.equal(h([0x80]), '0080');
+  assert.equal(h([0, 0, 1]), '01');
+  assert.equal(h([0, 0x7f, 0xff]), '7fff');
+  assert.equal(h([0, 0]), '');
+  assert.equal(C.bitLength(new Uint8Array([0, 1])), 1);
+  assert.equal(C.bitLength(new Uint8Array([0x80, 0])), 16);
+  assert.equal(C.bitLength(new Uint8Array([0, 0])), 0);
+});
+
+test('SSH の鍵: authorized_keys のオプション（"…" の中の空白）とコメントを分け、壊れた行は理由を言って断る', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  const ed = SSH_FIX.find((f) => f.name === 'ed25519').line.split(' ');
+  const r = C.parseLine('from="10.0.0.1,host a",no-pty ' + ed[0] + ' ' + ed[1] + ' my  key');
+  assert.equal(r.options, 'from="10.0.0.1,host a",no-pty');
+  assert.equal(r.comment, 'my key');
+  assert.equal(r.info.type, 'ssh-ed25519');
+  assert.deepEqual(Array.from(C.splitTokens('a "b c" d\t e')), ['a', '"b c"', 'd', 'e']);
+  // 行の種類と中の種類が違う
+  assert.throws(() => C.parseLine('ssh-rsa ' + ed[1]), /違います/);
+  // 公開鍵が無い
+  assert.throws(() => C.parseLine('hello world'), /見つかりません/);
+  const blob = C.b64dec(ed[1]);
+  // 途中で切れている
+  assert.throws(() => C.parseBlob(blob.slice(0, blob.length - 3)), /途中で切れています/);
+  // 後ろに余分なバイト
+  assert.throws(() => C.parseBlob(C.cat(blob, new Uint8Array([1, 2]))), /余分な 2 バイト/);
+  // 種類と曲線の名前が合わない
+  const ec = C.parseLine(SSH_FIX.find((f) => f.name === 'ecdsab256').line).info;
+  const wrong = C.cat(C.sshString(C.ascii('ecdsa-sha2-nistp384')), C.sshString(C.ascii('nistp256')), C.sshString(ec.q));
+  assert.throws(() => C.parseBlob(wrong), /合いません/);
+  // Ed25519 の長さ違い
+  assert.throws(() => C.parseBlob(C.cat(C.sshString(C.ascii('ssh-ed25519')), C.sshString(new Uint8Array(31)))), /32 バイト/);
+});
+
+test('SSH の鍵: 合成の鍵は種類だけ読み、証明書は中を読まない。貼った文章の秘密鍵は飛ばす', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  const comp = C.cat(C.sshString(C.ascii('ssh-mldsa87-p384')), new Uint8Array(2700));
+  const ci = C.parseBlob(comp);
+  assert.equal(ci.fam, 'composite');
+  assert.equal(ci.known, true);
+  assert.equal(Array.from(ci.parts, (p) => p.size).reduce((a, b) => a + b, 0), comp.length);
+  assert.equal(C.artTitle(ci), '[MLDSA87-P384]');
+  assert.equal(C.strength(ci).kind, 'pq');
+  const cert = C.parseBlob(C.cat(C.sshString(C.ascii('ssh-ed25519-cert-v01@openssh.com')), C.sshString(new Uint8Array(32))));
+  assert.equal(cert.cert, true);
+  assert.equal(C.strength(cert), null);
+  assert.match(C.relation(cert), /証明書/);
+  const ed = SSH_FIX.find((f) => f.name === 'ed25519').line;
+  const text = ['# コメントの行', '', ed, '-----BEGIN OPENSSH PRIVATE KEY-----', 'b3BlbnNzaC1rZXktdjEAAAAA', '-----END OPENSSH PRIVATE KEY-----', 'nonsense', ed].join('\r\n');
+  const out = C.parseText(text);
+  assert.deepEqual(Array.from(out, (x) => x.line), [3, 4, 7, 8]);
+  assert.equal(out[1].priv, true);
+  assert.match(out[2].error, /見つかりません/);
+  assert.equal(out[3].info.type, 'ssh-ed25519');
+  assert.equal(C.parseText((ed + '\n').repeat(5), 3).length, 4);
+});
+
+test('SSH の鍵: 駒は 1 バイトで 4 歩動き、途中の絵には E が無く、最後の絵だけに E がある', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  const dg = sshSha(Buffer.from('dekiru'));
+  const path = C.walk(dg);
+  assert.equal(path.length, 128);
+  let x = 8, y = 4;
+  for (let i = 0; i < path.length; i++) {
+    const s = C.stepInfo(dg, i);
+    x = Math.min(16, Math.max(0, x + (s.pair & 1 ? 1 : -1)));
+    y = Math.min(8, Math.max(0, y + (s.pair & 2 ? 1 : -1)));
+    assert.deepEqual([path[i][0], path[i][1]], [x, y], 'step ' + i);
+  }
+  const a0 = C.artLines(dg, '[T]', 'SHA256', 0);
+  assert.equal(a0.steps, 0);
+  assert.equal(a0.lines[5][9], 'S');
+  assert.equal(a0.lines.join('').replace(/[+\-|\[\]TSHA256 ]/g, ''), '');
+  const mid = C.artLines(dg, '[T]', 'SHA256', 50);
+  assert.ok(!mid.lines.slice(1, -1).join('').includes('E'));
+  const end = C.artLines(dg, '[T]');
+  assert.equal(end.steps, 128);
+  assert.equal(end.lines[end.y + 1][end.x + 1], 'E');
+  assert.equal(end.lines.length, 11);
+  for (const l of end.lines) assert.equal(l.length, 19);
+  assert.equal(C.stepInfo(new Uint8Array([0b11100100]), 1).dir, '右上');
+  assert.equal(C.stepInfo(new Uint8Array([0b11100100]), 2).dir, '左下');
+});
+
+test('SSH の鍵: 強さの目安は楕円曲線が N/2 → N/3、RSA は NIST の表のまま。見出しは長いと大きさを外す', () => {
+  const C = trendCore(SSH_ART, SSH_NAMES);
+  const st = (name) => { const s = C.strength(C.parseLine(SSH_FIX.find((f) => f.name === name).line).info); return [s.kind, s.now, s.rumor]; };
+  assert.deepEqual(st('ecdsab256'), ['ecc', 128, 85]);
+  assert.deepEqual(st('ecdsab384'), ['ecc', 192, 128]);
+  assert.deepEqual(st('ecdsab521'), ['ecc', 260, 173]);
+  assert.deepEqual(st('ed25519'), ['ecc', 128, 85]);
+  assert.deepEqual(st('rsab3072'), ['rsa', 128, 128]);
+  assert.deepEqual(st('rsab1024'), ['rsa', 80, 80]);
+  assert.equal(C.artTitle({ label: 'ED25519-SK', bits: 256, type: '' }), '[ED25519-SK 256]');
+  assert.equal(C.artTitle({ label: 'MLDSA44-ED25519', bits: 256, type: '' }), '[MLDSA44-ED25519');
+  assert.equal(C.artTitle({ label: 'ABCDEFGHIJKLMNOPQ', bits: null, type: '' }), '[ABCDEFGHIJKLMNO');
+});
