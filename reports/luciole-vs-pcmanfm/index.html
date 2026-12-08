@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Debian 13 上で Luciole と PCManFM のメモリ・起動・大量ファイル・画像サムネイル・基本操作を比較。">
+<title>Luciole と PCManFM：乗り換え前の実測</title>
+<style>
+body { margin: 0; font: 1rem/1.7 system-ui,sans-serif; }
+main { max-width: 72rem; margin: auto; padding: 1.5rem 1rem 4rem; }
+h1,h2,h3 { line-height: 1.25; }
+section { margin-top: 2.25rem; border-top: 1px solid var(--rule); padding-top: .5rem; }
+a { color: inherit; text-underline-offset: .2em; }
+.meta,figcaption { color: var(--ink-2); }
+.verdict { border-inline-start: .25rem solid var(--rule); margin-block: 1.2rem; padding-inline-start: 1rem; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th,td { padding: .45rem .75rem; text-align: start; vertical-align: top; border: 1px solid var(--rule); }
+caption { text-align: start; padding-bottom: .4rem; font-weight: 650; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,23rem),1fr)); gap: 1rem; }
+figure { margin: 0; }
+img { display: block; box-sizing: border-box; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption { padding-top: .3rem; }
+code,kbd { overflow-wrap: anywhere; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p class="meta"><a href="../">実験レポート一覧</a> · <time datetime="2026-12-08">2026 年 12 月 8 日</time></p>
+<h1>Luciole と PCManFM：乗り換え前の実測</h1>
+<p><a href="https://x.com/fuggywastaken/status/2130096192964984944">X の投稿</a>が紹介していたのは <strong>Luciole</strong>。比較対象はこの PC で <kbd>Super</kbd> + <kbd>E</kbd> とフォルダーの既定に使っている <strong>PCManFM 1.4.0-1（Debian の GTK 3 版、Qt 版ではない）</strong>。Luciole は最初の安定版 1.0.0 の Debian 13 向けビルド <code>1.0.0-1+deb13u1</code> を使った。両方とも隔離画面では Wayland ネイティブで動いた。Luciole は GTK/Qt を UI に使わず、Wayland と OpenGL ES を直接使う。</p>
+<p class="verdict"><strong>推奨：既定は PCManFM のまま。</strong> 少数ファイルの起動は PCManFM の方が速く、メモリも少ない。Luciole は 2,000 件のフォルダーを開くのが速かった。Miller カラムやファイル内のプレビューが欲しい、または大量一覧を頻繁に開くなら、まず併用する価値がある。依頼に沿って、インストール・既定・キー設定は変更していない。</p>
+
+<section>
+<h2>軽量性：ディスクとメモリ</h2>
+<div class="table"><table>
+<thead><tr><th scope="col">指標</th><th scope="col">PCManFM</th><th scope="col">Luciole</th></tr></thead>
+<tbody>
+<tr><th scope="row">アプリ単体の展開容量（Debian の Installed-Size）</th><td>1,588 KiB</td><td>13,321 KiB</td></tr>
+<tr><th scope="row">PSS・テキスト 12 件表示（中央値）</th><td>17.8 MiB</td><td>99.4 MiB</td></tr>
+<tr><th scope="row">PSS・テキスト 2,000 件表示（中央値）</th><td>20.1 MiB</td><td>100.6 MiB</td></tr>
+<tr><th scope="row">PSS・PNG 180 枚のフォルダー表示（中央値）</th><td>20.5 MiB</td><td>103.8 MiB</td></tr>
+</tbody></table></div>
+<p>容量はアプリ本体の比較。現環境での <code>apt-get -s --no-install-recommends --no-remove install</code> は <code>luciole</code> と専用アイコンフォント <code>fonts-noctalia-tabler</code> の新規 2 件のみ。合計ダウンロード約 4.58 MiB、展開約 15.3 MiB。Noctalia Shell 自体は必須でない。</p>
+<p>PSS は共有メモリをプロセス間で按分した使用量。値は親プロセスのみで、Wayland コンポジター、GVfs、サムネイルヘルパー、GPU 側のメモリは含まない。12 件表示の RSS は PCManFM 41.0 MiB、Luciole 167.3 MiB。表はソフトウェア描画で、実 GPU だと差は縮む（下記）。</p>
+</section>
+
+<section>
+<h2>速度：ソフトウェア描画で 6 回ずつ</h2>
+<div class="table"><table>
+<thead><tr><th scope="col">操作</th><th scope="col">PCManFM 中央値（最小–最大）</th><th scope="col">Luciole 中央値（最小–最大）</th></tr></thead>
+<tbody>
+<tr><th scope="row">新規プロセス起動 → テキスト 12 件の表示</th><td>317 ms（241–397）</td><td>1,063 ms（988–1,145）</td></tr>
+<tr><th scope="row">起動済み → テキスト 2,000 件の先頭が見える</th><td>1,135 ms（1,130–1,259）</td><td>459 ms（440–480）</td></tr>
+<tr><th scope="row">起動済み → PNG 180 枚の先頭のサムネイルが揃い始める</th><td>294 ms（284–312）</td><td>625 ms（590–738）</td></tr>
+</tbody></table></div>
+<p>大きなテキストフォルダーの表示待ちは Luciole が約 0.68 秒短い。一方、起動と PNG は PCManFM が速い。PNG は双方の表示範囲に現れる合成画像の色が、それぞれの描画済み基準の 50% に届くまで。サムネイルのサイズ・密度が違うため、これは画面上の待ち時間であり、同数の画像をデコードする性能比較ではない。</p>
+<h3>実 GPU での補足：Intel HD Graphics 520</h3>
+<p>同じ PC の実 GPU に隔離した labwc の headless 出力から接続し、Luciole の OpenGL ES ログで Intel HD Graphics 520 を確認。12 件の新規起動を各 2 回計測したところ、PCManFM は <strong>293–302 ms、PSS 16.7–16.8 MiB</strong>、Luciole は <strong>521–591 ms、PSS 47.0–49.1 MiB</strong>。描画経路を変えると Luciole の負荷差は縮むが、単窓での軽量性と小フォルダー起動は PCManFM が優位だった。実 GPU でのフォルダー移動は画面判定がタイムアウトしたため比較値を出していない。実 Hyprland セッションのフレーム時間も未測定。</p>
+<div class="shots">
+<figure><img src="pcmanfm-many.png" width="1024" height="768" alt="PCManFM のグリッドで、テキスト 2,000 件の先頭を表示"><figcaption>PCManFM：テキストのグリッド。</figcaption></figure>
+<figure><img src="luciole-many.png" width="1024" height="768" alt="Luciole のグリッドで、同じテキスト 2,000 件の先頭を表示"><figcaption>Luciole：同じフォルダーをグリッドで表示。</figcaption></figure>
+<figure><img src="pcmanfm-photos.png" width="1024" height="768" alt="PCManFM で、テスト用の四分割の色付き PNG サムネイルを表示"><figcaption>PCManFM：PNG のサムネイル。</figcaption></figure>
+<figure><img src="luciole-photos.png" width="1024" height="768" alt="Luciole で、同じテスト PNG を大きめのサムネイルで表示"><figcaption>Luciole：同じ PNG。既定のグリッドは 1 画面に並ぶ枚数が少ない。</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>安定性：実際に通った操作と未確認の範囲</h2>
+<ul>
+<li><strong>両方で成功：</strong>日本語と空白を含むファイル名でコピー・切り取り貼り付け・改名・ごみ箱送りを行い、置き場所と内容バイトを照合。通常フォルダーでタブの開閉と移動を 8 往復。隔離環境に同じ PNG 関連付けを設定し、ダブルクリックで Swayimg が開くことを表示画素で確認。</li>
+<li><strong>復元：</strong>Luciole はごみ箱の右クリックから元の場所に復元し、内容も一致。現状の PCManFM では右クリックに「復元」が出なかった。Debian 推奨の <a href="https://packages.debian.org/trixie/amd64/libfm-modules/filelist"><code>libfm-modules</code>（<code>gtk-menu-trash.so</code> を含む）</a>が未導入で、追加後の動作は未確認。PCManFM そのものが復元非対応という意味ではない。</li>
+<li><strong>公開課題：</strong>Luciole の初回安定版は <a href="https://github.com/noctalia-dev/luciole/releases/tag/v1.0.0">12 月 3 日（UTC）公開</a>。NVIDIA の EGL での設定検索クラッシュ <a href="https://github.com/noctalia-dev/luciole/issues/361">#361</a>、Hyprland で XWayland アプリへの外部ドラッグ失敗後にドラッグが固着する報告 <a href="https://github.com/noctalia-dev/luciole/issues/334">#334</a> がある。後者は開発版の報告で、今回の版での再現は未確認。PCManFM にも現行版の <a href="https://bugs.debian.org/1101288">分割ビューの位置ずれ報告</a>があり、課題件数で安定性を順位付けはしない。</li>
+<li><strong>未検証：</strong>長時間連続使用、SMB/SFTP、USB・MTP、他アプリへのドラッグ、動画/PDF、上書き衝突と転送中断。Luciole の「置き換え」は前の内容を Undo で戻せないと<a href="https://github.com/noctalia-dev/luciole/blob/v1.0.0/docs/user/file-operations.md#resolve-name-conflicts">仕様に明記</a>されている。ごみ箱・リモートには GVfs と対象バックエンドが必要。</li>
+</ul>
+</section>
+
+<section>
+<h2>試すなら既定を変えずに</h2>
+<ol>
+<li><a href="https://github.com/noctalia-dev/luciole/blob/v1.0.0/docs/user/installation.md#debian-and-ubuntu">開発元が案内する Debian 13 向け配布</a>を使う。Debian 本体のリポジトリとは別。メニューから開くか <code>luciole "$HOME"</code> として、PCManFM も残す。</li>
+<li>普段使う大フォルダーで、先頭表示だけでなくスクロール中の引っかかりとプレビューを比較する。次に捨ててよいコピーで、外付け・ネットワーク・他アプリとの受け渡しのうち実際に使うものを試す。</li>
+<li>切り替える場合、<kbd>Super</kbd> + <kbd>E</kbd> とフォルダーの既定（<code>inode/directory</code>）は別設定。PNG の既定は <code>swayimg.desktop</code> のままでよい。<a href="https://github.com/noctalia-dev/luciole/blob/v1.0.0/docs/user/file-picker.md">開く・保存ダイアログのポータル</a>は別の変更なので、試用中は触らない。</li>
+</ol>
+</section>
+
+<section>
+<h2>測り方と出典</h2>
+<ul>
+<li>Debian 13 amd64、Core i5-6300U、Mesa 26.1.6。主測定は <code>xvfb-run -a -s '-screen 0 1024x768x24'</code> に labwc 0.8.3 を入れ子にし、pixman と Luciole の Mesa llvmpipe を使用。<code>WAYLAND_DEBUG=client</code> で両方の <code>get_xdg_surface</code> を確認。実 GPU の補足は wlroots headless + GLES2、<code>WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128</code> と <code>grim</code> で取得。</li>
+<li>ファイルは <code>/tmp</code> の tmpfs に生成（テキスト 12／2,000 件、480×320 PNG 180 枚）。OS のキャッシュは落とさず、試行ごとに新規プロセス・別の XDG プロファイル・空のサムネイルキャッシュを使用。アプリの実行順を交互にしてそれぞれ 6 回。両方グリッド、Luciole は横のプレビューを閉じ、サムネイルを許可。</li>
+<li>起動はプロセス生成直前、大フォルダーと PNG は位置入力後の Enter 送信直前を起点にした。X11 の <code>XGetImage</code> で画面を読み、テキストは空画面と描画済み画面から選んだ表示領域の画素の 94% 一致を終了条件にした。全エントリーの処理完了やディスク転送速度ではない。メモリは表示検出後 0.45 秒（PNG は 0.65 秒）の <code>/proc/&lt;pid&gt;/smaps_rollup</code>。</li>
+<li>Luciole の配布元 APT <code>InRelease</code> の署名、索引と 2 個の <code>.deb</code> の SHA-256 を検証し、<code>dpkg-deb -x</code> で一時領域に展開。<code>dbus-run-session</code> と一時 HOME で検証した。絶対パス指定のアイコンフォントも <code>bwrap</code> 内だけで見えるようにした。初回は展開のみでフォントを読めず、測定には含めていない。</li>
+<li><a href="samples.csv">主測定の全 36 行（CSV）</a> · <a href="https://packages.debian.org/trixie/pcmanfm">Debian の PCManFM パッケージ</a> · <a href="https://tracker.debian.org/pkg/pcmanfm">Debian の保守状況</a> · <a href="https://github.com/noctalia-dev/luciole/tree/v1.0.0">Luciole 1.0.0 のソースと仕様</a> · <a href="../lightweight-file-apps/">現行の PCManFM / Swayimg 導入記録</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>
