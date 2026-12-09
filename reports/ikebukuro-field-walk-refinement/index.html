@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池袋東口 散策帖：実景に寄せた街並みと歩行</title>
+<meta name="description" content="新文芸坐・Harezaを地上写真と比較。池袋東口の3D探索ゲームの建物テクスチャ、入力、歩行、描画を改善。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui,sans-serif}main{width:min(1120px,100% - 2rem);margin:auto;padding:2rem 0 4rem}header{padding-bottom:1.4rem;border-bottom:1px solid var(--rule)}a{color:inherit;text-underline-offset:.19em}.kicker,figcaption,footer{color:var(--muted)}.kicker{margin:1.5rem 0 .4rem;font:700 .8rem/1.3 ui-monospace,monospace;letter-spacing:.12em}h1{font-size:clamp(2rem,6.5vw,4.45rem);letter-spacing:-.05em;line-height:1.12;margin:.15em 0}h2{font-size:1.5rem;margin:2rem 0 .6rem}p{max-width:76ch}.launch{display:inline-block;padding:.6rem 1rem;border:1px solid var(--rule);border-radius:5px;font-weight:750}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.2rem 0}figure{margin:0}figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:5px}figcaption{margin:.45rem 0 .9rem;font-size:.89rem}table{border-collapse:collapse;width:100%;text-align:left}th,td{vertical-align:top;padding:.44rem .65rem;border:1px solid var(--rule)}pre{white-space:pre-wrap;padding:1rem;border:1px solid var(--rule)}@media(max-width:640px){.pair{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a> · <a href="../ikebukuro-field-walk/">初版の地図・出典・検証</a></nav>
+  <p class="kicker">FIELD WALK / IKEBUKURO EAST</p>
+  <h1>実景に寄せた街並みと歩行</h1>
+  <p>旧版では、左スティックの横入力が反転し、足先とカメラの動きがぎこちなかった。建物は航空写真の低解像度配信版を使っていたため、地上から観察すると外壁や入口の特徴も消えていた。探索範囲を保ったまま、入力・歩容・外観を修正した。</p>
+  <a class="launch" href="../ikebukuro-field-walk/explore.html">修正版を開く ↗</a>
+</header>
+<section>
+  <h2>文芸坐ビル・マルハン池袋店</h2>
+  <p><a href="https://atsuko-atsuo.com/2022/04/17/nichijyo-8/">現地の経路写真（2022年）</a>で、路地の白い外側線、青灰色のガラスと枠、赤い壁面、劇場入口の配置を確認した。既存の建物ポリゴンに合わせて、外装と文字を独自に描いた。画像自体は使用していない。</p>
+  <div class="pair">
+    <figure><img src="img/front-before.webp" alt="旧版の文芸坐ビル。航空写真がぼけて入口と文字が判別しにくい"><figcaption>旧版。細い路地の壁面は測量写真のみ。</figcaption></figure>
+    <figure><img src="img/front-after.webp" alt="修正版の文芸坐ビル。ガラスの枠、赤い外壁、劇場名と路地の外側線が読める"><figcaption>修正版。同じ場所・同じカメラ操作。店内に入れるわけではない。</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>中池袋公園から見たHareza</h2>
+  <p>公園側からタワーとホールを見る。ガラス張りの高層部、黄褐色の縦フィン、ガラスの低層入口、濃い舗装と曲線の象嵌を地上写真と照合した。</p>
+  <div class="pair">
+    <figure><img src="img/park-reference.webp" alt="実際の中池袋公園。左にHareza Tower、右に東京建物 Brillia HALL"><figcaption><a href="https://commons.wikimedia.org/wiki/File:Ikebukuro-Tokyo---2025-04-19_015.jpg">地上写真</a>：RuinDig/Yuki Uchida、2025-04-19。<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。縮小版をWebPに変換。</figcaption></figure>
+    <figure><img src="img/park-after.webp" alt="ゲーム内の中池袋公園。舗装の曲線と縦フィンの建物越しにHareza Towerが見える"><figcaption>修正版。建物位置は都市データ、外装と広場の細部は写真をもとにした近似。</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>操作・歩行と描画</h2>
+  <ul>
+    <li>左スティックとA/Dをカメラの画面左右に揃えた。入力の加減速を時間積分し、フレーム間隔が変わっても移動距離を保つ。</li>
+    <li>歩行は接地中の足を街路上の位置に留め、上げた足だけを次の着地点まで補間。骨盤、腕振り、ジャンプと着地の姿勢を連続にした。</li>
+    <li>PLATEAUの2020年度通常テクスチャ版へ切り替え、近い外壁に異方性フィルタを適用。壁材の継ぎ目は距離に応じて薄くなる補助表現。</li>
+    <li>建物は遠景用の縮小テクスチャと切り替え、プレイヤー周辺だけに高精細版を割り当てる。離れたセルの高精細テクスチャはGPUから解放する。遠い通行ルートの探索、カメラの衝突照会、静的行列の更新と隠れた空の描画も減らした。</li>
+  </ul>
+  <p>写真がない店先は2020年度の航空写真が元で、現時点の看板・内装までは復元していない。モデルにはモーションキャプチャを使用しておらず、急旋回と平坦でない実際の街路には再現上の限界がある。</p>
+</section>
+<section>
+  <h2>検証</h2>
+  <p>型検査と33件のテストが通過。接地中の足位置、足離れと着地の速度、急な逆入力とジャンプからの復帰を検証した。オフラインのChromiumでは同じ地点から標準Gamepad APIへ左右の入力を送り、画面基準で右へ約1.4 m、左へ約1.4 mの移動を観測した。ゲームパッド実機は未確認。</p>
+  <p>左スティックとRTを使い、新文芸坐前から中池袋公園へ約42秒で移動して広場を撮影した。同地点・同視点の前後比較はIntel HD Graphics 520（ANGLE/Vulkan）、Chromium、ビューポート1366 × 900。100フレームずつ2回計測し、描画幅中央値は1回目1027 px、2回目967 px（それぞれ旧版・修正版で同じ）。平均FPSが上がったとは言えないが、画質を上げてもこの場面のフレーム間隔は維持できた。</p>
+  <table><thead><tr><th>項目</th><th>旧版</th><th>修正版</th></tr></thead><tbody>
+  <tr><th>地上近くの壁面テクスチャ密度（中央値）</th><td>1.30 texel/m</td><td>4.85 texel/m</td></tr>
+  <tr><th>建物のメッシュバッチ数（全域）</th><td>64</td><td>34</td></tr>
+  <tr><th>フレーム間隔（中央値／90パーセンタイル）</th><td>16.7 / 16.7 ms</td><td>16.7 / 16.7 ms</td></tr>
+  <tr><th>全体のWebGL draw呼び出し（中央値）</th><td>141</td><td>141</td></tr>
+  <tr><th>市街地データパック</th><td>18.62 MB</td><td>21.03 MB</td></tr>
+  </tbody></table>
+  <p>建物テクスチャの推定GPUメモリは、高精細版を全て載せると約211 MiB。遠景の縮小版と近景の9 Mi texel上限で約61 MiBに抑えた（RGBA8＋ミップを仮定したアトラスのみ。GPU実測やアプリ全体の常駐量ではない）。</p>
+  <pre><code>npm run check
+npm test
+npm run build:explore
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:explore
+xvfb-run -a -s '-screen 0 1440x1000x24' node tests/explore-benchmark.mjs /path/to/old/explore.html</code></pre>
+</section>
+<footer><a href="../ikebukuro-field-walk/buildings.json">建物の諸元・出典</a> · <a href="../ikebukuro-field-walk/streets-sources.txt">街路データの出典</a> · <a href="../ikebukuro-field-walk/licenses.md">ライブラリ</a> · <a href="../">実験レポート一覧</a></footer>
+</main>
+</body>
+</html>
