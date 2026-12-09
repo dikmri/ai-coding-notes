@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池袋東口 散策帖 — 実際の街をブラウザで歩く</title>
+<meta name="description" content="東池袋1-43-5のマルハン池袋店・新文芸坐を出発点に、PLATEAUの3D建物とOpenStreetMapの街路をDeepSeekちゃんで探索するオフライン対応ブラウザゲーム。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.75 system-ui,sans-serif}main{width:min(1100px,100% - 2rem);margin:auto;padding:2rem 0 4rem}header{padding:0 0 1.45rem;border-bottom:1px solid var(--rule)}a{color:inherit;text-underline-offset:.19em}.kicker,.muted,figcaption,footer{color:var(--muted)}.kicker{font:700 .75rem/1.3 ui-monospace,monospace;letter-spacing:.13em;margin:1.5rem 0 .4rem}h1{font-size:clamp(2.3rem,7.4vw,4.8rem);letter-spacing:-.065em;line-height:1.03;margin:0}h2{font-size:1.43rem;margin:2rem 0 .6rem}.lead{font-size:1.13rem;max-width:56ch}.launch{display:inline-block;padding:.5rem 1rem;border:1px solid var(--rule);background:var(--card);border-radius:5px;font-weight:750;margin-right:.65rem}.hero{margin:1.4rem 0}.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0}img{display:block;width:100%;height:auto;border-radius:5px;border:1px solid var(--rule)}figcaption{font-size:.88rem;margin:.3rem 0 .65rem}li{margin-bottom:.38rem}code,pre{font:.84em/1.65 ui-monospace,monospace}pre{overflow:auto;border:1px solid var(--rule);background:var(--card);padding:1rem;margin:1rem 0}table{border-collapse:collapse;max-width:100%;margin:.9rem 0 1.4rem}th,td{border:1px solid var(--rule);padding:.4rem .65rem;text-align:left}th{background:var(--card)}footer{border-top:1px solid var(--rule);padding-top:1rem;margin-top:2rem;font-size:.88rem}@media(max-width:680px){.shots{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a> · <a href="../tshand-model-workspace/">前回：モデルを持ち込み、触れてみる</a></nav>
+  <p class="kicker">TSHAND / FIELD WALK 03 / IKEBUKURO EAST</p>
+  <h1>池袋東口 散策帖</h1>
+  <p class="lead">マルハン池袋店と新文芸坐が入る文芸坐ビルの前から、DeepSeekちゃんを操作して実際の街区を歩く。駅前、幹線道路、公園、路地をたどり、6か所の記録を集める。</p>
+  <p><a class="launch" href="explore.html">池袋東口を歩く ↗</a><span class="muted">WebGL 2・オフライン対応・ゲームパッド可</span></p>
+</header>
+<figure class="hero"><img src="img/maruhan.webp" width="1366" height="900" alt="DeepSeekちゃんが文芸坐ビル沿いの路地に立つ開始画面"><figcaption>開始地点は店内ではなく、文芸坐ビル南側の公道。背景の壁と屋根は公開3D都市モデル。</figcaption></figure>
+<h2>ネット上でのロケハン</h2>
+<ul>
+  <li><a href="https://www.maruhan.co.jp/hall/379/map/">マルハンの公式地図</a>と<a href="https://www.shin-bungeiza.com/theater">新文芸坐の劇場案内</a>から、出発地点の建物を東池袋1-43-5に特定。公式地図の 35.732623°N / 139.713809°E をワールド原点とし、開始地点は南側の路地に移した。</li>
+  <li><a href="https://www.city.toshima.lg.jp/340/shisetsu/koen/020.html">豊島区の中池袋公園案内</a>と<a href="https://commons.wikimedia.org/wiki/File:Ikebukuro-Tokyo---2025-04-19_015.jpg">公園から Hareza を見た現地写真</a>で、広場と劇場・タワーの向きを確認。<a href="https://commons.wikimedia.org/wiki/Category:Sunshine_60_Street">サンシャイン60通りの写真群</a>と地図で、駅側の入口まで範囲を広げた。ロケハン写真はゲームに転載していない。</li>
+  <li>明治通りの道路線、池袋駅東口の歩道、線路、路地の交差、歩道や横断歩道は OpenStreetMap データで位置を確認した。</li>
+</ul>
+<div class="shots">
+  <figure><img src="img/street.webp" width="1366" height="900" loading="lazy" alt="DeepSeekちゃんが池袋の実データの路地を通行人とすれ違いながら歩く画面"><figcaption>道路と建物は同じ原点・同じメートル座標。小道を抜けると道路幅と見通しが実際の街区に合わせて変わる。</figcaption></figure>
+  <figure><img src="img/map.webp" width="1366" height="900" loading="lazy" alt="池袋駅東口、マルハン、中池袋公園などの六地点と周辺街路を表示する散策地図"><figcaption>散策地図。地点を選んで向きを合わせ、現地で記録する。</figcaption></figure>
+</div>
+<figure class="hero"><img src="img/park.webp" width="1366" height="900" loading="lazy" alt="中池袋公園の舗装広場に到着し、通行人が行き交う中で散策記録を獲得した画面"><figcaption>中池袋公園・Hareza。新文芸坐前から街路を走り、広場で記録した。</figcaption></figure>
+<h2>データで再現した範囲</h2>
+<table><thead><tr><th>項目</th><th>内容</th></tr></thead><tbody>
+<tr><th>歩行範囲</th><td>東西 490 m × 南北 582 m。街並みの表示は境界の外側まで。</td></tr>
+<tr><th>建物</th><td>865 棟を切り出し、うち 619 棟は LOD2 の壁・屋根と測量写真テクスチャ。建物データは 91,048 三角形。</td></tr>
+<tr><th>街路・広場</th><td>道路・歩道・線路の中心線 476 本。屋外で記録できる地点は 6 か所。</td></tr>
+<tr><th>キャラクター</th><td>プレイヤーは DeepSeekちゃんの VRM。通行人は pixiv の異なる 4 モデルを使い、最大 12 人を近くの徒歩ルートに表示。</td></tr>
+</tbody></table>
+<p>建物の平面位置・幅・屋根形状は実データを使った。建物の出典は <b>2020 年度</b>、OpenStreetMap の抽出は 2026 年。近景では元の調査写真の解像度が見える。現時点の店舗や看板をすべて再現したものではない。路面は平らに統一し、データに幅のない道の幅・白線・街灯・一部の植栽は推定または演出。屋内、地下通路、店内への入場は対象外。</p>
+<h2>遊び方と実装</h2>
+<p>ゲームパッドの左スティックで移動、右でカメラ、RT で走り、B でジャンプ、A で現地を記録。Y は地図、LB/RB は目的地、X は出発地点。キーボードなら WASD・ドラッグ・Shift・Space・E・M・R。探索の進捗は端末内に保存される。</p>
+<p>3D Tiles をメートル座標の GLB に変換して写真を 11 枚のアトラスにまとめた。地点のピンが建物に重なる場合は近傍の公道側へ補正する。接触判定はポリゴンを空間グリッドに登録し、近い建物だけを調べる。通行人は全域の歩行ルートを進むが、近くの個体だけを描画し、遠い個体は姿勢の更新を間引く。建物の影は短い範囲で使い回し、負荷に応じて描画解像度を調整する。</p>
+<h2>検証方法</h2>
+<p>型検査と 26 件のテストが通過。建物へのすり抜け、ジャンプと着地、開始点が公式位置の建物の外にあること、すべての地点へ移動できることを検証。Chromium でオフライン起動、移動・視点・地図・目的地選択・現地での記録を確認した。ゲームパッドは標準配列の Gamepad API 入力を注入して検証し、実機は未確認。</p>
+<p>別の実走では公開データから選んだ経由点に沿って、左スティックと RT の入力だけで出発地点から中池袋公園へ移動。出発から約 37 秒で現地の記録を取得した（上の広場のスクリーンショット）。</p>
+<p>Intel HD Graphics 520（ANGLE/Vulkan）の Chromium で、開始地点から 35 フレームずつ 2 回計測。ビューポートは 1366 × 900。計測終了時の描画は 1133 × 747 px／1208 × 796 px、フレーム間隔の中央値は両方 16.7 ms、90 パーセンタイルは 33.4 ms／16.7 ms。全域や他の端末での 60 fps を保証する値ではない。</p>
+<pre><code>npm ci
+npm run check
+npm test
+npm run build:explore
+npx playwright install chromium
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:explore</code></pre>
+<h2>出典と再利用条件</h2>
+<ul>
+  <li><a href="https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-3dtiles-2020">国土交通省 Project PLATEAU「東京都23区 2020年度・豊島区」</a>を切り出し・加工。<a href="https://www.mlit.go.jp/plateau/site-policy/">利用条件</a>、<a href="buildings.json">データ諸元</a>。</li>
+  <li><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>（ODbL）。<a href="streets-data.json">道路・地点データ</a>、<a href="streets-scene.json">路面データ</a>、<a href="streets-sources.txt">取得範囲・再生成手順・ライセンス</a>。</li>
+  <li><a href="https://github.com/tegnike/deepseek-chan-vrm">DeepSeek-chan VRM</a>：原案「溟月」上善无形、メイド案 ZipZipPipe、モデル ニケ。同梱のテクスチャ縮小版は <a href="deepseek-chan-LICENSE.txt">CC BY-NC-SA 4.0</a>。非公式・非営利デモ。</li>
+  <li>通行人：pixiv / VRoid Project の<a href="https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use">β版 CC0 サンプル</a> D–G を縮小して使用。<a href="npc-sources.json">モデル別の配布元</a>。</li>
+</ul>
+<footer><a href="licenses.md">ライブラリのライセンス</a> · <a href="../">実験レポート一覧</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+Ikebukuro East • street and public-space survey
+
+Source: © OpenStreetMap contributors, retrieved 2026-12-09.
+Attribution and license: https://www.openstreetmap.org/copyright
+Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Individual data contents: https://opendatacommons.org/licenses/dbcl/1-0/
+
+Input: OpenStreetMap API 0.6 /map snapshot, WGS84 bbox (west,south,east,north)
+139.7097,35.7289,139.7171,35.73525. Source map request (a rerun gets live data):
+https://api.openstreetmap.org/api/0.6/map?bbox=139.7097,35.7289,139.7171,35.73525
+Exact input SHA-256 is recorded in streets-data.json under survey.sourceSha256.
+
+The separately distributed streets-data.json contains the street database
+(projected and clipped centerlines, OSM way IDs, width provenance, areas,
+crossings and footprints, plus chosen visitor points and NPC routes). That
+file and the map-derived surfaces in streets-scene.json are made available
+under ODbL 1.0. The art, meshes/renderer code and the rest of the game are
+separate from the database. No imagery, photos, logos or Street View are used.
+
+Basis of the scene: OSM highway, footway and footway=crossing, pedestrian
+areas and public-space multipolygons, road surface, width, lanes, access,
+building and building:part, leisure=park, grass and islands, overhead or
+surface railway=rail and natural=tree. Outdoor traffic-signal node positions
+inform the nearby signal props. Source ways with little overlap outside the
+scenery clip can be split at its boundary. Underground concourses, subway,
+and elevated or indoor-only foot routes do not replace the ground network.
+Station stairs/entrance markers do not lead into interior or subterranean levels.
+
+World origin: 139.713809 E, 35.732623 N (Maruhan / Shin-Bungeiza official
+address, 東池袋1-43-5). X = (longitude − 139.713809) × 90462 m; Z =
+(35.732623 − latitude) × 110960 m, south positive. Walk bounds X −265…225 m,
+Z −210…372 m. Scenery continues up to 32 m beyond those bounds where the
+source bbox permits. This local visualization uses a flat walking surface
+(Y=0). Rail vertical alignment, curb heights and relief are not surveyed.
+
+Measured placement: roads and rail plan alignments, park and plaza outlines,
+separately mapped footway alignments, surveyed crossings and available mapped
+trees. Artistic/derived: widths when no OSM width tag is available (estimated
+from lanes or road class), curb offsets and inferred sidewalk links, material
+colors/textures, stripe pattern and width, rail sleepers, lamps, added park
+planting and benches, and the original Sunshine 60 wayfinding plaque. These
+are a visual recreation, not lane engineering or pedestrian navigation data.
+Landmark visit points are outdoors near the corresponding surveyed feature,
+not indoor POI centroids. Sunshine 60's station-side opening follows OSM way
+22735746; the park follows way 595622665; the venue and main electronics store
+are keyed to OSM POI nodes. The street database retains the measured alignments
+and separately identifies width assumptions.
+
+Offline repeatable compiler (Python 3.10+, pinned Shapely 2.1.2 after setup):
+  uv run --no-project tools/build-ikebukuro-streets.py <extract.osm> --snapshot 2026-12-09
+Only building the bundled JSON requires the compiler; the explorer fetches
+both files locally at runtime and makes no request to OpenStreetMap.

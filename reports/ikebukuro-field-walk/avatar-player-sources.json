@@ -1,0 +1,12 @@
+{
+  "file": "player.vrm.gz",
+  "model": "DeepSeek-chan (nonofficial fan model)",
+  "sculptor": "ニケ (tegnike)",
+  "source": "https://github.com/tegnike/deepseek-chan-vrm",
+  "originalDesign": { "author": "上善无形", "url": "https://www.bilibili.com/opus/1231977657712771073" },
+  "maidDesign": { "author": "ZipZipPipe", "url": "https://t.bilibili.com/1231980045693616162" },
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "offlineLicense": "avatar-player-license.txt",
+  "edition": "Unchanged copy of the existing tsHand texture-resized VRM archive (src/assets/deepseek-chan.vrm.gz); Explorer poses and batches it only in memory."
+}

@@ -1,0 +1,59 @@
+{
+  "author": "pixiv Inc. / VRoid Project",
+  "license": "CC0 1.0 Universal",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "edition": "VRoid Studio old beta – not the current same-letter presets",
+  "archivePage": "https://opengameart.org/content/vroid-studio-cc0-models",
+  "publisherTerms": "https://vroid.pixiv.help/hc/en-us/articles/4402614652569",
+  "changes": "Same source silhouettes, materials and humanoid skins; material batches consolidated, textures resampled to WebP, only blink morph retained, relief/outline passes and secondary spring simulation removed for Explorer.",
+  "models": [
+    {
+      "file": "npc-d.vrm.gz",
+      "model": "AvatarSample_D.vrm",
+      "name": "千駄ヶ谷渋",
+      "publisherEdition": "β Ver AvatarSample_1",
+      "publisherLicense": "https://vroid.pixiv.help/hc/en-us/articles/360012381793",
+      "sourceArchive": "https://opengameart.org/sites/default/files/avatarsample_d_0.zip",
+      "sourceVRMSha256": "9adf1b44e959d2688d62c2dd558e74315d6aa40e3bf8d281390b7a85dc0df9b7",
+      "packedBytes": 912343,
+      "triangles": 34395,
+      "materialBatches": 17
+    },
+    {
+      "file": "npc-e.vrm.gz",
+      "model": "AvatarSample_E.vrm",
+      "name": "ビビ",
+      "publisherEdition": "β Ver AvatarSample_2",
+      "publisherLicense": "https://vroid.pixiv.help/hc/en-us/articles/360014900273",
+      "sourceArchive": "https://opengameart.org/sites/default/files/avatarsample_e.zip",
+      "sourceVRMSha256": "aea824cc43a95dd022a57d460ed901534a45fc2ac195f26ffc4d0d5beb0d7911",
+      "packedBytes": 757551,
+      "triangles": 26706,
+      "materialBatches": 16
+    },
+    {
+      "file": "npc-f.vrm.gz",
+      "model": "AvatarSample_F.vrm",
+      "name": "ヴィータ",
+      "publisherEdition": "β Ver AvatarSample_3",
+      "publisherLicense": "https://vroid.pixiv.help/hc/en-us/articles/360014900113",
+      "sourceArchive": "https://opengameart.org/sites/default/files/avatarsample_f.zip",
+      "sourceVRMSha256": "d8eff1ed09b41afb94e30da27997560fb901dde925c813f835ab1986708521bb",
+      "packedBytes": 758441,
+      "triangles": 27002,
+      "materialBatches": 16
+    },
+    {
+      "file": "npc-g.vrm.gz",
+      "model": "AvatarSample_G.vrm",
+      "name": "ヴィクトリア・ルービン",
+      "publisherEdition": "β Ver AvatarSample_4",
+      "publisherLicense": "https://vroid.pixiv.help/hc/en-us/articles/360014900233",
+      "sourceArchive": "https://opengameart.org/sites/default/files/avatarsample_g.zip",
+      "sourceVRMSha256": "ad5750ce944b708155abb7ac6807e19d7f5e73a939f0ee32daf0539acfca57c0",
+      "packedBytes": 819771,
+      "triangles": 29800,
+      "materialBatches": 16
+    }
+  ]
+}
