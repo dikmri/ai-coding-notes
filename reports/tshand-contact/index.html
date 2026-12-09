@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tsHand — 輪郭に触れる手</title>
+<meta name="description" content="Blaze Addons の AutoPose 2.5 紹介映像をもとに、three.js で指ごとに物体の輪郭へ沿う手を試作した記録。デモはオフラインで動く。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.75 system-ui,sans-serif}main{width:min(1080px,100% - 2rem);margin:0 auto;padding:2rem 0 4rem}a{color:inherit;text-underline-offset:.23em}header{padding:0 0 1.7rem;border-bottom:1px solid var(--rule)}.kicker,.muted{color:var(--muted)}.kicker{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.13em;margin:1.6rem 0 .35rem}h1{font-size:clamp(2.25rem,7vw,4.65rem);line-height:1.1;letter-spacing:-.065em;margin:0}h2{margin:2rem 0 .6rem;font-size:1.45rem}.lead{font-size:1.12rem;max-width:53ch}.links{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}.launch{display:inline-block;border:1px solid var(--rule);background:var(--card);border-radius:4px;padding:.5rem .95rem;font-weight:700}.hero{margin:1.55rem 0}.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0}img{display:block;max-width:100%;height:auto;border:1px solid var(--rule);border-radius:4px}figcaption{color:var(--muted);font-size:.88rem;margin:.35rem 0 .7rem}.mobile img{max-height:585px;width:auto}li{margin-bottom:.35rem}code{font: .88em ui-monospace,monospace;overflow-wrap:anywhere}pre{font: .84rem/1.65 ui-monospace,monospace;margin:1rem 0;padding:.85rem 1rem;overflow:auto;border:1px solid var(--rule);background:var(--card)}footer{border-top:1px solid var(--rule);padding-top:1rem;margin-top:2.2rem;font-size:.88rem;color:var(--muted)}@media(max-width:620px){.shots{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a></nav>
+  <p class="kicker">TSHAND / WEBGL 2 / 2026-12-09</p>
+  <h1>輪郭に触れる手</h1>
+  <p class="lead">手を動かすと、指が一斉に決まった角度で止まるのではなく、試料の面に出会った順に曲がり方が変わる。Blaze Addons の AutoPose 2.5 の紹介映像で見えたこの挙動を、ブラウザ上で作った。</p>
+  <div class="links"><a class="launch" href="demo.html">触れる手を操作する ↗</a><span class="muted">オフライン対応・WebGL 2 が必要</span></div>
+</header>
+<figure class="hero"><img src="img/sphere.webp" width="1366" height="900" alt="球の上面に四本の指が伸び、接触点と四本の指の表示が水色に点灯したデスクトップ画面"><figcaption>球：既定のポーズでは親指を除く 4 本が接触。試料上の水色の点と下段の一覧が連動する。</figcaption></figure>
+<h2>元の映像から分かったこと</h2>
+<p><a href="https://x.com/BlazeAddons/status/2129652707992502642">Blaze Addons の投稿と 30.8 秒の映像</a>では、水色の手の甲を目印に、手をリング、円錐、球、立方体、Blender の Suzanne の上へ動かしていた。リングに指が入り、円錐の斜面では指ごとに角度が違う。決まった握りポーズの切り替えでは、この違いを自由な位置で再現できない。元のアドオンの内部実装は未確認で、キャラクターやメッシュは流用していない。</p>
+<h2>どう実装したか</h2>
+<ol>
+  <li><code>src/hand.ts</code>：順運動学で 5 本 × 3 関節を計算。指の軸と先端を重なる球で近似し、設定された曲げ量まで小刻みに進める。接触に近づいたら刻みを小さくし、止まる角度を二分探索する。同じ指でも残りの関節が動けるなら続けて曲げる。</li>
+  <li><code>src/specimens.ts</code>：AABB と簡易な外包形状で遠い試料を省き、近くでは three-mesh-bvh で描画と同じ三角形までの距離を調べる。レイの最初の交点の面向きで内外を判定するので、リングの穴は空間として残る。開いた状態で掌や指がぶつかる高さを指定したときは、手全体を持ち上げる。</li>
+  <li><code>src/hand-mesh.ts</code> と <code>src/stage.ts</code>：手・水色の甲・試料はすべて手続き生成。指の曲がりに沿って既存の頂点バッファを更新し、落ち着いたポーズでは描画ループを止める。外部 3D モデル、物理エンジン、CDN は不要。</li>
+</ol>
+<div class="shots">
+  <figure><img src="img/ring.webp" loading="lazy" width="1366" height="900" alt="リングの穴へ薬指が曲がり込み、ほかの指がリングの縁に触れている"><figcaption>リング：薬指が穴へ曲がり込み、ほかの指は縁で止まる。</figcaption></figure>
+  <figure><img src="img/cone.webp" loading="lazy" width="1366" height="900" alt="円錐の斜面で中央三本の指がそれぞれ別の高さに止まった画面"><figcaption>円錐：中央の 3 本が斜面に接触。左右の指は試料から外れる。</figcaption></figure>
+</div>
+<h2>検証</h2>
+<p>TypeScript の型検査に加え、指が何もない場所で閉じること、片側で止まってもほかの関節は曲がること、両端の姿勢だけを見ると見落とす厚さ 0.003 の板で止まること、リングの穴、球の内部などを 7 件のテストで確認した。</p>
+<p>Chromium の実ブラウザを Xvfb 上で起動し、ネットワークを切ってビルドした HTML を直接表示。5 試料の接触、ドラッグでの離脱、接触点の表示切り替え、視点移動、キーボード、自動デモ、横幅 390 px でのタッチ操作を検証した。スクリーンショットはこの検証で撮影した。</p>
+<figure class="mobile"><img src="img/mobile.webp" loading="lazy" width="390" height="844" alt="横幅 390 ピクセルで、3D ビューを上、試料とポーズの操作を下に並べた画面"><figcaption>モバイル幅：3D ビューを先に表示し、試料とスライダーを下に縦配置。</figcaption></figure>
+<pre><code>npm ci
+npm run check
+npm test
+npm run build
+npx playwright install chromium
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:browser</code></pre>
+<p>CPU 側の短い計測では、各試料の高さを補正した位置で曲げ量を 90% に固定し、Node.js で <code>HandPose.solve()</code> を 10 回ウォームアップした後、30 回連続で実行した。1 回の平均は試料によって約 3.5–11 ms。描画と高さ補正の処理時間は含まない。</p>
+<p>これは接触に応じたポーズ生成で、摩擦や力、物体の移動、指同士の衝突は計算しない。移動先のポーズを解く方式で、手全体の移動経路を連続的に衝突判定するわけではない。ブラウザ検証は Chromium のソフトウェア描画で、別ブラウザ・実機 GPU の性能は未測定。</p>
+<footer><a href="licenses.md">同梱ライブラリのライセンス</a> · <a href="../">実験レポート一覧</a></footer>
+</main>
+</body>
+</html>
