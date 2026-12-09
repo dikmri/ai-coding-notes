@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tsHand — モデルを持ち込み、触れてみる</title>
+<meta name="description" content="three.js の接触デモに、ローカルの glTF/GLB、DeepSeekちゃんの VRM とゲームパッド操作を追加した実験。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.75 system-ui,sans-serif}main{width:min(1080px,100% - 2rem);margin:auto;padding:2rem 0 4rem}a{color:inherit;text-underline-offset:.23em}header{padding-bottom:1.7rem;border-bottom:1px solid var(--rule)}.kicker,.muted,figcaption,footer{color:var(--muted)}.kicker{font:700 .8rem/1.4 ui-monospace,monospace;letter-spacing:.13em;margin:1.6rem 0 .35rem}h1{font-size:clamp(2.1rem,6.8vw,4.35rem);line-height:1.13;letter-spacing:-.06em;margin:0}h2{margin:2rem 0 .65rem;font-size:1.38rem}.lead{font-size:1.12rem;max-width:58ch}.links{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}.launch{display:inline-block;border:1px solid var(--rule);background:var(--card);border-radius:4px;padding:.45rem .85rem;font-weight:700}.hero{margin:1.5rem 0}.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}figure{margin:0}img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:4px}figcaption{font-size:.88rem;margin:.35rem 0 .65rem}li{margin-bottom:.35rem}code{font:.88em ui-monospace,monospace;overflow-wrap:anywhere}pre{font:.84rem/1.65 ui-monospace,monospace;margin:1rem 0;padding:.85rem 1rem;overflow:auto;border:1px solid var(--rule);background:var(--card)}footer{border-top:1px solid var(--rule);padding-top:1rem;margin-top:2.2rem;font-size:.88rem}@media(max-width:650px){.shots{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a> · <a href="../tshand-contact/">前回：輪郭に触れる手</a></nav>
+  <p class="kicker">TSHAND / FIELD NOTES 02</p>
+  <h1>モデルを持ち込み、触れてみる</h1>
+  <p class="lead">固定の試料だけでなく、手元の 3D モデルの輪郭にも指が当たるようにした。別のモードでは、歩き回る DeepSeekちゃんが手に気づき、頭を撫でると笑顔になり、頬が押されると赤くなって形を変える。</p>
+  <div class="links"><a class="launch" href="demo.html#character">DeepSeekちゃんと遊ぶ ↗</a><a class="launch" href="demo.html#model">手元のモデルを開く ↗</a><span class="muted">オフライン対応・WebGL 2</span></div>
+</header>
+<figure class="hero"><img src="img/character-walk.webp" width="1366" height="900" alt="暗い円形ステージで歩く青髪と鯨の尾のキャラクター。横に操作する手が見える"><figcaption>元の VRM の骨格・表情・髪や尾の揺れを使い、ブラウザで歩行を加えた。</figcaption></figure>
+<h2>操作</h2>
+<ul>
+  <li><b>キャラクター：</b>手を近づけ、押しながら頭や頬をなぞる。横から見づらければ「頭」「左頬」「右頬」「肩」で狙いを合わせ、「撫でる」を押す。肩や腕はくすぐったがって距離を取る。「散歩」で歩行を切り替える。</li>
+  <li><b>持ち込み：</b>GLB を選ぶか、glTF と付属ファイルを一緒に選ぶ。画面へドロップもできる。押しながらカーソルを動かすと、指がモデルの表面に沿う。ファイルは送信しない。</li>
+  <li><b>標準配列のゲームパッド：</b>接続後にボタンを押す。左スティックで手、右で視点、RT / A で接触。キャラクターでは LB / RB で狙いを変え、Y で散歩、X でリセットする。</li>
+</ul>
+<div class="shots">
+  <figure><img src="img/character-happy.webp" width="1366" height="900" loading="lazy" alt="頭を撫でられ、目を細めて笑う DeepSeekちゃん"><figcaption>頭：手に気づいて寄り、触れると目を細めて笑う。</figcaption></figure>
+  <figure><img src="img/character-cheek.webp" width="1366" height="900" loading="lazy" alt="頬を撫でた直後の DeepSeekちゃん。右上に『照れている』と表示"><figcaption>頬：接触周囲の頂点がへこみ、指が離れると小さく跳ね返る。赤みは少し遅れて引く。</figcaption></figure>
+  <figure><img src="img/model-import.webp" width="1366" height="900" loading="lazy" alt="持ち込んだ紫色の GLB に手が触れ、接触点が光る"><figcaption>外部モデル：画面に見えている三角形を使って、指の接触位置を求める。</figcaption></figure>
+  <figure><img src="img/character-tickle.webp" width="1366" height="900" loading="lazy" alt="肩に触れられ、笑いながら後ずさりする DeepSeekちゃん"><figcaption>肩：一歩離れ、触れっぱなしで反応が繰り返されない。</figcaption></figure>
+</div>
+<h2>実装</h2>
+<p><code>src/import-model.ts</code> は、読み込み時の変換、スキンおよびモーフを反映した三角形を規格化し、BVH にまとめる。レイで狙った点を求め、既存の指ソルバーは球と三角形の隙間で止まる。閉じていないメッシュにも使えるよう内外を仮定しない。持ち込みモードではアニメーションを再生せず、読み込んだ姿勢に固定する。</p>
+<p><code>src/character.ts</code> は VRM の骨に追従する近似形状で動くキャラクターに接触させる。頬は元のメッシュの接触付近にだけ変位を加え、減衰ばねで復元する。赤みは左右独立。<code>src/gamepad.ts</code> ではスティックのデッドゾーンと、押し続けたときに再発火しないボタン判定を扱う。</p>
+<p>持ち込みは glTF 2.0 / GLB（Meshopt 対応）。Draco、KTX2、外部 URL にある付属ファイルは未対応。テクスチャの透明部分を個別に衝突判定せず、力や摩擦、皮膚全体の物理は計算しない。</p>
+<h2>モデルの出典</h2>
+<p><a href="https://github.com/tegnike/deepseek-chan-vrm">DeepSeek-chan VRM</a>（非公式ファン作品）。原案「溟月」：<a href="https://www.bilibili.com/opus/1231977657712771073">上善无形</a>、メイドデザイン：<a href="https://t.bilibili.com/1231980045693616162">ZipZipPipe</a>、3D モデル：ニケ。<a href="deepseek-chan-LICENSE.txt">CC BY-NC-SA 4.0</a>。この非営利デモには同条件のテクスチャ縮小版を同梱した。元の 33.6 MB から、ブラウザで展開する gzip データを 5.45 MB にした。</p>
+<h2>検証</h2>
+<p>型検査と 20 件の単体テストが通過。立体の変換とローカル参照、指の衝突、頬の復元、離れる動作、コントローラーの押しっぱなしや再接続を検証した。</p>
+<p>Chromium を Xvfb 上で起動し、通信を無効にしてビルド済みの HTML を直接開いた。VRM の移動と接触、GLB と別バッファー付き glTF の読み込み、付属ファイル欠落時のエラーを確認した。物理コントローラーの動作は未確認。ブラウザテストは標準配列の Gamepad API 入力を注入して検証した。</p>
+<pre><code>npm ci
+npm run check
+npm test
+npm run build
+npx playwright install chromium
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:browser
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:studio</code></pre>
+<footer><a href="licenses.md">依存ライブラリのライセンス</a> · <a href="../">実験レポート一覧</a></footer>
+</main>
+</body>
+</html>
