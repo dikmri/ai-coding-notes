@@ -1,0 +1,105 @@
+{
+  "file": "locomotion.json",
+  "bytes": 56273,
+  "author": "Carnegie Mellon University Graphics Lab Motion Capture Database",
+  "credit": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+  "license": "The motion capture data may be copied, modified, or redistributed without permission.",
+  "licenseUrl": "https://mocap.cs.cmu.edu/faqs.php",
+  "distributionTerms": "The data may be included in commercially sold products, but may not be resold directly, even in converted form.",
+  "distributionTermsUrl": "https://mocap.cs.cmu.edu/",
+  "edition": "Acclaim joint capture, cropped to gait cycles, contact-aligned and periodized. No planar root-motion track; phase, footwear roll and IK adapt to the moving gameplay root.",
+  "clips": [
+    {
+      "name": "walk",
+      "subject": 35,
+      "take": "35_01",
+      "sourceFps": 120,
+      "amcFramesInclusive": [
+        145,
+        281
+      ],
+      "strikes": [
+        145,
+        213,
+        281
+      ],
+      "toeOff": [
+        234,
+        168
+      ],
+      "speedMps": 1.2949,
+      "asf": "https://mocap.cs.cmu.edu/subjects/35/35.asf",
+      "amc": "https://mocap.cs.cmu.edu/subjects/35/35_01.amc",
+      "takeIndex": "https://mocap.cs.cmu.edu/search.php?subjectnumber=35"
+    },
+    {
+      "name": "brisk",
+      "subject": 132,
+      "take": "132_20",
+      "sourceFps": 120,
+      "amcFramesInclusive": [
+        122,
+        228
+      ],
+      "strikes": [
+        122,
+        177,
+        228
+      ],
+      "toeOff": [
+        188,
+        137
+      ],
+      "speedMps": 1.8857,
+      "asf": "https://mocap.cs.cmu.edu/subjects/132/132.asf",
+      "amc": "https://mocap.cs.cmu.edu/subjects/132/132_20.amc",
+      "takeIndex": "https://mocap.cs.cmu.edu/search.php?subjectnumber=132"
+    },
+    {
+      "name": "jog",
+      "subject": 35,
+      "take": "35_22",
+      "sourceFps": 120,
+      "amcFramesInclusive": [
+        58,
+        143
+      ],
+      "strikes": [
+        58,
+        99,
+        143
+      ],
+      "toeOff": [
+        80,
+        37
+      ],
+      "speedMps": 3.5615,
+      "asf": "https://mocap.cs.cmu.edu/subjects/35/35.asf",
+      "amc": "https://mocap.cs.cmu.edu/subjects/35/35_22.amc",
+      "takeIndex": "https://mocap.cs.cmu.edu/search.php?subjectnumber=35"
+    },
+    {
+      "name": "sprint",
+      "subject": 141,
+      "take": "141_01",
+      "sourceFps": 120,
+      "amcFramesInclusive": [
+        20,
+        62
+      ],
+      "strikes": [
+        20,
+        42,
+        62
+      ],
+      "toeOff": [
+        31,
+        50
+      ],
+      "speedMps": 5.8357,
+      "asf": "https://mocap.cs.cmu.edu/subjects/141/141.asf",
+      "amc": "https://mocap.cs.cmu.edu/subjects/141/141_01.amc",
+      "takeIndex": "https://mocap.cs.cmu.edu/search.php?subjectnumber=141"
+    }
+  ]
+}

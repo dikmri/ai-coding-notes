@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池袋東口 散策帖：実測モーションと周辺の店先</title>
+<meta name="description" content="カーネギーメロン大学のモーションキャプチャーで歩行を更新。文芸坐周辺と池袋駅東口の街並みを地上写真と比較し、ゲームパッドのA/Bを交換した。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui,sans-serif}main{width:min(1120px,100% - 2rem);margin:auto;padding:2rem 0 4rem}header{padding-bottom:1.4rem;border-bottom:1px solid var(--rule)}a{color:inherit;text-underline-offset:.19em}.kicker,figcaption,footer{color:var(--muted)}.kicker{margin:1.5rem 0 .4rem;font:700 .8rem/1.3 ui-monospace,monospace;letter-spacing:.12em}h1{font-size:clamp(2rem,6.5vw,4.25rem);letter-spacing:-.05em;line-height:1.12;margin:.15em 0}h2{font-size:1.5rem;margin:2rem 0 .6rem}p{max-width:78ch}.launch{display:inline-block;padding:.6rem 1rem;border:1px solid var(--rule);border-radius:5px;font-weight:750}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.2rem 0}.bic{grid-template-columns:1fr 2fr;align-items:center}figure{margin:0}figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:5px}figcaption{margin:.45rem 0 .9rem;font-size:.89rem}table{border-collapse:collapse;width:100%;text-align:left}th,td{vertical-align:top;padding:.44rem .65rem;border:1px solid var(--rule)}pre{white-space:pre-wrap;padding:1rem;border:1px solid var(--rule)}@media(max-width:640px){.pair,.bic{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a> · <a href="../ikebukuro-field-walk-refinement/">前回：外装と左右操作</a></nav>
+  <p class="kicker">FIELD WALK / IKEBUKURO EAST</p>
+  <h1>実測モーションと周辺の店先</h1>
+  <p><b>Aでジャンプ、Bで記録。</b> キーボードはSpace・Eのまま。地図を開いているときはBで閉じる。前回から同じURLで最新版を開ける。</p>
+  <a class="launch" href="../ikebukuro-field-walk/explore.html">最新版を開く ↗</a>
+</header>
+<section>
+  <h2>文芸坐ビルを出て街区を歩く</h2>
+  <p><a href="https://atsuko-atsuo.com/2022/04/17/nichijyo-8/">新文芸坐までの地上写真</a>で文芸坐ビル周辺の路地を照合した。外壁は元の航空写真だけに頼らず、地上から見える窓、タイルの目地、外装の縦横の割り付けを建物の座標に合わせて描く。個別に写真が得られていない外壁には街路用の外装材を使う。近景の合成材料は実測窓・看板ではなく、屋上や遠景はProject PLATEAUの測量データを保持する。</p>
+  <ul>
+    <li>駅側：<a href="https://www.hankyu-hotel.com/hotel/dh/ikebukuro/access">第一イン池袋</a>と<a href="https://central-hotel.biz/img/appearance.jpg">池袋セントラルホテル</a>の入口・外階段・縦看板を、文芸坐までの経路と照合。</li>
+    <li>文芸坐周辺：<a href="https://1000bero.net/wp-content/uploads/2026/01/IMG_4589-680x510.jpg">ゲーセンミカド</a>、<a href="https://www.maruhan.co.jp/hall/3417/outline">D-BOXのSLOT BASE</a>、写真で確認した<a href="https://1000bero.net/wp-content/uploads/2026/01/IMG_4721-680x510.jpg">角の飲食店</a>。別の通りも<a href="https://oreryushio.co.jp/wp-content/uploads/2021/08/1M6A0167-1024x683.jpg">俺流塩らーめん</a>、<a href="https://s1.spkimg.com/image/2024/02/02/17/78f9j6omQYuqLyDwNGnuPzZyXseeERBd.jpg">はやし田</a>、<a href="https://ichiran.com/shop/img/ikebukuro_1.jpg">一蘭</a>の外装を再構成した。写真自体はゲームに使っていない。</li>
+  </ul>
+  <div class="pair">
+    <figure><img src="img/block-before.webp" alt="前回版の文芸坐沿いの路地。周囲の建物の地上階は航空写真がぼけている"><figcaption>前回版。文芸坐の正面以外は航空写真の解像度に強く依存した。</figcaption></figure>
+    <figure><img src="img/block-after.webp" alt="最新版の文芸坐沿いの路地。周辺にも窓枠、外壁材、店先が描かれる"><figcaption>最新版。同じ出発位置・同じカメラ設定。</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>明治通りと池袋駅東口</h2>
+  <p>ビックカメラ池袋本店は<a href="https://www.gltjp.com/ja/directory/item/16369/">ビックカメラ監修の正面写真</a>を見て、白い大壁面、赤文字と縦看板、ガラスの店先を作った。西武・池袋駅東口は青い帯、不連続な丸みのある外壁パネルと窓列、東口の入口表示を再構成した。</p>
+  <div class="pair bic">
+    <figure><img src="img/bic-reference.webp" alt="実物のビックカメラ池袋本店の正面"><figcaption><a href="https://commons.wikimedia.org/wiki/File:BIC_CAMERA_Ikebukuro_main_store_2018-02-08.jpg">参考：ビックカメラ池袋本店</a>（Asanagi、2018、CC0）。縮小・形式変換。</figcaption></figure>
+    <figure><img src="img/bic.webp" alt="ゲーム内から見上げたビックカメラ池袋本店"><figcaption>ゲーム内の明治通り。広告ロゴ群や店内は省略している。</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="img/station-reference.webp" alt="実物の池袋駅東口と西武の外壁"><figcaption><a href="https://commons.wikimedia.org/wiki/File:East_entrance_of_Ikebukuro_Station_2023-11-09.jpg">参考：池袋駅東口</a>（Asanagi、2023、CC0）。縮小・形式変換。</figcaption></figure>
+    <figure><img src="img/station.webp" alt="ゲーム内で明治通りから見た池袋駅東口と西武の青い帯"><figcaption>ゲーム内の東口。建物位置・規模は公開都市モデルを保持している。</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>歩行は収録モーションを使用</h2>
+  <p><a href="https://mocap.cs.cmu.edu/">CMU Graphics Lab Motion Capture Database</a> の歩行・速歩・ジョグ・走行（35_01、132_20、35_22、141_01）を、プレイヤーと通行人のVRMへ適用。収録した接地のタイミングで4つの動きをつなぎ、街に対する足の位置を補正する。歩行時の最高速度は速歩の収録値に近い1.9 m/sとした。</p>
+  <p>DeepSeekちゃんの足先からモデル正面を判定し、VRMの版番号だけから向きを決めていた旧版の誤りも修正。ジャンプはゲーム側の物理と補間で、収録モーションではない。<a href="https://mocap.cs.cmu.edu/faqs.php">公式FAQ</a>はコピー・改変・再配布を許可しているが、<a href="https://mocap.cs.cmu.edu/">配布サイト</a>は変換後もデータ単体の転売を認めていない。<a href="../ikebukuro-field-walk/locomotion-sources.json">使ったフレームと利用条件</a>を同梱した。</p>
+  <p>収録は120 Hz。歩行周期を切り出し、ゲーム側で移動距離を管理するため水平ルート移動を取り除いた。実行用形式は56,273 B。</p>
+  <figure><img src="img/walk.webp" alt="収録モーションで脚と腕が交互に動くゲーム画面の連続コマ"><figcaption>最新版をゲームパッド入力で歩かせて撮影。動きはVRM向けに変換している。</figcaption></figure>
+</section>
+<section>
+  <h2>検証</h2>
+  <pre><code>npm run check
+npm test
+npm run build:explore
+npm run build
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:explore
+xvfb-run -a -s '-screen 0 1440x1000x24' env TSHAND_BROWSER_GPU=vulkan npm run test:studio
+xvfb-run -a -s '-screen 0 1440x1000x24' env TSHAND_BROWSER_GPU=vulkan npm run test:browser</code></pre>
+  <p>画面とボタン入力はオフラインのChromiumで検証し、物理コントローラーは未確認。屋内・実店舗の商品や広告は再現対象外。地上写真の撮影日以降に変わった店先や、写真のない面は近似が残る。</p>
+  <p>型検査と35件のテストが通過。実測クリップをつなぐ境界、接地、走行時に両足が離れる時間、反転・着地を分けて検証した。ブラウザではA押下で実際のカメラが上昇し記録数は変わらないこと、Bで記録が増えること、地図はBで閉じてAの押しっぱなしでジャンプしないことを確認。</p>
+  <p>標準ゲームパッド入力で文芸坐前から明治通りを進み、ビックカメラ前と駅東口の歩道から追加の外装を撮影。最新版でビックカメラ前まで約37秒、そこから駅東口の撮影地点まで約39秒だった。駅の接続部など一部の面は公開都市モデルの外観がそのまま残る。</p>
+  <p>Intel HD Graphics 520（ANGLE/Vulkan）で35フレームを測定。1366 × 900の画面、計測終了時の描画1133 × 747 pxで、フレーム間隔は中央値・90パーセンタイルとも16.7 ms。開始地点だけの短時間計測。</p>
+</section>
+<footer><a href="../ikebukuro-field-walk/buildings.json">建物の諸元</a> · <a href="../ikebukuro-field-walk/streets-sources.txt">街路データ</a> · <a href="../ikebukuro-field-walk/licenses.md">ライブラリ</a></footer>
+</main>
+</body>
+</html>
