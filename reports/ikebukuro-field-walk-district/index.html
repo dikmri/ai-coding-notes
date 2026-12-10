@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池袋東口 散策帖：半径1.5 kmの街と転がる小物</title>
+<meta name="description" content="池袋を半径1.5 kmまで探索。実景から西口などを制作し、Scultaの小物、衝突とFPS表示を追加した。">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.68 system-ui,sans-serif}main{width:min(1160px,100% - 2rem);margin:auto;padding:2rem 0 4rem}header{padding-bottom:1.5rem;border-bottom:1px solid var(--rule)}a{color:inherit;text-underline-offset:.19em}.kicker,figcaption,footer{color:var(--muted)}.kicker{margin:1.5rem 0 .4rem;font:700 .8rem/1.3 ui-monospace,monospace;letter-spacing:.12em}h1{font-size:clamp(2rem,6.2vw,4.25rem);letter-spacing:-.05em;line-height:1.1;margin:.18em 0}h2{font-size:1.5rem;margin:2rem 0 .6rem}p{max-width:78ch}.launch{display:inline-block;padding:.6rem 1rem;border:1px solid var(--rule);border-radius:5px;font-weight:750}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1.3rem 0}.tower{grid-template-columns:1fr 2fr;align-items:center}figure{margin:0}figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:5px}figcaption{margin:.45rem 0 .9rem;font-size:.89rem}table{border-collapse:collapse;width:100%;text-align:left}th,td{vertical-align:top;padding:.44rem .65rem;border:1px solid var(--rule)}pre{white-space:pre-wrap;padding:1rem;border:1px solid var(--rule)}@media(max-width:680px){.pair,.tower{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<header>
+  <nav><a href="../">実験レポート一覧</a> · <a href="../ikebukuro-field-walk-mocap/">前回：実測モーションと周辺の店先</a></nav>
+  <p class="kicker">FIELD WALK / IKEBUKURO DISTRICT</p>
+  <h1>半径1.5 kmの街と転がる小物</h1>
+  <p>マルハン池袋店・文芸坐ビルを中心に街を広げた。地図で目的地を選んで実際の道路をたどるか、その場所を出発地点に選べる。FPSは画面左上。</p>
+  <a class="launch" href="../ikebukuro-field-walk/explore.html">最新版を開く ↗</a>
+</header>
+<section>
+  <h2>地図と探索範囲</h2>
+  <p>中心街は国土交通省Project PLATEAUの測量モデルを維持。外周はOpenStreetMapの道路・建物・公園を16の地図タイルから集約し、半径1,500 mの円内を歩けるようにした。描画用には境界からさらに110 mの地物を取得している。</p>
+  <p>広域データは建物輪郭31,307件、道路・線路5,767本、公園などの面305件。追加の立ち寄り先14件を含め、散策帖に20地点を収録した。出典・高さの推定基準・入力データを下部に掲載。</p>
+  <figure><img src="img/map.webp" alt="マルハン池袋店を中心とする半径1.5キロメートルの円と広域の探索地点"><figcaption>地図で目的地を選び、徒歩で向かうか「選んだ目的地から歩き始める」を押す。ゲームパッドではYで地図、LB／RBで選択、Xで選んだ地点から開始。通常のX／Rは文芸坐前に戻る。</figcaption></figure>
+</section>
+<section>
+  <h2>写真と比べた重点地点</h2>
+  <p><a href="https://www.city.toshima.lg.jp/340/shisetsu/koen/029.html">豊島区の西口公園案内</a>と<a href="https://www.mjd.co.jp/projects/26360">設計者の写真・図面</a>を比較。GLOBAL RINGの環状屋根、広場、東京芸術劇場のガラス面と庇を手作業で再構成した。</p>
+  <div class="pair">
+    <figure><img src="img/west-ref.webp" alt="実景の東京芸術劇場と池袋西口公園"><figcaption>実景：<a href="https://commons.wikimedia.org/wiki/File:Ikebukuro-Tokyo---2024-05_108.jpg">RuinDig/Yuki Uchida、2024年</a>、<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。縮小・WebP化。</figcaption></figure>
+    <figure><img src="img/west.webp" alt="ゲームの池袋西口公園と東京芸術劇場"><figcaption>ゲーム画面。実景の位置関係と屋根・外壁の特徴を比較。</figcaption></figure>
+  </div>
+  <p><a href="https://www.city.toshima.lg.jp/340/shisetsu/koen/026.html">南池袋公園の案内</a>、<a href="https://sunshinecity.jp/en/information/access.html">サンシャインシティの周辺図</a>、<a href="https://www.gotokyo.org/en/spot/469/index.html">雑司が谷・鬼子母神堂の写真</a>も現地の形・色・方向の手掛かりにした。写真は比較用で、ゲームの壁紙には使っていない。</p>
+  <div class="pair tower">
+    <figure><img src="img/tower-ref.webp" alt="サンシャイン60の実際の外観"><figcaption>実景：<a href="https://commons.wikimedia.org/wiki/File:Sunshine_60.JPG">Kakidai、2012年</a>、<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>。縮小・WebP化。</figcaption></figure>
+    <figure><img src="img/sunshine.webp" alt="ゲーム内の地上から見上げたサンシャイン60の外壁"><figcaption>ゲーム画面。低層部の上に続く縦の外壁と窓の割付を比較。写真とは視点が異なる。</figcaption></figure>
+  </div>
+  <div class="pair">
+    <figure><img src="img/south.webp" alt="ゲーム内の南池袋公園の芝生とカフェ"><figcaption>南池袋公園。芝生の広がりとカフェの屋根を指標に再構成した。</figcaption></figure>
+    <figure><img src="img/shrine.webp" alt="ゲーム内の雑司が谷、鬼子母神堂と木立"><figcaption>雑司が谷。木造の堂と境内を資料に合わせた。</figcaption></figure>
+  </div>
+  <figure><img src="img/east.webp" alt="ゲーム内の東池袋中央公園の水盤と木立"><figcaption>東池袋中央公園の水盤と木立。<a href="https://commons.wikimedia.org/wiki/File:Higashi_central_park_(Unsplash).jpg">現地参考写真</a>。</figcaption></figure>
+</section>
+<section>
+  <h2>街角の小物とFPS</h2>
+  <p>ごみ箱・コーン・車止めのGLBは、Rust製のヘッドレス造形ツール<a href="https://github.com/wrong-nebula/sculta/releases/tag/v0.4.6">Sculta v0.4.6（旧Forma）</a>で制作。確認したLinux版の実行ファイルは約3.16 MB、3種類の形状の評価とGLB書き出しは64 ms。Blenderとの同条件比較ではない。ブラウザにScultaは不要。</p>
+  <figure><img src="img/bin.webp" alt="ゲーム内の文芸坐前で接触して倒れたごみ箱"><figcaption>文芸坐前で実際に歩いて接触。箱は倒れて転がり、壁では跳ね返って減速する。丸い形と設置位置は遊びのための再構成。</figcaption></figure>
+  <p>画面左上のFPSは、実際に描画したフレーム数を壁時計で約0.55秒ごとに平均する。地図や操作パネルの表示中は「—」。遠景は区画単位で読み込み、不要になったメッシュを破棄する。</p>
+</section>
+<section>
+  <h2>再現の限界・検証</h2>
+  <p>PS3世代の街歩きゲームのように、まず目印を遠くから識別し、近づくと広場や路地の違いが分かることを目標にした。円内の全建物を写真から個別再現したものではない。重点地点以外の外装とデータにない高さは近似。屋内・地下通路、厳密な地形高低や高架は未再現。</p>
+  <pre><code>npm run check
+npm test
+npm run build:explore
+xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:explore</code></pre>
+  <p>型検査、39件のテスト、オフラインビルドが成功。Chromiumでは実際に描画し、ゲームパッド入力（標準配列を模擬）、ごみ箱の接触、地図でのFPS停止、5地点からの開始、外部通信ゼロを確認。初期地点の連続35フレームは中央値16.7 ms（Intel HD Graphics 520、表示1366×900、描画バッファ1208×796）。全域や他の機器での性能保証ではない。</p>
+  <p>初回の試遊で地図の開始ボタンが縦に折り返し、鬼子母神堂の開始時の視界が石柱で遮られた。地図のレイアウトと開始位置を修正して再撮影した。</p>
+</section>
+<footer><a href="../ikebukuro-field-walk/region.json">広域データ（ODbL）</a> · <a href="../ikebukuro-field-walk/region-sources.txt">地図の出典と再生成</a> · <a href="../ikebukuro-field-walk/street-props-sources.txt">小物の出典と再生成</a></footer>
+</main>
+</body>
+</html>

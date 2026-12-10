@@ -1,0 +1,54 @@
+Ikebukuro street props — source and reproducibility
+
+Output: public/ikebukuro/street-props.glb (glTF 2.0, metres, Y-up).
+Editable model: tools/ikebukuro-street-props.forma (metres, Z-up).
+The library has three independently placeable root groups at identity transforms:
+  bin      0.56 x 0.80 x 0.56 m, center pivot (vertical bounds -0.40 to +0.40)
+  cone     0.36 x 0.70 x 0.36 m, ground pivot
+  bollard  0.18 x 0.85 x 0.18 m including socket, ground pivot
+Materials (color, roughness, metalness) are embedded; no texture downloads or
+Sculta runtime dependency. The initial library overlaps the groups at its
+origin by design; the scene places each group separately.
+
+Visual references (geometry and colors authored from scratch; no photography,
+logos, or textures copied into the asset):
+  Bin, place/color reference: Home Link, 2018 visit to Minami-Ikebukuro Park,
+  "公園にゴミ箱があるんです", charcoal sorting bank and bright yellow intake trim.
+  https://www.homelink-tokyo.com/blog/staff/1843/
+  https://www.homelink-tokyo.com/wp/wp-content/uploads/2021/04/18-e1517048316138.jpg
+  Site verified by Toshima City: https://www.city.toshima.lg.jp/340/shisetsu/koen/026.html
+  Round silhouette reference: Yamazaki Sangyo Condor 44 L slatted park bin,
+  Livingut product photo (JAN 4903180400102).
+  https://livingut.info/images/maker_yamazaki11/4903180400102.jpg
+  The in-game bin combines those cues in a rounded, rollable 0.80 m variant;
+  the photographed Minami-Ikebukuro Park sorting bank is rectangular. The
+  asset is not a survey of an installation at the park or at Maruhan.
+  Cone: KM Next H-700 Japanese red/white traffic cone; two-band game variant
+  with a rubber weight, not a replica of its three-band catalog model.
+  https://ec.kirii.co.jp/shop/g/gB810126003590/
+  Bollard: Sunpole stainless street bollard family (including H850), with
+  game-specific socket and visibility rings.
+  https://www.sunpole.co.jp/product-detail/?no=3006
+
+Rebuild from the repository root on Linux x86_64:
+Sculta official release v0.4.6 still bundles the command as `forma`.
+  https://github.com/wrong-nebula/sculta/releases/tag/v0.4.6
+  https://api.github.com/repos/wrong-nebula/sculta/releases/assets/844204946
+Use the published SHA-256 before executing the native tool. The subshell keeps
+it temporary and requires no installation or setup outside the repository.
+
+  (
+    set -eu
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    curl -fL --output "$work/forma-linux-x86_64-musl.tar.gz" \
+      https://github.com/wrong-nebula/sculta/releases/download/v0.4.6/forma-linux-x86_64-musl.tar.gz
+    printf '%s  %s\n' \
+      28716daf052b2cbb61773b75af420fb7f5ccf04e3617fb230baa583d2966fcd4 \
+      "$work/forma-linux-x86_64-musl.tar.gz" | sha256sum --check
+    tar -xzf "$work/forma-linux-x86_64-musl.tar.gz" -C "$work"
+    "$work/forma" eval --strict --scene --out public/ikebukuro/street-props.glb \
+      tools/ikebukuro-street-props.forma
+  )
+
+Shipped GLB SHA-256: af85998cc9a74c1e3b2cf69b373ddf0f8201ad72c7f1ec3d3b429a78cc9aec5d

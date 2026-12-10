@@ -1,0 +1,137 @@
+Ikebukuro • regional walking map and visual apron
+
+Regional map data: © OpenStreetMap contributors, retrieved 2026-12-10 UTC
+(2026-12-11 in Tokyo) using the official OpenStreetMap API 0.6 /map endpoint.
+Attribution and license: https://www.openstreetmap.org/copyright
+Adapted database (region.json): https://opendatacommons.org/licenses/odbl/1-0/
+Individual data contents: https://opendatacommons.org/licenses/dbcl/1-0/
+The detailed PLATEAU core, original 3D landmark artwork and app code are
+separate works. The regional file does not redistribute imagery or logos.
+
+Coverage and coordinates
+
+Origin 139.713809 E, 35.732623 N (Maruhan / Shin-Bungeiza, 東池袋1-43-5),
+WGS84. X is east, Z south: x = (longitude - 139.713809) × 90,462 m;
+z = (35.732623 - latitude) × 110,960 m. This local flat-world approximation
+matches the core; standard WGS84 tangent scales at the origin are about
+90,467 and 110,954 m/degree. The 1,500 m walk disk is a straight-line
+radius, not a travel-distance isochrone. Map geometry extends to the
+1,610 m visual radius (110 m apron) with 0.1 m coordinate rounding; clipped
+vertices can land up to 0.071 m beyond the radius due to rounding. Global
+elevations, grade separation and underground routes are not modelled here.
+
+A regional building is omitted if its source footprint or centroid is in
+or touches the existing PLATEAU crop [−337, −282, 297, 444] in [min x, min z,
+max x, max z] order. There is no extra buffer: outer footprints immediately
+next to the seam are retained. Roads, grounds, and mapped trees and lamps
+are retained across both the center and periphery. The browser supplies the
+higher-detail street scene in the middle, not a different regional data set.
+
+What the compiler keeps
+
+• Buildings: simplified building outlines and supported ground-connected
+  OSM building parts. Height is a numeric OSM height when present; otherwise
+  OSM above-ground levels × 3.0 m, or × 3.6 m for commercial/office/retail/
+  hotel/industrial/warehouse volumes, plus a tagged roof height if provided.
+  If both are absent, type and footprint area determine an estimated mass
+  (e.g. homes 6.3–8.8 m, apartments 9.4–18.4 m); these are not survey heights.
+  No randomized heights. Style 0–5 means plaster, brick, tile, glass,
+  concrete, wood. Recognized OSM facade materials take precedence; all other
+  styles are deterministic visual defaults, not measured facade materials.
+  Sunshine 60 retains its mapped 239.7 m outline and the Sunshine City podium
+  remains. A final `false` in a tuple indicates an OSM collision footprint
+  replaced by separate landmark visuals. The designated sources are ways
+  155289370, 1206497027, 1206497028, 155289052, 314155355, 155570533 and
+  relation 16318361. Members of an outline's custom building model do not
+  produce duplicate generic extrusions. Source courtyards and holes are
+  preserved by splitting only polygons with holes into simple rings.
+• Roads: mapped outdoor centerlines with original `highway` classes and
+  `rail`/`tram` classes for railway. The first available name or route ref
+  is retained. Render widths prefer a numeric OSM width or estimated width,
+  otherwise use lane count or a class-based default. Layered bridges are
+  shown in plan; tunnels and indoor or rooftop features are not shown.
+• Grounds: park and green land cover, mapped water areas, pedestrian plazas,
+  and mapped railway land. The green category includes mapped grounds like
+  cemetery or flowerbeds and does not assert public access.
+• Paths: plausible pedestrian segments, clipped to 1,500 m. From mapped
+  pedestrian ways and eligible public low-width shared streets, excluding
+  signed restricted/indoor routes and trimming around building solids.
+  These are scenery/NPC route candidates, not navigation instructions.
+• Barriers: mapped physical rail fence geometry from way 1295370254 at the
+  Ikebukuro traction substation. The three railway landuse polygons are not
+  treated as fences. A missing fence is not evidence of public access.
+• Trees and lamps: mapped `natural=tree` and `highway=street_lamp` nodes only.
+  Each property is a flat list of [x,z] pairs. Counts show mapping coverage,
+  not the complete street inventory.
+
+Outdoor waypoint coordinates (longitude, latitude; projected and rounded)
+
+These are mapped approaches, sidewalks or public areas, not indoor POI
+centers. Descriptions and anchor selections are original to this project.
+  池袋駅西口                      139.7100969,35.7310486   OSM way 665150769 (area)
+  東京芸術劇場                    139.7085615,35.7302320   OSM way 595622643 (approach to way 155289370)
+  池袋西口公園・GLOBAL RING        139.7090623,35.7303898   OSM node 5676310320, park way 595622641
+  南池袋公園                      139.7143507,35.7275716   OSM way 155289523 (area)
+  サンシャインシティ              139.7176670,35.7292488   OSM node 12395025618, complex way 250938764
+  東池袋中央公園                  139.7187193,35.7301284   OSM way 311069857 (area)
+  イケ・サンパーク                139.7222822,35.7274707   OSM way 776489693 (area)
+  池袋大橋                        139.7137128,35.7340091   OSM way 116962309 (sidewalk), bridge way 77161715
+  上池袋公園                      139.7162785,35.7362504   OSM way 200528000 (area)
+  北池袋駅                        139.7168202,35.7414244   OSM node 8211567301, station way 101530527
+  要町駅                          139.6999137,35.7329673   OSM node 6071857561 (exit 6)
+  立教大学・立教通り              139.7028652,35.7308413   OSM node 12427017882, campus relation 14865228
+  雑司が谷・鬼子母神堂            139.7140489,35.7220390   OSM node 2955984614, precinct way 38017766
+  大塚駅北口                      139.7290320,35.7319083   OSM node 12389346620, approach way 1339368515
+
+Operator and municipal references for landmark identities/approaches:
+  https://www.geigeki.jp/access
+  https://www.city.toshima.lg.jp/340/shisetsu/koen/029.html
+  https://www.city.toshima.lg.jp/340/shisetsu/koen/026.html
+  https://sunshinecity.jp/information/access_train.html
+  https://www.city.toshima.lg.jp/340/shisetsu/koen/022.html
+  https://www.city.toshima.lg.jp/340/miryoku/shiru/koen/ikesunpark.html
+  https://www.city.toshima.lg.jp/132/miryoku/meguru/spot/jimotoshima060.html
+  https://www.rikkyo.ac.jp/access/ikebukuro
+  https://kishimojin.jp/
+  https://www.jreast.co.jp/estation/station/info.aspx?StationCD=330
+
+Exact build and source inputs
+
+Inputs are kept outside the repository in /tmp/ikebukuro-region-osm/.
+Each bbox is west,south,east,north. Source URL for each line:
+  https://api.openstreetmap.org/api/0.6/map?bbox=<bbox>
+The URL is live; it does not guarantee the bytes of the saved snapshot.
+The compiler merges duplicates by element type/ID and latest fetched version.
+A complete numbered 4×4 set is mandatory.
+
+file bbox SHA-256
+00.osm 139.6958,35.7180,139.7048,35.7255 efdcdf4753c9f192d974cc06a7bdeb0ba644435f3ce580371bd9c0b73c7c8399
+01.osm 139.6958,35.7255,139.7048,35.7330 121698be55c555f96856305363115a78fe6fb45d9e40ebdc2a4a3fd9b146da15
+02.osm 139.6958,35.7330,139.7048,35.7405 b7a70b010c5fba5c4f27703957f86809d7ff81d964915d170d2e0d3030775cfe
+03.osm 139.6958,35.7405,139.7048,35.74725 f6e77e950605a77ec779ef6f5164999678194a020e52af238127dc1b7ae61277
+10.osm 139.7048,35.7180,139.7138,35.7255 d16ca0ceacb91c65ad68fa15cf95e4e56c25e4512efa7c536d69bd166645171d
+11.osm 139.7048,35.7255,139.7138,35.7330 2c6718e21d61dd7a35be04b5731d008524f934fda2960d32a61466916b005ce2
+12.osm 139.7048,35.7330,139.7138,35.7405 bc70dd69d5068d0aa9c19143d7b39bba3dd42dc6ff8f9ed40d57bd67d8b3cdfb
+13.osm 139.7048,35.7405,139.7138,35.74725 47a103ddc741ec920a7bcec1322d18127653af7a98de447b522f5edfda1413ec
+20.osm 139.7138,35.7180,139.7228,35.7255 13d0d4bdeadece56f2f3dd18713682fc27686211d96ad1ea0603d27fd907a6a8
+21.osm 139.7138,35.7255,139.7228,35.7330 9fe034f2b800f01c82512c872359ce15a51e145431115b08b749d9f02e21f7ab
+22.osm 139.7138,35.7330,139.7228,35.7405 561ccaa362682be5bed5296b73f82eb7c800466a01202cb2652537c2eaf75710
+23.osm 139.7138,35.7405,139.7228,35.74725 c4b0c3087df6c4d0da8b61ae2ff99d89beb2b2dc46ef1053c0c060ba82373ebe
+30.osm 139.7228,35.7180,139.7318,35.7255 ae2b68862445f7390fed13a2abb274d0dcbd7995279fb308b838bfc02632277f
+31.osm 139.7228,35.7255,139.7318,35.7330 5ce0137ec77b9e7c16d6252a2121c57db86584298e03aa8d543473bf997e5f9d
+32.osm 139.7228,35.7330,139.7318,35.7405 3195b548840e37039aca8dc8926b278aafa2a9a807a02c84a82c9518e5563393
+33.osm 139.7228,35.7405,139.7318,35.74725 7ebc6a3d74da56e821c5c507cbfeb2f0256e822bc5c433c68783aff22eb2e239
+
+From the project root, verify the archived bytes and compile without network
+access (Python 3.10+, Shapely 2.1.2 / GEOS 3.13.1; prime the uv cache first):
+  awk '/^[0-3][0-3]\.osm / {print $3 "  " $1}' public/ikebukuro/region-sources.txt | \
+    (cd /tmp/ikebukuro-region-osm && sha256sum -c -)
+  uv run --offline --no-project tools/build-ikebukuro-region.py /tmp/ikebukuro-region-osm
+  sha256sum public/ikebukuro/region.json
+
+region.json SHA-256: 04e09245c9021810d456915b41fb23875cd7086d377a7982f08da30da8ba9777
+3,315,472 UTF-8 bytes; 31,307 building polygon records (16,050 tagged height,
+506 derived from tagged levels, 14,751 estimated; 64 have dedicated visuals),
+5,767 road/rail lines, 305 ground polygons (219 park, 74 plaza, 9 water,
+3 rail), 4,177 paths, 14 outdoor landmarks, 1 mapped fence, 282 trees, and
+7 lamps. Bundled runtime data is local and does not request OSM at runtime.
