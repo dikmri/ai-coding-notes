@@ -1,0 +1,29 @@
+{
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "targetName": "Anatomy",
+      "suitability": "conditional",
+      "components": 61,
+      "materials": 8
+    }
+  },
+  "strictQuality": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "targetName": "Anatomy",
+      "suitability": "conditional",
+      "components": 61,
+      "materials": 8
+    }
+  },
+  "generator": {
+    "requestedPass": "blockout",
+    "emitted": true,
+    "visualReview": false
+  }
+}

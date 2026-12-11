@@ -1,0 +1,7 @@
+{
+  "upstreamVersion": "2.0.1",
+  "upstreamRevision": "0c0c49bc168e648dbaf9c8c080474de0b3a941b6",
+  "invocation": "python3 forge/stage2_spec/humanoid_proportions.py <reference-free --character starter spec> --style-heads 4",
+  "exitCode": 2,
+  "stderr": "error: no complete canon for 4.0 heads: the corpus supplies limb lengths but not hipLineY, and without a hip line there is no torso/legs split for the character gate to check. Measure it from a reference, or extend CANON_BY_HEADS once a source states it. Complete tables: [8]"
+}

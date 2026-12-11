@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="リアル寄り、デフォルメ、アニメ、萌え・ちびの架空の人物10体。全身・顔アップ・横顔を同じ条件で見比べる操作型3Dギャラリー。">
+<title>人物造形室 — 10体のコード彫刻</title>
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="../monochrome.css">
+<script defer src="studio.js"></script>
+</head>
+<body>
+<a class="skip" href="#workbench">3Dプレビューへ</a>
+<header class="mast"><a href="../">AI コーディングノート</a><span>MODEL STUDIES / 02</span><nav aria-label="ページ内"><a href="#roster-title">10人を見る ↓</a><a href="#notes">制作ノート ↓</a></nav></header>
+<main>
+  <header class="hero">
+    <div><p class="code">THE HUMAN FORM / 10 PROCEDURAL STUDIES</p><h1>人物造形室</h1></div>
+    <p>顔の奥行きを残す写実寄りから、<br class="desktop">目と髪を大きく描く萌え・ちびまで。<br>コードで彫った、架空の10人。</p>
+  </header>
+  <section id="workbench" aria-label="人物モデルのプレビュー">
+    <div class="workbench">
+      <div class="viewer">
+        <div class="stage" id="stage">
+          <img id="fallback" src="images/ren.webp" alt="レンの3Dプレビュー画像" width="320" height="400">
+          <canvas id="canvas" tabindex="0" aria-label="3Dモデル。ドラッグまたは矢印キーで回転、ホイールまたはプラス・マイナスキーで拡大縮小"></canvas>
+          <div class="labels" aria-hidden="true"><span id="stage-a">A / REN</span><span id="stage-b" hidden></span></div>
+          <p class="status" id="status" role="status"></p>
+        </div>
+        <div class="toolbar" aria-label="プレビュー操作">
+          <div class="buttons" role="group" aria-label="画角">
+            <button type="button" data-frame="body" aria-pressed="true" disabled>全身</button>
+            <button type="button" data-frame="face" aria-pressed="false" disabled>顔アップ</button>
+          </div>
+          <div class="buttons" role="group" aria-label="角度と回転">
+            <button type="button" data-angle="front" disabled>正面</button><button type="button" data-angle="side" disabled>横顔</button><button type="button" data-angle="back" disabled>背面</button>
+            <button type="button" id="spin" aria-pressed="false" disabled>▶ 回転</button>
+            <button type="button" data-angle="reset" disabled>リセット</button>
+          </div>
+        </div>
+        <div class="comparison">
+          <button type="button" id="compare" aria-pressed="false" disabled>＋ 2体を比較</button>
+          <label for="compare-with">比較相手</label><select id="compare-with" disabled><option value="lumi">ルミ</option></select>
+          <span>角度と相対ズームを同期</span>
+        </div>
+      </div>
+      <aside class="plate" aria-labelledby="character-name">
+        <div class="plate-title"><p class="code" id="plate-idx">01 / REALISTIC STUDIES</p><h2 id="character-name">レン</h2><p id="latin" class="code latin">REN</p></div>
+        <p id="description">山岳写真家。層を重ねたシェルとカメラ、広めの肩に短い黒髪。</p>
+        <dl><div><dt>頭身（設計値）</dt><dd id="heads">7.6</dd></div><div><dt>三角形（表示）</dt><dd id="triangles">—</dd></div></dl>
+        <div class="look"><p class="code">LOOK CLOSER</p><p id="look-note">横顔で鼻筋・あご・後頭部。拡大すると、まぶたや髪の生え際の近似が分かる。</p></div>
+      </aside>
+    </div>
+    <p class="gesture">ドラッグ・方向キーで回転<span>／</span>ホイール・ピンチ・±キーで拡大縮小</p>
+    <noscript><p>JavaScript なしでは操作できません。上の静止画と下の制作ノートは閲覧できます。</p></noscript>
+  </section>
+  <section class="casting" aria-labelledby="roster-title">
+    <div class="section-head"><div><p class="code">CASTING SHEET</p><h2 id="roster-title">10人のモデル</h2></div>
+      <div class="filters buttons" role="group" aria-label="画風で絞り込む">
+        <button type="button" data-filter="all" aria-pressed="true">すべて</button><button type="button" data-filter="real" aria-pressed="false">写実寄り</button><button type="button" data-filter="graphic" aria-pressed="false">デフォルメ</button><button type="button" data-filter="anime" aria-pressed="false">アニメ</button><button type="button" data-filter="chibi" aria-pressed="false">萌え・ちび</button>
+      </div>
+    </div>
+    <nav id="roster" aria-label="展示する人物を選択"></nav>
+  </section>
+  <section id="notes" class="report" aria-labelledby="notes-title">
+    <p class="code">STUDIO NOTES / 技術レポート</p><h2 id="notes-title">人物のどこが難しい？</h2>
+    <div class="notes">
+      <article><h3>写実寄りは、横顔が難所</h3><p>ヒトの顔は、目の大きさだけでなく、目のくぼみ、頬と口元のつながり、鼻筋、あごの前後位置がわずかに違うと印象が変わる。今回は顔の面をコードで変形して造形したが、肌・骨格・髪の細部は近似。名指しの人物や写真との一致は測っていない。</p></article>
+      <article><h3>萌え・ちびも拡大して見る</h3><p>大きな目、束として描く髪、低い頭身は意図的な設計で、写実的な奥行きの小さな誤差は目立ちにくい。その代わり、目とまぶたの境、前髪の重なり、輪郭の見え方が重要。正面だけでなく横や背面を回して確認した。</p></article>
+      <article><h3>img2threejs の比較用素体</h3><p>比較メニューの「公式8頭身素体」は、img2threejs v2.0.1 の内蔵キャラクター雛形から無参照で作った基準体。<a href="forge/anatomy.json">仕様</a>は厳格検査に通り、公式生成器の初期形状（blockout）まで実行した。同版の無参照4頭身生成は、腰の位置を定義する <code>hipLineY</code> が表になく停止した。これは同版の無参照表の制約で、参照画像からのちび再建が不可能という意味ではない。</p><p>10人の作品は omp が Three.js の形状を設計・実装したもの。写真からの自動再建、公式の全工程を通った作品、アニメーション用スキンの納品ではない。</p></article>
+      <article><h3>ソースと再現</h3><p><a href="models/body.js">体型・手足</a>、<a href="models/head.js">顔・髪</a>、<a href="models/grounded.js">写実寄り・造形衣装</a>、<a href="models/stylized.js">アニメ・ちび衣装</a>、<a href="forge/build_baseline.py">公式素体の生成手順</a>、<a href="forge/four-heads-diagnostic.json">4頭身の診断</a>。描画用コードとサムネイルはすべてローカル。<a href="three-LICENSE.txt">Three.js ライセンス</a> · <a href="img2threejs-LICENSE.txt">img2threejs ライセンス</a>。</p><pre><code>python3 forge/build_baseline.py --skill-root ~/.omp/agent/skills/img2threejs
+bun install --frozen-lockfile
+bun run build</code></pre></article>
+    </div>
+    <h3 class="verification">ブラウザでの検証画面</h3>
+    <p class="check-note">Chromium で通信を無効にし、10体の全身、顔の正面・横・背面を表示。比較の同期、絞り込み、ドラッグ・キー・ズーム、390 px 幅での表示を確認した。コード上では全メッシュに有限の座標があり、帽子や耳を含めても意図した範囲に収まることを確認。写実寄りは肌や髪の質感にフィギュアらしさが残る。</p>
+    <div class="evidence">
+      <figure><a href="checks/real.webp"><img src="checks/real.webp" alt="写実寄り人物の顔アップと横からの造形" loading="lazy"></a><figcaption>01 / 写実寄り・顔</figcaption></figure>
+      <figure><a href="checks/compare.webp"><img src="checks/compare.webp" alt="写実寄りとちびの全身を同じ画面で比較" loading="lazy"></a><figcaption>02 / 全身の比較</figcaption></figure>
+      <figure><a href="checks/mobile.webp"><img src="checks/mobile.webp" alt="モバイル幅でのアニメ人物プレビュー" loading="lazy"></a><figcaption>03 / モバイル幅</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="mast"><a href="../img2threejs-omp-gallery/">前作：かたちの標本室 ↗</a><span>OMP × THREE.JS / OFFLINE STUDIO</span><a href="#workbench">プレビューに戻る ↑</a></footer>
+</body></html>

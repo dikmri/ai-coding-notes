@@ -1,0 +1,7 @@
+{
+  "name": "img2threejs-character-gallery",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "bun build viewer.js --target browser --format iife --minify --outfile studio.js" },
+  "dependencies": { "three": "0.180.0" }
+}
