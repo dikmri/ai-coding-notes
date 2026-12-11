@@ -1,0 +1,7 @@
+{
+  "name": "ai-mascot-turnarounds",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "bun build main.js --target browser --format iife --minify --outfile gallery.js" },
+  "dependencies": { "three": "0.180.0" }
+}

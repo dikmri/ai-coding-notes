@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="DeepSeek娘、Codex娘、MiMo娘、LongCat娘、MiniMax娘。公開三面図の輪郭と配色から起こした5体の3D模型を、原図・無彩色・ワイヤーで比較。">
+<title>AI擬人化・立体標本 — 三面図から作る5体</title>
+<link rel="stylesheet" href="gallery.css">
+<link rel="stylesheet" href="../monochrome.css">
+<script defer src="gallery.js"></script>
+</head>
+<body>
+<a class="skip" href="#turntable">3D展示に移動</a>
+<header class="bar"><a href="../">AI コーディングノート</a><span>MODEL STUDIES / 03</span><nav aria-label="ページ内"><a href="#lineup">5体を見る</a><a href="#field-notes">制作ノート</a></nav></header>
+<main>
+<header class="intro"><div><p class="mono">AI MASCOT TURNAROUNDS · 05 STUDIES</p><h1>三面図から、立体へ。</h1></div><p>公開されたAI擬人化の三面図を基に、<br>DeepSeek娘たち5体を作り直す。</p></header>
+<section id="turntable" aria-label="3D立体標本">
+<nav class="tabs" aria-label="標本を選ぶ">
+  <a href="#deepseek" data-study="deepseek" aria-current="true"><small>01 / WHALE</small><strong>DeepSeek娘</strong></a>
+  <a href="#codex" data-study="codex"><small>02 / DRAGON</small><strong>Codex娘</strong></a>
+  <a href="#mimo" data-study="mimo"><small>03 / RABBIT</small><strong>MiMo娘</strong></a>
+  <a href="#longcat" data-study="longcat"><small>04 / CAT</small><strong>LongCat娘</strong></a>
+  <a href="#minimax" data-study="minimax"><small>05 / OCTOPUS</small><strong>MiniMax娘</strong></a>
+</nav>
+<div class="bench">
+  <div class="viewer">
+    <div id="stage" class="stage" data-study="deepseek">
+      <span class="badge"><span aria-hidden="true"></span> 3D / TURN TABLE</span>
+      <canvas id="canvas" tabindex="0" aria-label="3D模型。ドラッグか方向キーで回転、ホイールかプラス・マイナスキーで拡大縮小"></canvas>
+      <img id="fallback" src="checks/deepseek.webp" alt="DeepSeek娘の3D模型の静止画">
+      <p id="status" class="status" role="status"></p>
+    </div>
+    <div class="controls">
+      <div class="buttons" role="group" aria-label="表示方法">
+        <button type="button" data-mode="illustrated" aria-pressed="true" disabled>参照色</button><button type="button" data-mode="clay" aria-pressed="false" disabled>無彩色</button><button type="button" data-mode="wire" aria-pressed="false" disabled>ワイヤー</button>
+      </div>
+      <div class="buttons" role="group" aria-label="視点と回転">
+        <button type="button" data-angle="front" disabled>正面</button><button type="button" data-angle="side" disabled>左側面</button><button type="button" data-angle="back" disabled>背面</button><button type="button" data-angle="three-quarter" disabled>斜め</button><button type="button" id="spin" aria-pressed="false" disabled>▶ 回転</button>
+      </div>
+    </div>
+    <p class="hint">ドラッグ・方向キー：回転　／　ホイール・ピンチ・±キー：拡大縮小</p>
+  </div>
+  <aside class="study" aria-labelledby="title">
+    <p id="tag" class="mono">クジラのメイド</p>
+    <h2 id="title">DeepSeek娘</h2>
+    <figure class="art">
+      <div class="art-head"><figcaption id="reference-title" class="mono">参照三面図</figcaption><a id="sheet" href="references/deepseek.webp">全図を開く ↗</a></div>
+      <div class="art-frame"><img id="reference" src="references/deepseek.webp" alt="DeepSeek娘の参照三面図"><canvas id="view-crop" role="img" aria-label="模型と同じ角度の参照画" hidden></canvas></div>
+    </figure>
+    <p id="landmarks" class="study-note">青い髪、白いヘッドドレス、クジラの紋章と尾。</p>
+    <dl><div><dt>三角形</dt><dd id="triangles">—</dd></div><div><dt>輪郭の重なり / 正・横・後</dt><dd id="metrics">—</dd></div></dl>
+    <p id="credit" class="credit">原案：上善无形／メイド版：ZipZipPipe／三面図：SelinLee · AI Moe Atlas</p>
+    <div class="sources"><a id="source" href="https://selinlee.github.io/ai-moe-atlas/generated/super-chibi-v1/deepseek/turnaround-v1.png">原典 ↗</a><a id="mesh-source" href="assets/deepseek.js" download>メッシュ・画像データ ↓</a><a href="#credits">許諾と作者</a></div>
+  </aside>
+</div>
+<noscript><p class="hint">3Dビューの操作には JavaScript が必要です。静止画と参照三面図はそのまま閲覧できます。</p></noscript>
+</section>
+<section id="lineup" class="section" aria-labelledby="lineup-title">
+  <p class="mono">THE COLLECTION / 参照色・正面</p><h2 id="lineup-title">5つのシルエット</h2>
+  <div class="tiles">
+    <a href="#deepseek" data-study="deepseek"><img src="checks/deepseek.webp" alt="青髪とクジラの尾の3D模型" loading="lazy"><strong>01　DeepSeek娘</strong></a>
+    <a href="#codex" data-study="codex"><img src="checks/codex.webp" alt="青い機械翼と角の3D模型" loading="lazy"><strong>02　Codex娘</strong></a>
+    <a href="#mimo" data-study="mimo"><img src="checks/mimo.webp" alt="うさぎ耳と橙色の服の3D模型" loading="lazy"><strong>03　MiMo娘</strong></a>
+    <a href="#longcat" data-study="longcat"><img src="checks/longcat.webp" alt="黄の外套と猫耳の3D模型" loading="lazy"><strong>04　LongCat娘</strong></a>
+    <a href="#minimax" data-study="minimax"><img src="checks/minimax.webp" alt="珊瑚色の髪とタコの腕の3D模型" loading="lazy"><strong>05　MiniMax娘</strong></a>
+  </div>
+</section>
+<section id="field-notes" class="section" aria-labelledby="notes-title">
+  <p class="mono">FIELD NOTES / 参照ありの造形実験</p><h2 id="notes-title">どこが良くなり、どこは残るか</h2>
+  <div class="notes">
+    <article><h3>表情と衣装の基準ができた</h3><p><a href="../img2threejs-character-gallery/">前回の人物造形室</a>は、顔や衣装をゼロからコードで設計した。今回は制作者の三面図を使い、正面と背面に現れる模様、髪・付属物の輪郭、側面の奥行きに基準を置いた。照合する画像があるので、何を似せたかを確認できる。</p></article>
+    <article><h3>似た色と、良い立体は別</h3><p>「参照色」は元絵の色を立体表面に投影し、正面・側面・背面では対応する図を優先する。顔や髪の描画は画像の寄与が大きい。「無彩色」は色を外した同じメッシュ。「ワイヤー」ではポリゴン構成を確認できる。斜めから見ると、見えない部分の埋め方や画像同士の継ぎ目が出る。描かれていない右側面は左側面で補った。</p></article>
+    <article><h3>この5体の作り方</h3><p>正面・左側面・背面の切り出しを、頭の上端、足元、体の中心で揃える。背景をマスクし、複数方向の輪郭を満たす体積を求めて、三角形の面に変換。最後に各面へ三方向の色を投影した。既製の3Dモデル、生成サービス、公式 img2threejs の全工程は使っていない。</p></article>
+    <article><h3>再現と評価の範囲</h3><p>輪郭の重なり（IoU）は、参照マスクと、簡略化前の体積を同じ向きから見た輪郭の共通部分を和集合で割った値。LongCatの尾は正面と背面で位置が合わないため、正面を優先した。顔の似具合、パーツの分離、リグの評価ではない。題材も変えているため、前回との数値比較はしていない。</p><p><a href="references/studies.json">位置合わせと出典の記録</a> · <a href="tools/reconstruct.py">メッシュ生成コード</a></p><pre><code>uv run tools/reconstruct.py
+bun install --frozen-lockfile
+bun run build</code></pre></article>
+  </div>
+  <h3 class="evidence-title">ブラウザでの確認画面</h3>
+  <p class="hint evidence-note">DeepSeek娘の正面では目・前髪・エプロンの紋章が読み取れるようになった。一方で、白いフリルの欠けや、Codex娘の翼・MiniMax娘の腕の厚みが斜めから目立つ。正面の輪郭IoUは5体で82.3〜90.4%。Chromiumの通信を止め、全5体の3方向、無彩色・ワイヤー、390 px幅を確認した。</p>
+  <div class="evidence">
+    <figure><a href="checks/studio-front.webp"><img src="checks/studio-front.webp" alt="DeepSeek娘の正面の立体と参照画" loading="lazy"></a><figcaption>01 / 参照色・正面</figcaption></figure>
+    <figure><a href="checks/studio-clay.webp"><img src="checks/studio-clay.webp" alt="Codex娘を色を外して左の側面から表示" loading="lazy"></a><figcaption>02 / 無彩色・左側面</figcaption></figure>
+    <figure class="portrait"><a href="checks/studio-mobile.webp"><img src="checks/studio-mobile.webp" alt="MiMo娘のスマートフォン幅の表示" loading="lazy"></a><figcaption>03 / モバイル幅</figcaption></figure>
+  </div>
+</section>
+<section id="credits" class="section" aria-labelledby="credit-title">
+  <p class="mono">SOURCES &amp; RIGHTS</p><h2 id="credit-title">作者と利用条件</h2>
+  <p>すべて非公式のファンデザイン。参照画、改変した立体と投影画像、それらのスクリーンショットは <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ja">CC BY-NC-SA 4.0</a>（表示・非営利・継承）で共有。変更：閲覧用への縮小、図ごとの切り出しと位置合わせ、背景マスク、立体化、色投影。</p>
+  <ul>
+    <li><strong>DeepSeek娘：</strong> 原案 <a href="https://www.bilibili.com/opus/1231977657712771073">上善无形「溟月」</a>、メイド版 <a href="https://t.bilibili.com/1231980045693616162">ZipZipPipe</a>、AI参照画制作 <a href="https://selinlee.github.io/ai-moe-atlas/ja/chibi/">SelinLee · AI Moe Atlas</a>（V1）。<a href="https://github.com/SelinLee/ai-moe-atlas/blob/main/public/generated/README.md#ja">画像ごとの条件</a></li>
+    <li><strong>Codex娘・MiMo娘・LongCat娘・MiniMax娘：</strong> デザインと三面図 <a href="https://space.bilibili.com/4168597">@甶丶（pixiv 72492206）</a>。<a href="https://github.com/fuzhu-ai-chan/ai-chan-designs/tree/fa179b0e2d880b0f5d8b36faa35d9866565e9e62">固定版の作者リポジトリ</a>と<a href="https://github.com/fuzhu-ai-chan/ai-chan-designs/blob/fa179b0e2d880b0f5d8b36faa35d9866565e9e62/%E7%89%88%E6%9D%83%E4%B8%8E%E6%8E%88%E6%9D%83.md">配布・改変条件</a>。</li>
+  </ul>
+  <p><a href="three-LICENSE.txt">Three.js の MIT ライセンス</a>（ビューア依存ライブラリ）</p>
+</section>
+</main>
+<footer class="bar"><a href="../img2threejs-character-gallery/">前作：人物造形室 ↗</a><span>ILLUSTRATION TO VOLUME / OFFLINE</span><a href="#turntable">標本へ戻る ↑</a></footer>
+</body>
+</html>
