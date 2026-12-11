@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="omp と img2threejs で、参照画から形状を組み立てる実験。ランプ・植物・灯台・ロボットを回して、初期形状と仕上げ版を比較。">
+<title>かたちの標本室 — omp × img2threejs</title>
+<link rel="stylesheet" href="gallery.css">
+<link rel="stylesheet" href="../monochrome.css">
+<script defer src="gallery.js"></script>
+</head>
+<body>
+<a class="skip" href="#exhibits">展示に移動</a>
+<header class="bar"><a href="../">AI コーディングノート</a><span>DESIGN STUDIES / 04 OBJECTS</span><a href="#process">制作記録 ↓</a></header>
+<main>
+  <header class="intro">
+    <p class="overline">PROCEDURAL OBJECT STUDIES <span>／</span> VOL. 01</p>
+    <h1>かたちの標本室</h1>
+    <p>一枚の絵を、回して見られる立体へ。<br class="narrow">機械・植物・建築・玩具、四つの造形実験。</p>
+  </header>
+  <section id="exhibits" aria-label="3D 標本">
+    <nav class="exhibits" aria-label="作品を選ぶ">
+      <a href="#lamp" data-model="lamp" aria-current="true"><small>01 / 機械</small><strong>関節ランプ</strong></a>
+      <a href="#succulent" data-model="succulent"><small>02 / 植物</small><strong>エケベリア</strong></a>
+      <a href="#lighthouse" data-model="lighthouse"><small>03 / 建築</small><strong>岬の灯台</strong></a>
+      <a href="#robot" data-model="robot"><small>04 / 玩具</small><strong>ブリキロボット</strong></a>
+    </nav>
+    <div class="workbench">
+      <div class="viewer">
+        <div class="stage" id="stage" data-exhibit="lamp">
+          <div class="stage-tag"><span class="dot"></span><span id="phase-label">仕上げ版</span></div>
+          <div class="stage-id" id="serial" aria-hidden="true">01</div>
+          <img class="fallback" id="fallback" src="references/lamp.svg" alt="関節ランプの参照画">
+          <canvas id="canvas" tabindex="0" aria-label="3D ビュー。ドラッグまたは方向キーで回転、スクロールまたは + / − で拡大縮小"></canvas>
+          <p id="viewer-status" class="stage-status" role="status">3D ビューを読み込み中…</p>
+        </div>
+        <div class="toolbar" aria-label="3D ビューの操作">
+          <div class="buttons" role="group" aria-label="モデルの版">
+            <button type="button" data-mode="finished" aria-pressed="true" disabled>仕上げ</button>
+            <button type="button" data-mode="blockout" aria-pressed="false" disabled>初期形状</button>
+          </div>
+          <div class="buttons" role="group" aria-label="カメラと再生">
+            <button type="button" data-view="front" disabled>正面</button>
+            <button type="button" data-view="rear" disabled>背面</button>
+            <button type="button" id="play" aria-pressed="false" disabled>▶ 回転</button>
+            <button type="button" data-view="reset" disabled>リセット</button>
+          </div>
+        </div>
+        <noscript><p class="no-script">3D の操作には JavaScript が必要です。参照画と制作記録はそのまま読めます。</p></noscript>
+      </div>
+      <aside class="plate" aria-labelledby="object-title">
+        <p class="overline" id="catalog-id">PLATE 01 / MECHANISM</p>
+        <h2 id="object-title">関節ランプ</h2>
+        <p id="object-description">朱色のシェードと二段アーム。継ぎ目の軸を分け、スタンドの台座を固定したまま首振りできる構成にした。</p>
+        <figure><img id="reference" src="references/lamp.svg" width="420" height="320" alt="関節ランプの参照画"><figcaption><span>01 / INPUT</span> 制作前に描いた参照画</figcaption></figure>
+        <dl class="measure"><div><dt>メッシュ</dt><dd id="mesh-count">—</dd></div><div><dt>三角形</dt><dd id="triangle-count">—</dd></div></dl>
+        <div class="sources"><a id="source-link" href="models/lamp.js">仕上げコード ↗</a><a id="spec-link" href="forge/lamp.json">造形仕様 JSON ↗</a><a id="factory-link" href="forge/lamp.ts">公式生成コード ↗</a></div>
+      </aside>
+    </div>
+    <p class="hint">ドラッグ・方向キーで回転 / ホイール・ピンチ・± でズーム。<span>仕上げモデルと初期形状は同じビューで切替。</span></p>
+  </section>
+  <section id="process" class="process" aria-labelledby="process-title">
+    <p class="overline">FIELD NOTES / 制作記録</p>
+    <h2 id="process-title">どこまでがスキルの仕事か</h2>
+    <div class="notes">
+      <article><h3>参照画 → 初期形状</h3><p>各作品のために先に描いた SVG を見て、主要パーツの位置・寸法・材質を JSON に記述。<a href="https://github.com/img2threejs/img2threejs/tree/v2.0.1">img2threejs v2.0.1</a> の厳格な仕様検査を通し、公式の Python 生成器から初期形状（blockout）の TypeScript を出した。「初期形状」を選ぶと、このコードが作る立体が出る。イラストから物理的な反射や凹凸は測れないため、PBR マップ抽出は対象外とし、色と材質の判断を造形仕様に記録した。</p></article>
+      <article><h3>初期形状と仕上げは別</h3><p>仕上げ版は、同じ参照画を元に omp が別途書いた Three.js コード。ランプのばね、葉の断面、灯台の柵、ロボットの関節などを追加した。公式の後続パスを完走した成果物ではない。単一のイラストから見えない背面・奥行きは設計として補った。</p></article>
+      <article><h3>omp に読み込ませる</h3><p>固定した公式リリースを <code>~/.omp/agent/skills/img2threejs</code> から読み込み、新規セッション相当の <code>omp render-system --print</code> で検出を確認。使用したのは追加プラグイン不要の組み込み <code>generic</code>。Tripo・Jev・有料生成器・既製の GLB は使用していない。</p></article>
+      <article><h3>再現と検証</h3><p><a href="forge/build_specs.py">仕様の組み立てコード</a>と展示ごとの JSON / TypeScript を収録。裏面やパーツの動きも見られるが、厳密寸法や写真としての一致は測定していない。</p><pre><code>python3 forge/build_specs.py ~/.omp/agent/skills/img2threejs
+bun install --frozen-lockfile
+bun run build</code></pre></article>
+    </div>
+  </section>
+  <p class="hint"><a href="three-LICENSE.txt">Three.js の MIT ライセンス</a><a href="img2threejs-LICENSE.txt">img2threejs の Apache-2.0 ライセンス</a></p>
+  <section class="process" aria-labelledby="evidence-title">
+    <p class="overline">VERIFICATION / ブラウザ実画面</p>
+    <h2 id="evidence-title">実際の表示</h2>
+    <p class="check-note">仕様の厳格検査と公式生成は4件とも成功。Chromium で通信を無効にして HTML を直接開き、4件の両バージョン、ドラッグ・方向キーでの回転、ホイールズーム、正面・背面、再生・停止、履歴移動を確認。390 px 幅では横スクロールなし。デモや全パス完了を示す判定を流用していない。</p>
+    <p class="check-note">実行時の三角形数は仕上げが 14,608〜49,628、初期形状は 1,040〜13,524。エケベリアの初期形状では葉の個数に比例して、仕様の目安 6,000 三角形を超えた。FPS や端末別性能は未計測。</p>
+    <div class="evidence">
+      <figure><a href="checks/lamp.webp"><img src="checks/lamp.webp" alt="関節ランプの仕上げ版を表示したギャラリー" loading="lazy"></a><figcaption>01 / 仕上げ版</figcaption></figure>
+      <figure><a href="checks/succulent.webp"><img src="checks/succulent.webp" alt="エケベリアの仕上げ版を表示したギャラリー" loading="lazy"></a><figcaption>02 / 仕上げ版</figcaption></figure>
+      <figure><a href="checks/lighthouse-finished.webp"><img src="checks/lighthouse-finished.webp" alt="岬の灯台の仕上げ版を表示したギャラリー" loading="lazy"></a><figcaption>03 / 仕上げ版・<a href="checks/lighthouse.webp">初期形状を表示</a></figcaption></figure>
+      <figure class="portrait"><a href="checks/robot.webp"><img src="checks/robot.webp" alt="スマートフォン幅でブリキロボットを表示したギャラリー" loading="lazy"></a><figcaption>04 / モバイル幅</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="bar"><a href="../img2threejs-skill/">前回の調査 ↗</a><span>OMP × IMG2THREEJS / WEBGL</span><a href="#exhibits">展示に戻る ↑</a></footer>
+</body>
+</html>

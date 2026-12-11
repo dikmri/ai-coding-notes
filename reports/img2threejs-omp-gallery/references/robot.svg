@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" role="img" aria-label="Illustration of a mustard and navy toy robot with seafoam eyes and a coral antenna">
+  <defs>
+    <radialGradient id="field" cx="49%" cy="48%" r="65%"><stop stop-color="#30404a"/><stop offset="1" stop-color="#111922"/></radialGradient>
+    <linearGradient id="enamel" x2="0.95" y2="1"><stop stop-color="#f0bd59"/><stop offset=".47" stop-color="#dba13d"/><stop offset="1" stop-color="#b67527"/></linearGradient>
+    <linearGradient id="ink" x2=".92" y2="1"><stop stop-color="#395264"/><stop offset=".51" stop-color="#223847"/><stop offset="1" stop-color="#172834"/></linearGradient>
+    <linearGradient id="mint" x2=".76" y2="1"><stop stop-color="#c5f4d7"/><stop offset=".62" stop-color="#83cdb5"/><stop offset="1" stop-color="#54958a"/></linearGradient>
+    <linearGradient id="steel" x2=".85" y2="1"><stop stop-color="#dfe3d2"/><stop offset="1" stop-color="#688589"/></linearGradient>
+    <g id="screw">
+      <circle r="2.75" fill="#624c34"/><circle cy="-.45" r="2.07" fill="url(#steel)"/><path d="m-1.15 .35 2.25-1.48" stroke="#46606a" stroke-width=".65"/>
+    </g>
+    <g id="eye">
+      <circle r="18.7" fill="#10222c"/><circle r="16" fill="url(#steel)"/><circle r="12.8" fill="url(#mint)" stroke="#365d5d"/>
+      <circle r="8.3" fill="none" stroke="#c7f0d2" stroke-opacity=".54" stroke-width="1"/><circle r="4.3" fill="#21454c"/>
+      <circle cx="-5.6" cy="-6.7" r="2.4" fill="#edffe2" opacity=".9"/>
+    </g>
+  </defs>
+  <path d="M0 0h420v320H0z" fill="url(#field)"/>
+  <ellipse cx="218" cy="279" rx="111" ry="14" fill="#0c151b" opacity=".62"/>
+  <!-- Rear planes, feet and the dark rubber joints between painted shells. -->
+  <path d="m219 224 40-4 10 16-4 22-37 4-11-11Z" fill="#132632" stroke="#122531" stroke-width="2"/>
+  <path d="m235 244 38-2 20 13 2 16-11 6-43 3-10-7-2-18Z" fill="url(#ink)" stroke="#122531" stroke-width="2"/>
+  <path d="m234 245 39-4 19 14-9 7-47 4-7-6Z" fill="url(#enamel)" stroke="#805521" stroke-width="1.3"/>
+  <path d="m169 224 42 4-1 16-7 18-33-2-8-14Z" fill="url(#ink)" stroke="#122531" stroke-width="2"/>
+  <path d="m151 249 42-5 15 11 1 16-13 9-48 1-12-7 1-14Z" fill="url(#ink)" stroke="#122531" stroke-width="2"/>
+  <path d="m152 248 39-5 16 12-11 8-49 2-10-5Z" fill="url(#enamel)" stroke="#805521" stroke-width="1.3"/>
+  <path d="m142 269 49-2m51 5 40-4" stroke="#526979" fill="none" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M194 134h39v30h-39z" fill="url(#ink)" stroke="#142631" stroke-width="1.6"/>
+  <path d="M195 145h36m-37 6h37m-35 6h35" stroke="#8a9a92" stroke-width="1.25" opacity=".61"/>
+  <path d="m156 217 97-5-1 17-14 10-65 2-17-9Z" fill="url(#ink)" stroke="#142631" stroke-width="2"/>
+  <path d="m171 231 65-2 10-4" fill="none" stroke="#637982" stroke-width="1.3"/>
+  <!-- Far arm, elbow washer, gauntlet, and scalloped hand. -->
+  <path d="M262 166c12-4 26 3 30 12l3 11-12 14-20-5-10-18Z" fill="url(#ink)" stroke="#152630" stroke-width="2"/>
+  <path d="M274 165c12 1 20 8 21 18l-4 7-16 3-12-14Z" fill="url(#enamel)" stroke="#765223" stroke-width="1.4"/>
+  <path d="m279 191 15-5 9 12-3 10-17-1Z" fill="url(#ink)" stroke="#142631" stroke-width="2"/>
+  <path d="m281 203 19-4 8 10v14l-7 8-16-3-6-10Z" fill="url(#enamel)" stroke="#694c2b" stroke-width="1.4"/>
+  <path d="m285 225 16 1 4 10-8 9-8-4-2-6-4 4-5-4Z" fill="url(#ink)" stroke="#122531" stroke-width="1.6"/>
+  <path d="m285 224 17 2" stroke="#9eae9f" stroke-width="2"/>
+  <!-- Torso: right side, raised front enamel, and instrument bezel. -->
+  <path d="m235 155 33 7 14 15-6 36-18 12-24 4-12-16Z" fill="#9b6527" stroke="#62492d" stroke-width="1.7"/>
+  <path d="M166 155c-12 1-21 10-22 23l2 33c1 11 9 17 18 19l77-1c12-1 21-8 22-20l4-34c0-11-9-21-22-21Z" fill="url(#enamel)" stroke="#6e4e2d" stroke-width="1.8"/>
+  <path d="M151 177c1-10 10-16 18-17l74-1" fill="none" stroke="#ffdb83" stroke-width="1.8" stroke-linecap="round" opacity=".85"/>
+  <path d="M171 170h62c7 0 11 4 11 11l-2 24c0 7-4 11-12 11h-59c-7 0-11-4-11-11l-1-24c0-7 5-11 12-11Z" fill="#986126" opacity=".64"/>
+  <path d="M172 173h60c6 0 9 3 9 9l-1 22c0 7-4 9-9 9h-60c-6 0-9-3-9-9l-1-22c0-6 4-9 11-9Z" fill="url(#ink)" stroke="#172d3b" stroke-width="1.4"/>
+  <circle cx="182" cy="193" r="12.2" fill="#142c38"/><circle cx="182" cy="193" r="9.4" fill="url(#mint)" stroke="#759585"/>
+  <path d="M176 195a6.2 6.2 0 0 1 11-5m-5 3 4-3" fill="none" stroke="#305b5f" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M204 185h23m-23 7h23m-23 7h23" fill="none" stroke="#101f2a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M204 184h19m-19 7h19m-19 7h19" fill="none" stroke="#648581" stroke-width="1.25" stroke-linecap="round"/>
+  <use href="#screw" x="153" y="215"/><use href="#screw" x="249" y="216"/>
+  <!-- Near segmented arm with a thumb in front of the palm. -->
+  <path d="M144 168c-14-2-24 2-28 11l-1 14 20 9 16-10 3-16Z" fill="url(#ink)" stroke="#142631" stroke-width="2"/>
+  <path d="M126 167c-8 2-12 9-12 17l5 9 16 1 8-8 2-13-7-7Z" fill="url(#enamel)" stroke="#775224" stroke-width="1.4"/>
+  <circle cx="125" cy="179" r="4" fill="#a76c28"/><use href="#screw" x="125" y="179"/>
+  <path d="m118 190 16 4-2 13-8 6-13-5-1-11Z" fill="url(#ink)" stroke="#142631" stroke-width="1.7"/>
+  <path d="m113 204 17 4 3 11-8 14-16-1-6-8 2-13Z" fill="url(#enamel)" stroke="#73502b" stroke-width="1.4"/>
+  <path d="m107 229 20 2-1 8-5 5-4 10-8-2-1-5-5 4-6-4 3-11Z" fill="url(#ink)" stroke="#142631" stroke-width="1.7"/>
+  <path d="m104 229 21 3m-16 12-3 5m12-5-3 6" fill="none" stroke="#869b99" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- Aerial, headset fittings, and painted television-shell head. -->
+  <path d="M213 68 218 44" fill="none" stroke="#112730" stroke-width="6" stroke-linecap="round"/>
+  <path d="M212 67 217 44" fill="none" stroke="url(#steel)" stroke-width="3.3" stroke-linecap="round"/>
+  <circle cx="218" cy="40" r="8.7" fill="#9b4c3c"/><circle cx="217" cy="38.5" r="7.2" fill="#da785b"/><path d="M213.5 36.6a4.3 4.3 0 0 1 4.3-2.3" fill="none" stroke="#ffc09b" stroke-width="1.2" stroke-linecap="round"/>
+  <ellipse cx="210" cy="69" rx="12" ry="5.3" fill="url(#ink)" stroke="#10242e" stroke-width="1.2"/>
+  <path d="M262 78c13 0 19 5 23 14l5 32c1 9-4 16-11 20l-20 4-11-13Z" fill="#a46e2b" stroke="#695032" stroke-width="1.7"/>
+  <path d="M136 94c-11 0-15 4-16 12v21c1 7 6 11 16 10l9-6V99Z" fill="url(#ink)" stroke="#132632" stroke-width="1.8"/>
+  <path d="M134 101c-7 0-10 3-10 7v16c0 4 3 6 10 6" fill="none" stroke="#77949a" stroke-width="1.8"/>
+  <path d="M283 98c7-1 12 4 13 10l2 15c1 5-2 11-9 13l-6-3-4-31Z" fill="url(#ink)" stroke="#142631" stroke-width="1.8"/>
+  <path d="M290 105l3 20" fill="none" stroke="#8da19b" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M155 76c15-4 86-8 107-2 12 3 19 10 21 22l4 32c1 11-6 19-16 22-15 5-96 6-118 3-13-2-21-8-23-20l-3-31c-1-13 9-23 28-26Z" fill="url(#enamel)" stroke="#72502c" stroke-width="1.8"/>
+  <path d="M142 88c10-9 64-11 91-11m8 0 14 1" fill="none" stroke="#ffdc85" stroke-width="1.8" stroke-linecap="round" opacity=".89"/>
+  <path d="M158 88c21-4 78-5 97-1 9 1 14 6 15 13l4 27c0 7-5 12-12 14-15 4-83 6-105 2-9-1-15-6-16-13l-3-24c-1-9 6-16 20-18Z" fill="#865b2f"/>
+  <path d="M160 91c21-3 78-4 94-1 8 1 12 5 13 11l3 26c1 6-3 10-10 12-16 4-79 5-101 2-9-1-14-5-15-12l-3-23c0-8 6-13 19-15Z" fill="url(#ink)" stroke="#152c39" stroke-width="1.5"/>
+  <path d="M152 104c3-5 11-7 29-8m58 0c11 0 16 2 20 6" fill="none" stroke="#5b7480" opacity=".68" stroke-linecap="round" stroke-width="1.2"/>
+  <use href="#eye" transform="translate(178 115) scale(.87)"/><use href="#eye" transform="translate(230 114) scale(.87)"/>
+  <path d="M195 131q10 7 20-1" fill="none" stroke="#14252d" stroke-width="4" stroke-linecap="round"/>
+  <path d="M196 131q9 4 18-1" fill="none" stroke="#dbad61" stroke-width="1.4" stroke-linecap="round"/>
+  <use href="#screw" x="139" y="141"/><use href="#screw" x="275" y="140"/>
+</svg>
