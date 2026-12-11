@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microsoft Freehand：Linux で最初の一回を試す</title>
+<style>
+body { font: 16px/1.75 system-ui, sans-serif; margin: 0; }
+main { max-width: 46rem; margin: auto; padding: 2rem 1rem 4rem; }
+pre { overflow: auto; padding: 0.8rem; border: 1px solid; }
+li + li { margin-top: 0.4rem; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート一覧</a></p>
+<h1>Microsoft Freehand：Linux で最初の一回を試す</h1>
+<p><time datetime="2026-12-11">2026 年 12 月 11 日</time> · CLI 導入</p>
+<p>Microsoft Research の Freehand は、約 200 語の指示と 1 個の Bash ツールをモデルに渡し、会話のコンテキスト整理もモデル自身に任せる AI エージェント実行環境。公式 PyPI のプレビュー版 0.1.5 を、sudo を使わず Linux x86-64 のユーザー領域に導入した。</p>
+<h2>最初の一回</h2>
+<pre><code>freehand-demo login --no-browser
+freehand-demo</code></pre>
+<p>1 行目が表示する URL を普段のブラウザで開き、ChatGPT Plus / Pro で認証する。OpenAI API キーを使う場合は、1 行目の代わりに <code>freehand-demo login openai</code> を実行して端末の入力欄に貼り付ける。2 行目で初めて開いたとき、作業フォルダの信頼を選ぶ画面では <kbd>No</kbd> を選んでよい。これはプロジェクトの追加指示を読み込むかどうかの選択で、Bash の権限は変わらない。</p>
+<p>最初の依頼の例：「Bash で <code>printf 'Hello, Freehand!\n'</code> を実行して、出力を教えて」。終了は <kbd>Ctrl</kbd>+<kbd>D</kbd>。</p>
+<h2>実行範囲</h2>
+<p>通常の <code>freehand</code> にはサンドボックスもコマンド実行前の確認もない。<code>~/.local/bin/freehand-demo</code> は Bubblewrap で、通常のホーム・作業ツリー・環境変数を渡さずに起動する。作業ファイルは <code>~/.local/state/freehand-demo/work/</code>、試用用の認証・会話は <code>~/.local/state/freehand-demo/home/.freehand/</code> に残る（<code>XDG_STATE_HOME</code> 設定時はその配下）。ネットワークはモデル API とブラウザ認証のためにホストと共有する。試用用の認証情報はこの環境内から見えるので、機密データや未信頼のリポジトリを試す用途には使わない。</p>
+<h2>確認したこと</h2>
+<ol>
+<li><code>uv tool install --python /usr/bin/python3 'freehand-ai==0.1.5'</code> と <code>freehand-demo --version</code> が成功。Python 3.13.5、Freehand 0.1.5。</li>
+<li><code>sh -n ~/.local/bin/freehand-demo</code> が成功。<code>freehand-demo status</code> は試用専用の資格情報パスを表示し、未認証として終了コード 1。<code>freehand doctor</code> も資格情報以外は合格。</li>
+<li>仮想端末で <code>/work</code> の信頼確認から ChatGPT と API キーの選択画面まで進み、終了コード 0 を確認。</li>
+<li>ループバック上の応答を固定した Chat Completions テスト用サーバーで、本物の Freehand に Bash を 1 回実行させた。HTTP 2 リクエストで、試用フォルダへのファイル作成、ツール実行結果の返送、ホストのテスト用ファイル・環境変数が見えないこと、<code>/usr</code> が書き込み不可であることを確認。クラウドモデルへの送信、実アカウント認証、料金の発生はない。</li>
+</ol>
+<p><a href="https://github.com/microsoft/FreeHand/tree/v0.1.5">公式リポジトリ v0.1.5</a> · <a href="https://pypi.org/project/freehand-ai/0.1.5/">PyPI 0.1.5</a> · <a href="https://arxiv.org/abs/2612.02442">論文</a></p>
+</main>
+</body>
+</html>
