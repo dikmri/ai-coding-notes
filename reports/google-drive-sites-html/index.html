@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Drive の HTML を Google Sites で公開する試行</title>
+<style>
+body { font: 1rem/1.75 system-ui, sans-serif; margin: 0; }
+main { max-width: 68rem; margin: auto; padding: 1.5rem; }
+figure { margin: 0; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid #666; }
+figcaption { margin-bottom: 1rem; }
+.comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート</a> / <time datetime="2026-12-11">2026 年 12 月 11 日</time></p>
+<h1>Google Drive の HTML を Google Sites で公開する試行</h1>
+<p><strong>公開は未実施。</strong> 検証用ブラウザで Google Drive を開くとログイン画面に転送された。操作可能なログイン済みタブがなかったため、アップロード、Sites への取り込み、公開の挙動は未確認。</p>
+<h2>公式発表で確認できたこと</h2>
+<p><a href="https://workspaceupdates.googleblog.com/2026/12/edit-html-files-from-google-drive-in-google-sites.html">Google Workspace Updates の発表</a>によると、Drive への保存だけでは公開されない。Drive の HTML で「Edit with Google Sites」または「Open with → Google Sites」を選ぶと、元ファイルを変更せずに非公開の新規サイト下書きが作られる。公開は Sites 側で別途行う。</p>
+<p>個人アカウントも対象。2026 年 12 月 10 日から順次展開で、表示まで最大 15 日。組織アカウントでは Google Sites が有効で、作成・編集・公開が組織の設定で許可されている必要がある。</p>
+<h2>実際に確認した結果</h2>
+<ul>
+<li>検証用 Chromium で <code>https://drive.google.com/drive/my-drive</code> を開いた。<code>accounts.google.com</code> の「Google Drive: Sign-in」が表示された。</li>
+<li><a href="drive-sites-demo.html">試験用 HTML</a> を Chromium でローカル表示。<code>main</code> の上枠色は <code>rgb(37, 99, 235)</code>。ボタンを 2 回押してカウントが <code>0</code> から <code>2</code> になった。試験用 HTML は外部リソースや個人情報を含まない。</li>
+</ul>
+<figure>
+<img src="drive-sign-in.png" alt="Google Drive にアクセスした際のログイン画面">
+<figcaption>Drive の画面ではなく、ログイン画面が表示された。</figcaption>
+</figure>
+<div class="comparison">
+<figure>
+<img src="demo-before.png" alt="青い上枠とカウント 0 の試験ページ">
+<figcaption>ローカル表示、クリック前。</figcaption>
+</figure>
+<figure>
+<img src="demo-after.png" alt="ボタンを 2 回押してカウント 2 になった試験ページ">
+<figcaption>ローカル表示、クリック後。Sites 上での動作を示すものではない。</figcaption>
+</figure>
+</div>
+<h2>ログイン後の確認手順</h2>
+<ol>
+<li><code>drive-sites-demo.html</code> を Drive にアップロードし、プレビューまたは「アプリで開く」で Google Sites の項目を探す。</li>
+<li>Sites の非公開下書きを開き、検証用サイトだけを公開する。ログイン不要で閲覧できるかを調べる場合は、公開サイトの閲覧範囲を「公開」に設定する。</li>
+<li>発行された URL をログアウト状態の別ブラウザで開く。見出しと青い上枠が表示され、ボタンを 2 回押して <code>0 → 2</code> になるかを確認する。</li>
+</ol>
+</main>
+</body>
+</html>

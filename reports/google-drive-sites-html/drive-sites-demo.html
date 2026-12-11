@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drive → Sites 公開テスト</title>
+  <style>
+    body { margin: 0; background: #eff6ff; color: #172554; font: 1.1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 34rem; margin: 3rem auto; padding: 1.5rem; border-top: .4rem solid #2563eb; background: white; }
+    button { font: inherit; padding: .4em .9em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Drive → Sites 公開テスト</h1>
+    <p>青い上枠で CSS を、ボタンを押すと増えるカウントで JavaScript を確認できます。</p>
+    <button type="button">カウントを増やす</button>
+    <p>カウント: <output>0</output></p>
+  </main>
+  <script>
+    const count = document.querySelector('output');
+    document.querySelector('button').addEventListener('click', () => {
+      count.value = Number(count.value) + 1;
+    });
+  </script>
+</body>
+</html>
