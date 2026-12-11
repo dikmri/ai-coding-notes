@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>img2threejs — AI が「3D モデルのファイル」ではなく「3D モデルのソースコード」を書くスキル</title>
+<meta name="description" content="X の投稿で紹介されていた img2threejs（GitHub 23,002 スター）の調査記録。画像から手続き的に Three.js コードを再構築するエージェントスキルの中身（SKILL.md、forge の Python スクリプト、パス、ゲート）と、ポストの主張の検証結果。">
+<style>
+body { font: 1rem/1.75 system-ui, sans-serif; margin: 0; }
+main { max-width: 68rem; margin: auto; padding: 1.5rem; }
+figure { margin: 1rem 0; }
+img { display: block; max-width: 100%; height: auto; border: 1px solid #666; }
+figcaption { margin-bottom: 1rem; color: #aaa; font-size: 0.9rem; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { border: 1px solid #555; padding: 0.45rem 0.7rem; text-align: left; vertical-align: top; }
+th { background: #222; }
+code, pre { font-family: ui-monospace, monospace; font-size: 0.92em; }
+pre { background: #161616; border: 1px solid #555; padding: 0.7rem 0.9rem; overflow-x: auto; }
+.ok { color: #7ec27e; }
+.warn { color: #d8b24a; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+</style>
+<link rel="stylesheet" href="../monochrome.css">
+</head>
+<body>
+<main>
+<p><a href="../">実験レポート</a> / <time datetime="2026-12-11">2026 年 12 月 11 日</time></p>
+
+<h1>img2threejs — AI が「3D モデルのファイル」ではなく「3D モデルのソースコード」を書くスキル</h1>
+
+<p class="lede"><a href="https://x.com/Maxdkhye/status/2131331429619704145">X の投稿（喵总研究所、2026-12-11）</a>で紹介されていた <a href="https://github.com/img2threejs/img2threejs">img2threejs</a> を調べた。結論を先に:</p>
+
+<blockquote>
+<p><strong>「AI に 3D モデルを作らせるスキル」でほぼ合っているが、より正確には「AI に 3D モデルの<em>ソースコード（TypeScript の Three.js コード）を書かせる」スキル</em>。</strong> 生成 AI がメッシュファイルを出すのではなく、コーディングエージェント（Claude Code、Codex など）が画像を見ながら Three.js の工場関数を書き、Python スクリプトのゲートと画面比較で自己修正を繰り返す。結果は diff できるテキストなので、生成されたモデルをさらに AI に直させられる。</p>
+</blockquote>
+
+<h2>ポストの主張と検証結果</h2>
+
+<p>ポスト本文の全文は X から取得した。主張を一つずつ確認した結果:</p>
+
+<table>
+<tr><th>ポストの主張</th><th>検証</th><th>結果</th></tr>
+<tr><td>約 23K スターの OSS</td><td>GitHub API（2026-12-11 時点）</td><td><span class="ok">正確</span>。23,002 スター、フォーク 1,954</td></tr>
+<tr><td>Codex・Claude Code 等のプログラミング Agent で動く</td><td>README、SKILL.md</td><td><span class="ok">正確</span>。Hermes・Claude Code・Codex・OpenCode に対応。npm の <code>img2threejs</code>（v0.2.0）と <code>@img2threejs/img2</code>（v0.6.1）が実在し、インストーラが検出した Agent にスキルをリンクする</td></tr>
+<tr><td>画像の物を編集可能な Three.js コードとして再構築</td><td>SKILL.md、ARCHITECTURE.md</td><td><span class="ok">正確</span>。出力は TypeScript の <code>createObjectNameModel(spec)</code> 工場関数 + ObjectSculptSpec JSON</td></tr>
+<tr><td>プログラム的モデリングはメッシュファイルに依存しない</td><td>README「Every model in this gallery is procedural: generated code, running in your browser, no mesh files」</td><td><span class="ok">正確</span>。デモサイトも実行時に GLB を取得しない</td></tr>
+<tr><td>幾何・材質・部品階層・回転軸心をコードで記述</td><td>SKILL.md</td><td><span class="ok">正確</span>。spec に components / materials / pivots / sockets / colliders / action anchors がある</td></tr>
+<tr><td>分段の視覚フィードバック（解析 → 基礎幾何 → 部品 → 材質 → レンダー検査 → 修正）</td><td>ARCHITECTURE.md</td><td><span class="ok">正確</span>。パス順序は <code>blockout → structural → form → material → surface → lighting → interaction → optimization</code>。前のパスがレビューを通るまで次のパスは生成されない</td></tr>
+<tr><td>Python スクリプトが検証を担当、AI は視覚判断とコード生成</td><td>ARCHITECTURE.md「Scripts enforce, the model judges」</td><td><span class="ok">正確</span>。検証・ゲート・仕様・比較表の封筒詰めは Python（純正標準ライブラリのみ、pip 不要）。スクリプトは画像を<em>採点しない</em>。採点はエージェントの視覚のみ</td></tr>
+<tr><td>テクスチャ付きメッシュ生成は別ルートで第三者の有料サービスが必要</td><td>README、SKILL.md</td><td><span class="ok">正確</span>。テクスチャ付き GLB 路線は Tripo MCP アカウント（生成ごとに課金）と Blender (bpy) ランタイムが必要</td></tr>
+<tr><td>複雑な生物・写実的人面は苦手</td><td>プロジェクト自身が明記</td><td><span class="ok">正確</span>。ただし主張には出典がなく、プロジェクト側の自己申告ベース</td></tr>
+<tr><td>Apache-2.0 ライセンス</td><td>GitHub API</td><td><span class="ok">正確</span></td></tr>
+</table>
+
+<p class="warn">注意: ポストは GameFi・链上资产（ブロックチェーン上の資産）についての展望を含むが、これは <a href="https://github.com/img2threejs/img2threejs">img2threejs</a> 本体に実装された機能ではなく、ポスト著者自身が「架构构想（構想）にすぎない」と明記している。またトークンコストの数値（1 物体あたり約 8 万〜18 万モデルトークン、キャラは 15 万〜35 万）はプロジェクト自身が「測定したベンチマークではなく工学的推定」と明記している。</p>
+
+<h2>どう動くか（ARCHITECTURE.md と SKILL.md の要約）</h2>
+
+<ol>
+<li><strong>画像の分析</strong> — エージェントの視覚が参照画像を分解し、部品関係・PBR 材質・アイデンティティを決める小さな特徴（detailInventory）を列挙する。複雑度を 4 段階で採点し、qualityContract を書く。</li>
+<li><strong>仕様（ObjectSculptSpec）の執筆</strong> — 部品ツリー・材質・くり返し系・ソケット・回転軸を JSON で書く。<code>--strict-quality</code> ゲートが浅い仕様をコード生成の前にブロックする（複雑な物なのに根 1 個だけ等）。左右対の&nbsp;<code>-l</code>/<code>-r</code> は鏡像かの検査（chirality ゲート）もある。</li>
+<li><strong>パスごとのコード生成</strong> — 生成器は<em>今のパスで解錠された分だけ</em> Three.js の工場関数を出力する。モデルは毎回全部を再生成しない。</li>
+<li><strong>幾何ゲート → ブラウザ描画 → 比較表 → エージェントの視覚採点</strong> — 秃の頭部（髪の描き忘れ）や自己交差は<em>ブラウザで描画する前に</em>頂点データで検出する。通ったら参照画像と描画の横並び比較表を 1 枚作り、エージェントがそれを見て点数をつける。アイデンティティを決める特徴が 1 つでも基準を下回れば、全体の点数が高くてもパスは不合格。</li>
+<li><strong>自己修正</strong> — 判定は <code>continue / refine-spec / refine-code / request-input / stop</code> の 5 択。<code>refine-spec</code> は仕様の誤りを直し、<code>refine-code</code> はコードを直す。ループ回数はパスあたり既定 3 回・全体 6 回で上限付き。</li>
+<li><strong>リグ</strong> — 部品ツリーから骨を導出し、SkinnedMesh を 1 つの Skeleton に束縛。payload 検査ゲートが構造の正しさを証明してから束縛する。</li>
+</ol>
+
+<p>状態は <code>.img2threejs/state.json</code> に記録され、会話の文脈が消えても <code>forge/next.py --state</code> で再開できる。「進行状況をチャット履歴から復元するな」と SKILL.md に明記してある。</p>
+
+<h2>デモサイト（実在を確認）</h2>
+
+<p><a href="https://img2threejs.io/">img2threejs.io</a> を Chromium で開き、実際にスクリーンショットを撮った。ロード中に「INITIALIZING LIVE SCENE」と出た後、Three.js のシーンが動き、実行時に GLB を取得していない。モデルは回転・部位ごとの名前確認・アニメ再生・生成元コードの閲覧ができる。</p>
+
+<figure>
+<img src="shot-top.png" alt="img2threejs.io のトップ。手続き的 Three.js モデルの紹介文と4つのデモへの案内が見える。">
+<figcaption>img2threejs.io トップ（2026-12-11 撮影）。「Procedural Three.js models rebuilt from one reference image.」</figcaption>
+</figure>
+
+<div class="shots">
+<figure>
+<img src="shot-robot.png" alt="man-robot-studio デモ。セグメント配色のロボットのキャラクターが Three.js のシーンで表示されている。">
+<figcaption>デモ「Man Robot · Segment Color Studio」— 部位ごとにセグメント配色され、リグ付きのロボット</figcaption>
+</figure>
+<figure>
+<img src="shot-awp.png" alt="AWP Medusa デモ。CS2 の狙撃銃のスキンを再現した手続き的モデルが回転できる状態で表示されている。">
+<figcaption>デモ「AWP | Medusa (Minimal Wear)」— CS2 の武器スキン再現。専用の review-gate（家族別部品契約・塗布領域の被覆検査）がある</figcaption>
+</figure>
+</div>
+
+<h2>リポジトリの信頼性</h2>
+
+<ul>
+<li>作成: 2026-07-15（GitHub API）。約 5 か月で 23K スター。trendshift の Python 日次・週次バッジ付き。</li>
+<li>コミット: 最近は 2026-12-10 まで毎日のように更新（PR #205, #206 など）。主な寄稿者は hoainho（113 コミット）と kokorolx（81）。</li>
+<li>Issue 131 件が開いたまま。スポンサーに MiniMax・Atlas Cloud・Tripo・Hyper3D のロゴが並ぶ（Tripo は有料テクスチャ路線の提供元でもある）。</li>
+<li>構成は大規模: <code>forge/</code> に約 90 の Python モジュール、<code>grimoire/</code> に各ゲートの基準文書、ドメインプラグイン（character / cs2 / interior / pixi2d、任意で img2glb など）が別リポジトリで管理されている。</li>
+<li>SKILL.md は約 500 行あり、強制力のある手順書になっている。手順を省略したことは「静かな省略として禁じられている」（evidence なしでステップを完了できない）。</li>
+</ul>
+
+<h2>実際に使うには</h2>
+
+<pre><code># Node.js ≥ 18、Git、Python ≥ 3.10、Claude Code / Codex / OpenCode / Hermes のいずれか
+npx --yes img2threejs@latest install   # 検出した Agent にスキルをリンク
+npx --yes img2threejs@latest doctor    # 導入状況を一行ずつ確認
+npx --yes @img2threejs/img2@latest install --yes   # プラグインハーネス（~/.img2）
+python3 forge/preflight.py             # ルーティング前に選択ドメインを検査</code></pre>
+
+<p>既定では画像から手続き的な Three.js モデルを作る。テクスチャ付きの写実的 GLB が要れば Tripo MCP（有料）+ Blender ランタイム + 名指しされたホストモデルの確認（attestation）を追加する。README いわく、ジェネレータが未設定なら既定は手続き路線になり、<code>--profile procedural-*</code> で明示できる。</p>
+
+<h2>所感</h2>
+
+<ul>
+<li><strong>方向性として面白いのは「成果物がコード」であること。</strong> メッシュファイルは diff できないが、生成された TypeScript と spec JSON は git に乗る。モデルの再現・改変・パラメータ化（装甲の寸法や色を変数で）がコードでできるのは、ポストが言う「1000 種の装備を生成関数 1 セットで」に直結する。ポストのこの部分の見立ては筋が良い。</li>
+<li><strong>一方で「画像から忠実な 3D」が欲しいなら本命ではない。</strong> 手続き路線の得意分野はハードサーフェス（機械・武器・小物・モジュール構造）。プロジェクト自身が複雑な生物・写実的人面は苦手と明記し、その場合は有料のメッシュ生成（Tripo）にフォールバックする設計。ポストもここは正確に書いてある。</li>
+<li><strong>トークン効率の設計は凝っている。</strong> 検証・ゲート・封筒詰めを全部 Python 標準ライブラリ（pip 不要、PNG すら struct+zlib で読む）に押し込み、モデルのトークンは視覚判断 1 枚とコードにだけ使う。1 回のレビューサイクルは約 5k〜12k トークンの推定。</li>
+<li><strong>不安点。</strong> SKILL.md が過度に複雑で、エージェントがこの手順書を全部守れるかはホストモデルの能力次第。Jev（プロジェクト独自の決定エンジン？）関連の記述が SKILL.md で複雑に入り組み、まだ整理途中の印象がある。open issue も 131 ある。手順を半分だけ守ると「ゲートを通ったつもり」の粗いモデルが出るリスクは残る。</li>
+</ul>
+
+<h2>検証コマンド</h2>
+
+<pre><code># X 投稿の全文取得（ログイン不要で og 記述子から）
+read https://x.com/Maxdkhye/status/2131331429619704145
+# リポジトリ・メタデータ
+curl -s https://api.github.com/repos/img2threejs/img2threejs | jq -r '{stargazers_count, created_at, license, pushed_at}'
+# デモのスクリーンショット（Chromium、WebGL アニメは animations: "disabled" で撮る）
+tab.run(page.screenshot({ path: ..., animations: "disabled" }))</code></pre>
+
+<p>未確認の点: 実際に画像を入れて再構築を最後まで走らせていない（Agent ホストでの実行は重く、この調査ではデモとソース・文書の検証まで）。トークンコストの数値はプロジェクトの自己申告。</p>
+
+</main>
+</body>
+</html>
